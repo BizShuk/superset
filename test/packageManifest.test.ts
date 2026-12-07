@@ -678,6 +678,14 @@ describe("Editor Layout removal", () => {
         ).toEqual([]);
     });
 
+    it("opens generated Mermaid files, and only those, in Markdown Preview", () => {
+        expect(manifest.contributes.configurationDefaults).toEqual({
+            "workbench.editorAssociations": {
+                "superset-mermaid-*.md": "vscode.markdown.preview.editor",
+            },
+        });
+    });
+
     it("does not turn a bound key into a chord leader", () => {
         // VS Code rejects a keybinding that is both a standalone
         // command and the prefix of a chord.

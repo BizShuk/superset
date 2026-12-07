@@ -42,14 +42,13 @@
 
 .DS_Store
 .DS_Store?
-.**
 .Spotlight-V100
 .Trashes
 ehthumbs.db
 Thumbs.db
 desktop.ini
 $RECYCLE.BIN/
-*~
+\*~
 
 # ── B. Editor / IDE ─────────────────────────────────────────────────────────
 
@@ -60,32 +59,32 @@ $RECYCLE.BIN/
 !.vscode/launch.json
 !.vscode/extensions.json
 .idea/
-*.iml
-*.swp
-*.swo
-*.swn
-*.sublime-project
-*.sublime-workspace
+_.iml
+_.swp
+_.swo
+_.swn
+_.sublime-project
+_.sublime-workspace
 .fleet/
 .cursor/
 .codium/
-*.code-workspace
+\*.code-workspace
 .project
 .classpath
 .settings/
 
 # ── C. Node / JavaScript / TypeScript ────────────────────────────────────────
 
-node_modules/
+node*modules/
 jspm_packages/
 .npm/
 .yarn/
 .pnp.*
 .pnpm-store/
-.pnpm-debug.log*
+.pnpm-debug.log\_
 yarn-debug.log*
 yarn-error.log*
-npm-debug.log*
+npm-debug.log\*
 .eslintcache
 .stylelintcache
 .prettiercache
@@ -101,7 +100,7 @@ npm-debug.log*
 
 # TypeScript build info
 
-*.tsbuildinfo
+\*.tsbuildinfo
 
 # Compiled output
 
@@ -109,27 +108,27 @@ out/
 dist/
 build/
 lib/
-*.js.map
-*.mjs.map
-*.cjs.map
-*.d.ts.map
-*.d.ts
+_.js.map
+_.mjs.map
+_.cjs.map
+_.d.ts.map
+\*.d.ts
 
 # Bundle / minified
 
-*.min.js
-*.min.mjs
-*.min.css
-*.bundle.js
-*.chunk.js
-*.hot-update.js
-*.hot-update.json
+_.min.js
+_.min.mjs
+_.min.css
+_.bundle.js
+_.chunk.js
+_.hot-update.js
+\*.hot-update.json
 
 # Coverage
 
 coverage/
 .nyc_output/
-*.lcov
+\*.lcov
 
 # Jest / Vitest
 
@@ -145,13 +144,13 @@ coverage/
 
 # Binaries
 
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-*.test
-*.out
+_.exe
+_.exe~
+_.dll
+_.so
+_.dylib
+_.test
+\*.out
 
 # Go workspace
 
@@ -171,19 +170,19 @@ vendor/
 
 # Cobra / stringer generated
 
-*_debug_bin
-*_string.go
-*_stringer.go
+_\_debug_bin
+_\_string.go
+\*\_stringer.go
 
 # ── E. Python / Rust / JVM ───────────────────────────────────────────────────
 
 # Python
 
-*_pycache__/
-*.py[cod]
-*$py.class
-*.egg
-*.egg-info/
+_\_pycache\_\_/
+_.py[cod]
+_$py.class
+_.egg
+_.egg-info/
 .eggs/
 .pytest_cache/
 .mypy_cache/
@@ -196,33 +195,33 @@ ENV/
 pip-wheel-metadata/
 htmlcov/
 .coverage
-.coverage.*
+.coverage._
 
 # Rust
 
-target/ **/*.rs.bk
+target/ \*_/_.rs.bk
 Cargo.lock.bak
 
 # JVM
 
-*.class
-*.jar
-*.war
-*.ear
+_.class
+_.jar
+_.war
+_.ear
 .gradle/
 build/
-hs_err_pid*
+hs_err_pid\*
 
 # ── F. Build / Dist / Packages ───────────────────────────────────────────────
 
-*.vsix
-*.tgz
-*.tar.gz
-*.zip
-*.dmg
-*.deb
-*.rpm
-*.app
+_.vsix
+_.tgz
+_.tar.gz
+_.zip
+_.dmg
+_.deb
+_.rpm
+_.app
 
 # ── G. Tests / Coverage (general) ───────────────────────────────────────────
 
@@ -232,52 +231,52 @@ playwright/.cache/
 cypress/videos/
 cypress/screenshots/
 junit.xml
-*.trx
-*.coverage
-*.lcov
+_.trx
+_.coverage
+\*.lcov
 
 # ── H. Logs / Runtime dumps ──────────────────────────────────────────────────
 
 logs/
-*.log
-*.log.*
+_.log
+_.log._
 !.npmrc.log
 !yarn.log
 !yarn-error.log
-!npm-debug.log*
+!npm-debug.log_
 .pids
-*.pid
-*.seed
-*.pid.lock
+_.pid
+_.seed
+\*.pid.lock
 
 # Heap / core dumps
 
-heapdump.*
-*.core
-core.*
+heapdump.\*
+_.core
+core._
 
 # ── I. Secrets / Env / Local config ─────────────────────────────────────────
 
 .env
-.env.*
+.env.\*
 !.env.example
 .env.tmp
 .env.local
-.env._.local
+.env.\_.local
 
 # SSH keys (private keys, configs, known_hosts, agent sockets)
 
-id_rsa
+id*rsa
 id_rsa.*
 id_dsa
-id_dsa.*
+id_dsa._
 id_ecdsa
-id_ecdsa.*
+id_ecdsa._
 id_ed25519
-id_ed25519.*
+id_ed25519._
 id_xmss
-id_xmss.*
-*.pub
+id_xmss.\*
+\*.pub
 !_.ignore.pub
 known_hosts
 authorized_keys
@@ -285,28 +284,28 @@ ssh_config
 .ssh/
 .ssh/known_hosts
 .ssh/authorized_keys
-*.ppk
+\*.ppk
 ssh-agent-sock
 agent.sock
 
 # GPG / PGP
 
-*.asc
-*.gpg
-*.pgp
+_.asc
+_.gpg
+\*.pgp
 secring.gpg
 pubring.gpg
 .gnupg/
 
 # SSL / TLS
 
-*.pem
-*.key
-*.crt
-*.cer
-*.csr
-*.p12
-*.pfx
+_.pem
+_.key
+_.crt
+_.cer
+_.csr
+_.p12
+\*.pfx
 keystore.jks
 truststore.jks
 
@@ -323,7 +322,7 @@ config/local.toml
 
 # 這裡只忽略常見的"次要"或備份
 
-*.lock.bak
+\*.lock.bak
 package-lock.json.bak
 yarn.lock.bak
 
@@ -348,7 +347,7 @@ yarn.lock.bak
 
 # Aider
 
-.aider*
+.aider\*
 .aider.chat.history.md
 .aider.input.history
 .aider.tags.cache.v3/
@@ -394,7 +393,7 @@ yarn.lock.bak
 tmp/
 temp/
 scratch/
-docs/_build/
+docs/\_build/
 docs/build/
 site/
 gh-pages/
@@ -404,13 +403,13 @@ downloads/
 backup/
 backups/
 archive/
-*.bak
-*.tmp
-*.temp
-*.orig
-*.rej
-*.swp
-*.patch
+_.bak
+_.tmp
+_.temp
+_.orig
+_.rej
+_.swp
+\*.patch
 
 # Task / planning scratch (常見散落)
 

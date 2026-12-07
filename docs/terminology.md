@@ -166,7 +166,8 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | 術語                | 定義                                                                          |
 | ------------------- | ----------------------------------------------------------------------------- |
 | `Mermaid Preview`   | 將 body 寫入暫存 Markdown fenced block，再交給已安裝 Mermaid extension 渲染。 |
-| `Preview Temp File` | 每次 Mermaid Preview 建立的獨立 `superset-mermaid-*.md` 暫存檔。              |
+| `Preview Temp File` | Mermaid Preview 或 Claude Code hook 建立的獨立 `superset-mermaid-*.md` 暫存檔。 |
+| `Mermaid Link`      | Claude Code hook 在 Mermaid block 上方插入、指向 `Preview Temp File` 的 link。 |
 | `Source Fallback`   | 沒有 Mermaid renderer 時，在 Editor 開啟 generated Markdown source。          |
 
 ## Sessions 術語

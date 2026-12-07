@@ -8,7 +8,7 @@
 
 ## 可視化 (Visualization)
 
-- [ ] [P2] [feature] Claude TUI Mermaid 預覽連結支援: 在 Claude TUI 產生 Mermaid 內容，確認目前不會出現可點擊 preview link。保留已重現但尚未解決的 terminal-to-preview discoverability 問題。 — see [plans/2026-08-06-refresh.md](plans/2026-08-06-refresh.md)
+- [x] [P2] [feature] Claude TUI Mermaid 預覽連結支援: 在 Claude TUI 產生 Mermaid 內容，確認目前不會出現可點擊 preview link。保留已重現但尚未解決的 terminal-to-preview discoverability 問題。 — see [plans/2026-08-06-refresh.md](plans/2026-08-06-refresh.md)
 
 ## Architecture
 
