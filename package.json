@@ -1215,10 +1215,12 @@
         ]
     },
     "devDependencies": {
+        "@types/dns-packet": "^5.6.5",
         "@types/multicast-dns": "^7.2.4",
         "@types/node": "^26.0.0",
         "@types/vscode": "~1.93.0",
         "@vscode/vsce": "3.9.2",
+        "dns-packet": "^5.6.1",
         "ovsx": "1.4.0",
         "typescript": "^5.4.0",
         "vitest": "^4.1.9"
