@@ -128,8 +128,7 @@ export class HTMLContentProvider {
         webview: vscode.Webview,
         htmlDocument: vscode.TextDocument,
         previewConfigurations: HTMLPreviewConfigurationManager,
-        initialLine: number | undefined = undefined,
-        state?: unknown
+        initialLine: number | undefined = undefined
     ): string {
         const sourceUri = htmlDocument.uri;
         const config = previewConfigurations.loadAndCacheConfiguration(sourceUri);
@@ -155,7 +154,7 @@ export class HTMLContentProvider {
         const headInjection = [
             `<meta http-equiv="Content-type" content="text/html;charset=UTF-8">`,
             csp,
-            `<meta id="vscode-html-preview-data" data-settings="${escapeAttr(JSON.stringify(initialData))}" data-strings="${escapeAttr(JSON.stringify(PREVIEW_STRINGS))}" data-state="${escapeAttr(JSON.stringify(state ?? {}))}">`,
+            `<meta id="vscode-html-preview-data" data-settings="${escapeAttr(JSON.stringify(initialData))}" data-strings="${escapeAttr(JSON.stringify(PREVIEW_STRINGS))}">`,
             `<script src="${this.extensionResourcePath(webview, "pre.js")}" nonce="${nonce}"></script>`,
             `<script src="${this.extensionResourcePath(webview, "index.js")}" nonce="${nonce}"></script>`,
             this.getStyles(webview, sourceUri, config),

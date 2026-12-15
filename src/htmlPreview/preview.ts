@@ -102,10 +102,6 @@ export class HTMLPreview implements vscode.Disposable {
         return this._resource;
     }
 
-    public get state(): { resource: string; line: number | undefined } {
-        return { resource: this.resource.toString(), line: this.line };
-    }
-
     public dispose(): void {
         if (this._disposed) {
             return;
@@ -228,8 +224,7 @@ export class HTMLPreview implements vscode.Disposable {
             this.editor.webview,
             document,
             this._previewConfigurations,
-            this.line,
-            this.state
+            this.line
         );
         if (!this._disposed) {
             this.editor.webview.html = content;

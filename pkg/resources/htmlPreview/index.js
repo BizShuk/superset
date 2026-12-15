@@ -128,9 +128,18 @@
     }
 
     var settings = getData("data-settings");
-    var state = getData("data-state");
     var vscode = acquireVsCodeApi();
+    // Webview state survives re-render and window reload; keep the last
+    // scroll offset of this document so the preview reopens where it was.
+    var saved = vscode.getState() || {};
+    var savedScrollY = saved.source === settings.source && typeof saved.scrollY === "number" ? saved.scrollY : undefined;
+    var state = { source: settings.source, scrollY: savedScrollY };
     vscode.setState(state);
+
+    function saveScroll() {
+        state.scrollY = window.scrollY;
+        vscode.setState(state);
+    }
 
     var messaging = {
         postMessage: function (type, body) {
@@ -162,16 +171,21 @@
     }
 
     var onReady = function () {
-        if (settings.scrollPreviewWithEditor) {
-            setTimeout(function () {
-                var initialLine = +settings.line;
-                if (!isNaN(initialLine)) {
-                    scrollDisabled = true;
-                    scrollToRevealSourceLine(initialLine);
-                }
-            }, 0);
-        }
+        setTimeout(function () {
+            // A visible source editor wins (its line is the live position);
+            // otherwise fall back to the offset saved before re-render/reload.
+            var initialLine = settings.line === undefined || settings.line === null ? NaN : +settings.line;
+            if (settings.scrollPreviewWithEditor && !isNaN(initialLine)) {
+                scrollDisabled = true;
+                scrollToRevealSourceLine(initialLine);
+            } else if (typeof savedScrollY === "number") {
+                scrollDisabled = true;
+                window.scroll(window.scrollX, savedScrollY);
+            }
+        }, 0);
     };
+
+    window.addEventListener("scroll", throttle(saveScroll, 100));
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", onReady, { once: true });
