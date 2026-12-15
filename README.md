@@ -17,7 +17,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | `TODO`                    | 讀寫 workspace 內所有 `README.todo`,支援嵌套 + 優先級 + inline link | 用 `README.todo` 管理工作的人 |
 | Markdown `tree` 預覽      | ` ```tree ` fenced block 渲染為 📁/📄 icon 結構             | 撰寫文件時想插入目錄樹狀圖           |
 | `README.todo` 預覽        | 摺疊/展開/過濾互動式檢視                                    | 想在 Markdown 預覽裡直接編輯 todo    |
-| `HTML Preview`            | `.html` 編輯器即時預覽、捲動同步、鎖定與 CSP 安全層級切換   | 在 VS Code 內即時預覽本機 HTML 檔案  |
+| `HTML Preview`            | `.html` 即時預覽 (可從 `Open With` 選擇)、捲動同步與 CSP 安全層級切換   | 在 VS Code 內即時預覽本機 HTML 檔案  |
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
 | `Projects Setup`          | 建立 `~/projects` 並 clone BizShuk aggregation repositories | 初始化開發工作區的人                 |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |
@@ -615,7 +615,7 @@ terminal 的字串。
 | ------- | ---------------------------------------------------------------------- |
 | VSCode  | `^1.93.0`(需要 Shell Integration API 與 TabInputTerminal 穩定後的版本) |
 | Node.js | `>=20.0.0`(開發環境)                                                   |
-| npm     | 隨 Node 一起裝                                                         |
+| pnpm    | 版本見 `package.json#packageManager`(`corepack enable`)                |
 | Git     | `Projects Setup` 與 GitHub URL 功能                         |
 
 ---
@@ -640,7 +640,7 @@ terminal 的字串。
 ```bash
 git clone https://github.com/BizShuk/superset
 cd superset
-npm run build         # npm ci + 型別檢查 + 編譯 + 打包與驗證 VSIX
+pnpm run build        # 安裝相依 + 型別檢查 + esbuild bundle + 打包與驗證 VSIX
 code --install-extension superset-*.vsix
 ```
 
@@ -685,11 +685,11 @@ code --install-extension superset-*.vsix
 ## 開發 (Develop)
 
 ```bash
-npm ci                   # 依 lockfile 安裝相依
-npm run build            # 型別檢查 + tsc 編譯 + vsce package + verify-vsix
-npm run dev              # 邊改邊編譯
-npm test                 # 跑全部單元測試 (Vitest)
-npm run test:watch       # watch 模式
+pnpm install --frozen-lockfile  # 依 lockfile 安裝相依
+pnpm run build                  # 型別檢查 + esbuild bundle + vsce package + verify-vsix
+pnpm run dev                    # 邊改邊編譯
+pnpm test                       # 跑全部單元測試 (Vitest)
+pnpm run test:watch             # watch 模式
 ```
 
 ### 在 VSCode 裡試跑
@@ -701,10 +701,10 @@ npm run test:watch       # watch 模式
 ### 打包
 
 ```bash
-npm run build:vsix
+pnpm run build:vsix
 ```
 
-產出 `superset-<version>.vsix`(不含任何 native binding，內容由
+產出 `superset-<version>.vsix`(相依套件已 bundle 進 `out/extension.js`，不含 `node_modules` 與任何 native binding，內容由
 `scripts/verify-vsix.sh` 驗證)。
 
 ---

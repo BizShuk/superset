@@ -5,8 +5,7 @@ coverage/**
 **/.DS_Store
 
 # Source code, tests, and dev scripts are not needed in the VSIX —
-# only the compiled `out/` directory and runtime `node_modules` deps
-# are shipped to the user.
+# only the bundled `out/extension.js` is shipped to the user.
 src/**
 test/**
 scripts/**
@@ -30,8 +29,6 @@ CLAUDE.md
 .agents
 .claude
 tmp/**
-pnpm-lock.yaml
-pnpm-workspace.yaml
 # LICENSE is kept — required by vsce for Marketplace validation;
 # other meta files above are documentation-only and stay excluded.
 
@@ -45,18 +42,8 @@ pnpm-workspace.yaml
 ecosystem.config.js
 run.sh
 
-# Runtime dependency pruning. Remove only build/test/debug payload that
-# cannot be loaded at extension runtime.
-node_modules/**/*.pdb
-node_modules/multicast-dns/.travis.yml
-node_modules/multicast-dns/appveyor.yml
-node_modules/multicast-dns/cli.js
-node_modules/multicast-dns/example.js
-node_modules/multicast-dns/test.js
-node_modules/thunky/.travis.yml
-node_modules/thunky/test.js
-
-# npm installs these optional-peer artifacts as extraneous in this lockfile;
-# neither is reachable from the production dependency graph.
-node_modules/@emnapi/**
-node_modules/tslib/**
+# Runtime dependencies are bundled into out/extension.js by esbuild, and
+# vsce runs with --no-dependencies: node_modules never ships in the VSIX.
+node_modules/**
+pnpm-lock.yaml
+pnpm-workspace.yaml

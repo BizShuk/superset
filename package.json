@@ -2,17 +2,18 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.56.2",
+    "version": "0.57.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
         "test:watch": "vitest",
-        "build": "export PATH=\"$HOME/.hermes/node/bin:$PATH\" && npm run clean && npm ci --ignore-scripts && tsc && npm run build:vsix && bash scripts/verify-vsix.sh",
-        "build:vsix": "vsce package",
-        "deploy": "npm run deploy:ovsx",
-        "deploy:ovsx": "npm run build && ovsx publish ./superset-*.vsix -p \"$OVSX_API_TOKEN\"",
+        "build": "pnpm run clean && pnpm install --frozen-lockfile && tsc --noEmit && pnpm run bundle && pnpm run build:vsix && bash scripts/verify-vsix.sh",
+        "bundle": "esbuild src/extension.ts --bundle --outfile=out/extension.js --platform=node --format=cjs --target=node20 --external:vscode",
+        "build:vsix": "vsce package --no-dependencies",
+        "deploy": "pnpm run deploy:ovsx",
+        "deploy:ovsx": "pnpm run build && ovsx publish ./superset-*.vsix -p \"$OVSX_API_TOKEN\"",
         "install:remote": "./scripts/install-remote.sh",
-        "install": "npm run build && agy-ide --install-extension ./superset-*.vsix --force",
+        "install:local": "pnpm run build && agy-ide --install-extension ./superset-*.vsix --force",
         "clean": "rm -rf out && rm -f *.vsix",
         "run:setup": "./scripts/run.sh",
         "run:seed-sessions": "./scripts/seed-sessions.sh",
@@ -37,12 +38,13 @@
         "Programming Languages"
     ],
     "main": "./out/extension.js",
+    "packageManager": "pnpm@12.4.1",
     "extensionDependencies": [
         "vscode.git-base"
     ],
     "activationEvents": [
         "onStartupFinished",
-        "onWebviewPanel:superset.htmlPreview"
+        "onCustomEditor:superset.htmlPreview"
     ],
     "contributes": {
         "configurationDefaults": {
@@ -730,11 +732,6 @@
                 "icon": "$(open-preview)"
             },
             {
-                "command": "superset.htmlShowLockedPreviewToSide",
-                "title": "Superset: HTML Locked Preview to the Side",
-                "icon": "$(open-preview)"
-            },
-            {
                 "command": "superset.htmlShowSource",
                 "title": "Superset: HTML Show Source",
                 "icon": "$(go-to-file)"
@@ -746,10 +743,6 @@
             {
                 "command": "superset.htmlPreviewRefresh",
                 "title": "Superset: Refresh HTML Preview"
-            },
-            {
-                "command": "superset.htmlPreviewToggleLock",
-                "title": "Superset: Toggle HTML Preview Locking"
             }
         ],
         "viewsContainers": {
@@ -1244,22 +1237,17 @@
                 },
                 {
                     "command": "superset.htmlShowSource",
-                    "when": "htmlPreviewFocus",
+                    "when": "activeCustomEditorId == superset.htmlPreview",
                     "group": "navigation"
                 },
                 {
                     "command": "superset.htmlPreviewRefresh",
-                    "when": "htmlPreviewFocus",
-                    "group": "1_html"
-                },
-                {
-                    "command": "superset.htmlPreviewToggleLock",
-                    "when": "htmlPreviewFocus",
+                    "when": "activeCustomEditorId == superset.htmlPreview",
                     "group": "1_html"
                 },
                 {
                     "command": "superset.htmlShowPreviewSecuritySelector",
-                    "when": "htmlPreviewFocus",
+                    "when": "activeCustomEditorId == superset.htmlPreview",
                     "group": "1_html"
                 }
             ],
@@ -1273,20 +1261,15 @@
             "commandPalette": [
                 {
                     "command": "superset.htmlShowSource",
-                    "when": "htmlPreviewFocus",
-                    "group": "navigation"
+                    "when": "activeCustomEditorId == superset.htmlPreview"
                 },
                 {
                     "command": "superset.htmlShowPreviewSecuritySelector",
-                    "when": "editorLangId == html || htmlPreviewFocus"
+                    "when": "editorLangId == html || activeCustomEditorId == superset.htmlPreview"
                 },
                 {
                     "command": "superset.htmlPreviewRefresh",
-                    "when": "htmlPreviewFocus"
-                },
-                {
-                    "command": "superset.htmlPreviewToggleLock",
-                    "when": "htmlPreviewFocus"
+                    "when": "activeCustomEditorId == superset.htmlPreview"
                 }
             ]
         },
@@ -1346,7 +1329,22 @@
                 "command": "superset.htmlShowPreview",
                 "key": "shift+ctrl+v",
                 "mac": "shift+cmd+v",
-                "when": "editorLangId == html"
+                "when": "editorLangId == html && !activeCustomEditorId"
+            }
+        ],
+        "customEditors": [
+            {
+                "viewType": "superset.htmlPreview",
+                "displayName": "Superset HTML Preview",
+                "selector": [
+                    {
+                        "filenamePattern": "*.html"
+                    },
+                    {
+                        "filenamePattern": "*.htm"
+                    }
+                ],
+                "priority": "option"
             }
         ]
     },
@@ -1357,6 +1355,7 @@
         "@types/vscode": "~1.93.0",
         "@vscode/vsce": "3.9.2",
         "dns-packet": "^5.6.1",
+        "esbuild": "^0.28.2",
         "ovsx": "1.4.0",
         "typescript": "^5.4.0",
         "vitest": "^4.1.9"

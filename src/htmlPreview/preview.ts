@@ -5,21 +5,12 @@ import { HTMLContentProvider } from "./contentProvider";
 import {
     getVisibleLine,
     HTMLFileTopmostLineMonitor,
-    isHTMLFile,
 } from "./topmostLineMonitor";
-
-export interface PreviewSettings {
-    readonly resourceColumn: vscode.ViewColumn;
-    readonly previewColumn: vscode.ViewColumn;
-    readonly locked: boolean;
-}
 
 export class HTMLPreview implements vscode.Disposable {
     public static readonly viewType = "superset.htmlPreview";
 
-    private _resource: vscode.Uri;
-    private _locked: boolean;
-
+    private readonly _resource: vscode.Uri;
     private readonly editor: vscode.WebviewPanel;
     private throttleTimer: ReturnType<typeof setTimeout> | undefined;
     private line: number | undefined = undefined;
@@ -38,78 +29,14 @@ export class HTMLPreview implements vscode.Disposable {
     public readonly onDidChangeViewState =
         this._onDidChangeViewStateEmitter.event;
 
-    public static async revive(
-        webview: vscode.WebviewPanel,
-        state: { resource: string; locked?: boolean; line?: number },
-        extensionUri: vscode.Uri,
-        contentProvider: HTMLContentProvider,
-        previewConfigurations: HTMLPreviewConfigurationManager,
-        log: (message: string) => void,
-        topmostLineMonitor: HTMLFileTopmostLineMonitor
-    ): Promise<HTMLPreview> {
-        const resource = vscode.Uri.parse(state.resource);
-        const locked = Boolean(state.locked);
-        const line = state.line;
-
-        const preview = new HTMLPreview(
-            webview,
-            resource,
-            locked,
-            extensionUri,
-            contentProvider,
-            previewConfigurations,
-            log,
-            topmostLineMonitor
-        );
-
-        preview.editor.webview.options = HTMLPreview.getWebviewOptions(
-            extensionUri,
-            resource
-        );
-
-        if (typeof line === "number" && !isNaN(line)) {
-            preview.line = line;
-        }
-        await preview.doUpdate();
-        return preview;
-    }
-
-    public static create(
-        resource: vscode.Uri,
-        previewColumn: vscode.ViewColumn,
-        locked: boolean,
-        extensionUri: vscode.Uri,
-        contentProvider: HTMLContentProvider,
-        previewConfigurations: HTMLPreviewConfigurationManager,
-        log: (message: string) => void,
-        topmostLineMonitor: HTMLFileTopmostLineMonitor
-    ): HTMLPreview {
-        const webview = vscode.window.createWebviewPanel(
-            HTMLPreview.viewType,
-            HTMLPreview.getPreviewTitle(resource, locked),
-            previewColumn,
-            {
-                enableFindWidget: true,
-                ...HTMLPreview.getWebviewOptions(extensionUri, resource),
-            }
-        );
-
-        return new HTMLPreview(
-            webview,
-            resource,
-            locked,
-            extensionUri,
-            contentProvider,
-            previewConfigurations,
-            log,
-            topmostLineMonitor
-        );
-    }
-
-    private constructor(
+    /**
+     * Binds a preview to the webview panel VS Code created for a
+     * `superset.htmlPreview` custom editor. The resource is fixed for the
+     * panel's lifetime: one custom editor = one document.
+     */
+    public constructor(
         webview: vscode.WebviewPanel,
         resource: vscode.Uri,
-        locked: boolean,
         private readonly _extensionUri: vscode.Uri,
         private readonly _contentProvider: HTMLContentProvider,
         private readonly _previewConfigurations: HTMLPreviewConfigurationManager,
@@ -117,8 +44,11 @@ export class HTMLPreview implements vscode.Disposable {
         topmostLineMonitor: HTMLFileTopmostLineMonitor
     ) {
         this._resource = resource;
-        this._locked = locked;
         this.editor = webview;
+        this.editor.webview.options = HTMLPreview.getWebviewOptions(
+            _extensionUri,
+            resource
+        );
 
         this.disposables.push(
             this.editor.onDidDispose(() => {
@@ -148,7 +78,7 @@ export class HTMLPreview implements vscode.Disposable {
             }),
             vscode.workspace.onDidChangeTextDocument((event) => {
                 if (this.isPreviewOf(event.document.uri)) {
-                    this.refresh();
+                    this.update();
                 }
             }),
             topmostLineMonitor.onDidChangeTopmostLine((event) => {
@@ -164,11 +94,6 @@ export class HTMLPreview implements vscode.Disposable {
                         source: this.resource.toString(),
                     });
                 }
-            }),
-            vscode.window.onDidChangeActiveTextEditor((editor) => {
-                if (editor && isHTMLFile(editor.document) && !this._locked) {
-                    this.update(editor.document.uri);
-                }
             })
         );
     }
@@ -177,20 +102,8 @@ export class HTMLPreview implements vscode.Disposable {
         return this._resource;
     }
 
-    public get state(): {
-        resource: string;
-        locked: boolean;
-        line: number | undefined;
-    } {
-        return {
-            resource: this.resource.toString(),
-            locked: this._locked,
-            line: this.line,
-        };
-    }
-
-    public get position(): vscode.ViewColumn | undefined {
-        return this.editor.viewColumn;
+    public get state(): { resource: string; line: number | undefined } {
+        return { resource: this.resource.toString(), line: this.line };
     }
 
     public dispose(): void {
@@ -212,22 +125,16 @@ export class HTMLPreview implements vscode.Disposable {
         this.disposables.length = 0;
     }
 
-    public update(resource: vscode.Uri): void {
-        const editor = vscode.window.activeTextEditor;
-        if (editor && editor.document.uri.fsPath === resource.fsPath) {
-            this.line = getVisibleLine(editor);
+    public update(): void {
+        for (const editor of vscode.window.visibleTextEditors) {
+            if (this.isPreviewOf(editor.document.uri)) {
+                this.line = getVisibleLine(editor);
+                break;
+            }
         }
-
-        const isResourceChange = resource.fsPath !== this._resource.fsPath;
-        if (isResourceChange && this.throttleTimer) {
-            clearTimeout(this.throttleTimer);
-            this.throttleTimer = undefined;
-        }
-
-        this._resource = resource;
 
         if (!this.throttleTimer) {
-            if (isResourceChange || this.firstUpdate) {
+            if (this.firstUpdate) {
                 void this.doUpdate();
             } else {
                 this.throttleTimer = setTimeout(() => {
@@ -243,7 +150,12 @@ export class HTMLPreview implements vscode.Disposable {
 
     public refresh(): void {
         this.forceUpdate = true;
-        this.update(this._resource);
+        if (this.throttleTimer) {
+            clearTimeout(this.throttleTimer);
+            this.throttleTimer = undefined;
+        }
+        this.firstUpdate = true;
+        this.update();
     }
 
     public updateConfiguration(): void {
@@ -252,63 +164,8 @@ export class HTMLPreview implements vscode.Disposable {
         }
     }
 
-    public matchesResource(
-        otherResource: vscode.Uri,
-        otherPosition: vscode.ViewColumn | undefined,
-        otherLocked: boolean
-    ): boolean {
-        if (this.position !== otherPosition) {
-            return false;
-        }
-        if (this._locked) {
-            return otherLocked && this.isPreviewOf(otherResource);
-        }
-        return !otherLocked;
-    }
-
-    public matches(otherPreview: HTMLPreview): boolean {
-        return this.matchesResource(
-            otherPreview._resource,
-            otherPreview.position,
-            otherPreview._locked
-        );
-    }
-
-    public reveal(viewColumn: vscode.ViewColumn): void {
-        this.editor.reveal(viewColumn);
-    }
-
-    public toggleLock(): void {
-        this._locked = !this._locked;
-        this.editor.title = HTMLPreview.getPreviewTitle(
-            this._resource,
-            this._locked
-        );
-    }
-
-    private get iconPath(): { light: vscode.Uri; dark: vscode.Uri } {
-        const root = vscode.Uri.joinPath(
-            this._extensionUri,
-            "pkg",
-            "resources",
-            "htmlPreview"
-        );
-        return {
-            light: vscode.Uri.joinPath(root, "Preview.svg"),
-            dark: vscode.Uri.joinPath(root, "Preview_inverse.svg"),
-        };
-    }
-
     private isPreviewOf(resource: vscode.Uri): boolean {
         return this._resource.fsPath === resource.fsPath;
-    }
-
-    private static getPreviewTitle(
-        resource: vscode.Uri,
-        locked: boolean
-    ): string {
-        const name = path.basename(resource.fsPath);
-        return locked ? `[Preview] ${name}` : `Preview ${name}`;
     }
 
     private updateForView(
@@ -374,16 +231,7 @@ export class HTMLPreview implements vscode.Disposable {
             this.line,
             this.state
         );
-        if (!this._disposed && this._resource === resource) {
-            this.editor.title = HTMLPreview.getPreviewTitle(
-                this._resource,
-                this._locked
-            );
-            this.editor.iconPath = this.iconPath;
-            this.editor.webview.options = HTMLPreview.getWebviewOptions(
-                this._extensionUri,
-                resource
-            );
+        if (!this._disposed) {
             this.editor.webview.html = content;
         }
     }

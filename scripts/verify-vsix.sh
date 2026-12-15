@@ -8,7 +8,7 @@
 #   2. No source, workspace metadata, debug symbols, or stale compiled output.
 #   3. extension/package.json exists at the root of the extension folder.
 #   4. Required pkg/resources payload exists and no legacy resources path leaks.
-#   5. Runtime dependencies are packaged flat at node_modules/ top level.
+#   5. Runtime dependencies are bundled into out/extension.js; no node_modules ships.
 set -euo pipefail
 
 VSIX="${1:-superset-*.vsix}"
@@ -132,15 +132,15 @@ if grep -qE "extension/resources/" "$VSIX_LISTING"; then
     exit 1
 fi
 
-# 5. Runtime dependencies must be resolvable from extension/out/. A pnpm
-# symlinked layout leaves them only under node_modules/.pnpm/, and the
-# extension then fails activation with "Cannot find module 'multicast-dns'".
-if ! grep -qE " extension/node_modules/multicast-dns/package\.json$" "$VSIX_LISTING"; then
-    echo "✗ Runtime dependency extension/node_modules/multicast-dns/package.json missing in $VSIX" >&2
+# 5. Runtime dependencies are bundled by esbuild into out/extension.js. No
+# node_modules may ship, and the bundle must actually contain multicast-dns —
+# otherwise activation fails with "Cannot find module 'multicast-dns'".
+if grep -qF "extension/node_modules/" "$VSIX_LISTING"; then
+    echo "✗ extension/node_modules/ leaked into $VSIX (dependencies must be bundled)" >&2
     exit 1
 fi
-if grep -qF "extension/node_modules/.pnpm/" "$VSIX_LISTING"; then
-    echo "✗ pnpm store layout extension/node_modules/.pnpm/ leaked into $VSIX" >&2
+if ! unzip -p "$VSIX" extension/out/extension.js 2>/dev/null | grep -cF "var require_multicast_dns" >/dev/null; then
+    echo "✗ multicast-dns is not bundled into extension/out/extension.js in $VSIX" >&2
     exit 1
 fi
 

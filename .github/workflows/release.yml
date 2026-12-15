@@ -23,8 +23,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: 20
-          cache: npm
+          node-version: 24
+
+      - name: Enable pnpm from packageManager
+        run: corepack enable
 
       - name: Check tag matches package version
         env:
@@ -37,10 +39,10 @@ jobs:
           fi
 
       - name: Build and verify VSIX
-        run: npm run build
+        run: pnpm run build
 
       - name: Run tests
-        run: npm test
+        run: pnpm test
 
       - name: Upload verified VSIX
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

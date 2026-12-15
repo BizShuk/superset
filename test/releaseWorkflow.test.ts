@@ -68,10 +68,11 @@ describe("GitHub release workflow", () => {
         expect(workflow).toContain("path: dist");
     });
 
-    it("uses npm ci for a reproducible clean build", () => {
-        expect(packageJson.scripts.build).toContain("npm ci");
-        expect(packageJson.scripts.build).not.toContain("npm install");
+    it("uses a frozen pnpm lockfile and bundles dependencies", () => {
+        expect(packageJson.scripts.build).toContain("pnpm install --frozen-lockfile");
+        expect(packageJson.scripts.build).toContain("pnpm run bundle");
         expect(packageJson.scripts.build).not.toContain("npx");
+        expect(packageJson.scripts["build:vsix"]).toBe("vsce package --no-dependencies");
         expect(packageJson.devDependencies["@vscode/vsce"]).toBe("3.9.2");
     });
 });

@@ -2,7 +2,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import type { ExtensionPlugin, PluginContext } from "../plugin";
 import { HTMLContentProvider } from "./contentProvider";
-import type { PreviewSettings } from "./preview";
+import { HTMLPreview } from "./preview";
 import { HTMLPreviewManager } from "./previewManager";
 import {
     ExtensionContentSecurityPolicyArbiter,
@@ -12,44 +12,35 @@ import { isHTMLFile } from "./topmostLineMonitor";
 
 export const HTML_PREVIEW_PLUGIN_ID = "htmlPreview";
 
-interface ShowPreviewOptions {
-    readonly sideBySide?: boolean;
-    readonly locked?: boolean;
-}
-
 interface OpenDocumentLinkArgs {
     readonly path: string;
     readonly fragment?: string;
 }
 
-function showPreview(
-    previewManager: HTMLPreviewManager,
+/**
+ * Opens `resource` (or the active HTML text editor) in the
+ * `superset.htmlPreview` custom editor via VS Code's own `vscode.openWith`.
+ */
+async function showPreview(
     uri: vscode.Uri | undefined,
-    options: ShowPreviewOptions
-): void {
-    let resource = uri;
-    if (!(resource instanceof vscode.Uri)) {
-        if (vscode.window.activeTextEditor) {
-            resource = vscode.window.activeTextEditor.document.uri;
-        }
-    }
-
-    if (!(resource instanceof vscode.Uri)) {
-        if (!vscode.window.activeTextEditor) {
-            void vscode.commands.executeCommand("superset.htmlShowSource");
-        }
+    sideBySide: boolean
+): Promise<void> {
+    const resource =
+        uri instanceof vscode.Uri
+            ? uri
+            : vscode.window.activeTextEditor?.document.uri;
+    if (!resource) {
         return;
     }
-
-    const resourceColumn =
-        vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.One;
-    previewManager.preview(resource, {
-        resourceColumn,
-        previewColumn: options.sideBySide
-            ? resourceColumn + 1
-            : resourceColumn,
-        locked: Boolean(options.locked),
-    });
+    const column = sideBySide
+        ? vscode.ViewColumn.Beside
+        : (vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.Active);
+    await vscode.commands.executeCommand(
+        "vscode.openWith",
+        resource,
+        HTMLPreview.viewType,
+        column
+    );
 }
 
 async function openDocumentLink(args: OpenDocumentLinkArgs): Promise<void> {
@@ -135,19 +126,12 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
         ctx.registerDisposable(
             vscode.commands.registerCommand(
                 "superset.htmlShowPreview",
-                (
-                    mainUri?: vscode.Uri,
-                    allUris?: vscode.Uri[],
-                    previewSettings?: PreviewSettings
-                ) => {
+                async (mainUri?: vscode.Uri, allUris?: vscode.Uri[]) => {
                     const targets = Array.isArray(allUris)
                         ? allUris
                         : [mainUri];
                     for (const uri of targets) {
-                        showPreview(previewManager, uri, {
-                            sideBySide: false,
-                            locked: previewSettings?.locked,
-                        });
+                        await showPreview(uri, false);
                     }
                 }
             )
@@ -156,47 +140,29 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
         ctx.registerDisposable(
             vscode.commands.registerCommand(
                 "superset.htmlShowPreviewToSide",
-                (uri?: vscode.Uri, previewSettings?: PreviewSettings) => {
-                    showPreview(previewManager, uri, {
-                        sideBySide: true,
-                        locked: previewSettings?.locked,
-                    });
-                }
+                (uri?: vscode.Uri) => showPreview(uri, true)
             )
         );
 
         ctx.registerDisposable(
             vscode.commands.registerCommand(
-                "superset.htmlShowLockedPreviewToSide",
-                (uri?: vscode.Uri) => {
-                    showPreview(previewManager, uri, {
-                        sideBySide: true,
-                        locked: true,
-                    });
+                "superset.htmlShowSource",
+                async () => {
+                    const resource = previewManager.activePreviewResource;
+                    if (resource) {
+                        await vscode.commands.executeCommand(
+                            "vscode.openWith",
+                            resource,
+                            "default"
+                        );
+                    }
                 }
             )
         );
 
         ctx.registerDisposable(
-            vscode.commands.registerCommand("superset.htmlShowSource", async () => {
-                const resource = previewManager.activePreviewResource;
-                if (resource) {
-                    const doc =
-                        await vscode.workspace.openTextDocument(resource);
-                    await vscode.window.showTextDocument(doc);
-                }
-            })
-        );
-
-        ctx.registerDisposable(
             vscode.commands.registerCommand("superset.htmlPreviewRefresh", () => {
                 previewManager.refresh();
-            })
-        );
-
-        ctx.registerDisposable(
-            vscode.commands.registerCommand("superset.htmlPreviewToggleLock", () => {
-                previewManager.toggleLock();
             })
         );
 
@@ -260,6 +226,6 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
             "htmlPreview.openPreviews": previewManager.previewCount,
         }));
 
-        ctx.log("htmlPreview: registered HTML preview commands and serializer");
+        ctx.log("htmlPreview: registered HTML preview commands and custom editor");
     },
 };

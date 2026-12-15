@@ -5,7 +5,7 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 - 進行中、尚未實作的設計放在 [`plans/`](plans/)。
 - 已實作的現行設計與仍需維持的問題解法放在 [`docs/specs/`](docs/specs/)。
 - Superset 全專案術語、VS Code UI 名稱與各 feature domain 用語以 [`docs/terminology.md`](docs/terminology.md) 為準。
-- 每次變更都依 semantic versioning (`major` / `minor` / `patch`) 更新 `package.json` 與 `package-lock.json` 的 package version。
+- 每次變更都依 semantic versioning (`major` / `minor` / `patch`) 更新 `package.json` 的 package version。
 
 ## 與根 `CLAUDE.md` 的關係
 
@@ -22,15 +22,15 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 
 | 動作                                                          | 指令                                                              |
 | ------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 依 lockfile 安裝相依套件                                      | `npm ci`                                                          |
-| 清理、編譯、打包並驗證 VSIX                                   | `npm run build`                                                   |
-| 邊改邊編譯                                                    | `npm run dev`                                                     |
-| 跑單元測試                                                    | `npm test`                                                        |
-| 持續跑測試                                                    | `npm run test:watch`                                              |
-| 單獨打包 `.vsix`                                              | `npm run build:vsix`                                              |
-| 重新建置並以 `$OVSX_API_TOKEN` 發佈 VSIX 到 Open VSX（`deploy` → `deploy:ovsx`） | `npm run deploy`                                                  |
-| 下載最新 GitHub Release 的 `superset.vsix` 並安裝到 `agy-ide` | `npm run install:remote`                                          |
-| 重新建置並把本地 `./superset-*.vsix` 安裝到 `agy-ide`         | `npm run install`                                                 |
+| 依 lockfile 安裝相依套件                                      | `pnpm install --frozen-lockfile`                                  |
+| 清理、編譯、打包並驗證 VSIX                                   | `pnpm run build`                                                   |
+| 邊改邊編譯                                                    | `pnpm run dev`                                                     |
+| 跑單元測試                                                    | `pnpm test`                                                        |
+| 持續跑測試                                                    | `pnpm run test:watch`                                              |
+| 單獨打包 `.vsix`                                              | `pnpm run build:vsix`                                              |
+| 重新建置並以 `$OVSX_API_TOKEN` 發佈 VSIX 到 Open VSX（`deploy` → `deploy:ovsx`） | `pnpm run deploy`                                                  |
+| 下載最新 GitHub Release 的 `superset.vsix` 並安裝到 `agy-ide` | `pnpm run install:remote`                                          |
+| 重新建置並把本地 `./superset-*.vsix` 安裝到 `agy-ide`         | `pnpm run install:local`                                          |
 | 產生 Sessions 面板假資料                                      | `./scripts/seed-sessions.sh`（`-l` 只列出、`-c` 清除、`-h` 說明） |
 
 執行環境以 `package.json#engines` 為準：VS Code `^1.93.0`、Node.js `>=20.0.0`。現行設計與相容性問題集中於 [`docs/specs/2026-08-06-summary.md`](docs/specs/2026-08-06-summary.md)。
@@ -74,9 +74,8 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 - 診斷日誌只在 `seen → unseen` 真的翻轉時輸出。被抑制的路徑是熱路徑，逐事件記錄會讓 OutputChannel 自己變成 EH 主執行緒的效能問題；Shell Integration reason 與 legacy `OutputWatcher` 日誌不得包含 command text 或 output payload，只能保留 lifecycle edge、exit code 與 byte count。
 - 來源 `A` 每個 poll 只跑`一次` `ps`（供所有 terminal 共用），下一 tick 只在當前 tick settle 後排程，且 timer 必須 `unref()`。判定用累積 CPU 時間（`ps -o time=`）的 delta 而非 `%cpu`，並排除 shell 自身的 CPU —— 互動式 shell 光是重繪 prompt 就會累積，計入會讓每個閒置 terminal 看起來都在忙。
 - 來源 `A` 的輪詢間隔固定 `30` 秒（`DEFAULT_POLL_INTERVAL_MS`）。這是 extension 唯一與使用行為無關、永遠在跑的成本：每 tick 一次掃全機 process table 的 `ps`，每個視窗各付一份，1 Hz 等於一天八萬多次 fork，足以讓 CPU 進不了 idle。不得為了「即時感」調回秒級 —— 一般命令的 edge 由來源 `B` 即時回報，只有全螢幕 TUI 的持續工作需要等下一 tick。CPU 判定門檻必須跟著間隔等比例縮放（`cpuThresholdFor`，輪詢視窗的 `1%`，下限為 `ps` 的 `10ms` 解析度）；沿用固定值會讓只是重繪的閒置 TUI 每輪都越過門檻。
-- Extension 不得引入 native pseudoterminal binding（`node-pty`、`@homebridge/node-pty-prebuilt-multiarch` 或任何 fork）。`scripts/verify-vsix.sh` 必須拒絕含有這些套件的 VSIX —— 它們會把 per-platform prebuild、executable bit 與 rebuild 失敗模式帶回打包流程。不可在 `.vscodeignore` 排除 production `node_modules`。
-- `npm run build` 以 `export PATH="$HOME/.hermes/node/bin:$PATH"` 固定使用真正的 npm：本機 `~/.local/bin/npm` 是 pnpm 的 symlink，pnpm 的 `list --production` 會讓 vsce 漏掉 runtime dependencies，VSIX 啟用時報 `Cannot find module 'multicast-dns'`。`scripts/verify-vsix.sh` 必須拒絕缺少 top-level `node_modules/multicast-dns` 或含有 `node_modules/.pnpm/` 的 VSIX。
-- `npm run clean` 必須先移除 generated `out/`，避免已刪 source 的 stale JavaScript 進入 VSIX。`npm run build` 必須以 `npm ci` 依 lockfile 重建 dependency tree，並使用 manifest 中 exact-pinned 的 `@vscode/vsce`，不得以未固定版本的 `npx` 下載打包器。`.vscodeignore` 排除 workspace metadata、native `.pdb` 與 dependency source/test payload，但必須保留 `pkg/resources/`；`scripts/verify-vsix.sh` 必須拒絕沒有對應 `src/*.ts` 的 packaged `out/*.js`。
+- Extension 不得引入 native pseudoterminal binding（`node-pty`、`@homebridge/node-pty-prebuilt-multiarch` 或任何 fork）。`scripts/verify-vsix.sh` 必須拒絕含有這些套件的 VSIX —— 它們會把 per-platform prebuild、executable bit 與 rebuild 失敗模式帶回打包流程。
+- 套件管理器固定為 pnpm（`package.json#packageManager`，唯一 lockfile 是 `pnpm-lock.yaml`）。`pnpm run clean` 必須先移除 generated `out/`，避免已刪 source 的 stale JavaScript 進入 VSIX。`pnpm run build` 必須以 `pnpm install --frozen-lockfile` 依 lockfile 重建 dependency tree，`tsc --noEmit` 只做型別檢查，再由 esbuild 把所有 runtime dependency bundle 進單一 `out/extension.js`（`vscode` 為 external），最後以 manifest 中 exact-pinned 的 `@vscode/vsce` 執行 `vsce package --no-dependencies`，不得以未固定版本的 `npx` 下載打包器 —— vsce 的相依偵測只懂 npm 的 `list --production`，在 pnpm 的 symlink layout 下會漏掉 runtime dependency，VSIX 啟用時報 `Cannot find module`。package script 不得命名為 `install`（pnpm 會在 `pnpm install` 時把它當 lifecycle hook 執行而遞迴）。`.vscodeignore` 排除整個 `node_modules` 與 workspace metadata，但必須保留 `pkg/resources/`；`scripts/verify-vsix.sh` 必須拒絕含有 `extension/node_modules/` 或 bundle 內缺少 `multicast-dns` 的 VSIX，並拒絕沒有對應 `src/*.ts` 的 packaged `out/*.js`。
 - `spawnRunTerminal` 送出的是 `sendText(cmdline)`，不得補 `\r`：那是舊 PTY `handleInput` 的原始按鍵位元組語意，原生 terminal 會讀成第二次 Enter。
 - CLI Launcher 的唯一資料來源是 `superset.cliLauncher.*` settings（`scope: application`、寫入 Global），不得引入 `globalState` 副本；掃描深度固定兩層且 root 本身不是節點。掃描讀取失敗一律回空陣列，一個打錯的 root 不得讓面板變成錯誤畫面。`entries` 與 `hidden` 的 Regex 一律使用 `{regex, flags?}`，同時比對 normalized absolute 與 `~/...` path；invalid pattern fail-soft 忽略。`entries` Regex 只展開兩層 scan candidates，不得引入無界 traversal；explicit literal entry 優先，`hidden` 則優先於 scan-derived Dynamic Entry。預設 repository 與 explicit entry 都必須能移除：literal 釘選列走 `entries`，掃描列與 Dynamic Entry 寫進 `superset.cliLauncher.hidden`（命中自己或任一祖先都不列出，且 `Restore Hidden Paths` 必須同時能還原 literal 與 Regex rule）。移除只改 settings，不得碰磁碟上的資料夾。
 - CLI Launcher 送進 terminal 的每一行都自帶 `cd '<path>'`，路徑一律以 POSIX single quote 包裝；terminal 重用以 `(path, agent)` 為 key，不比對顯示名稱（label 取 basename 會撞名）。一個 key 可以同時擁有多個 live terminal：非空命令在 delivery 前標記 `pending`，只有配對的 `onDidStartTerminalShellExecution` → `onDidEndTerminalShellExecution` 才解除 busy；busy 期間一律開新 terminal，且不得 overwrite 舊 tracking record 或把命令送進正在跑的 agent TUI stdin。
@@ -93,7 +92,7 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 - CLI View Container 固定包含 `superset.cliLauncher.paths` 的 native `Repo Path` Tree View 與 `superset.cliLauncher.changes` 的 native `Change` Tree View。`Change` 只接受一個 normalized path selection；零選取與多選都不得猜 repository。explicit non-repository 仍可留在 `Repo Path`，但 `Change` 必須先以 path 自身 `.git` marker 守住 Git boundary。
 - `Change` status 的唯一輸入是 NUL-delimited `git status --porcelain=v1 -z --untracked-files=all`；marker 固定為 `U` update、`A` newly added、`!` conflict、`D` deleted。Parser 不得以 newline 切 record，rename / copy 必須保留 original path；同一 path 同時存在 index 與 working-tree delta 時，必須分別投影到 staged 與 unstaged groups。
 - `Change` 只顯示非空的 `Staged Changes`、`Unstaged Changes`、`Untracked Changes` top-level Tree Items，下一層依 repository-relative path 建立 compact folder/file hierarchy。Group、folder 與 file 都有 `Discard` 及對應的 `Stage` / `Unstage`，使用 native `view/item/context` 與 SCM-style `discard` / `add` / `remove` Codicons。Mutation 只接受目前 Extension Host 保存的 opaque node id，不接受 command argument 傳入 repository/path。`Discard` 先顯示單一 modal confirmation，untracked 與 newly staged files 使用 VS Code Trash。
-- HTML Preview 的 command 一律用 `superset.html*` 前綴、webview viewType 固定為 `superset.htmlPreview`：沿用上游 `html.*` ID 會與同樣 fork 自上游的 HTML preview extension（例如 `tht13.html-preview-vscode`）撞名，`registerCommand` 拋出 already exists 後整個 plugin 被 `PluginManager` 回收。設定 key `html.preview.*` / `html.styles` 不受此限。
+- HTML Preview 是 `priority: "option"` 的 Custom Text Editor（`superset.htmlPreview`，`*.html` / `*.htm`）：出現在 `Open With`，但不取代預設 Text Editor；panel 的開啟、分割與 reload 還原由 VS Code 擁有，命令只委派 `vscode.openWith`，不得恢復 `createWebviewPanel` + serializer 或「跟隨 active editor / Lock」模式 —— 一個 custom editor 固定對應一份 document。HTML Preview 的 command 一律用 `superset.html*` 前綴、viewType 固定為 `superset.htmlPreview`：沿用上游 `html.*` ID 會與同樣 fork 自上游的 HTML preview extension（例如 `tht13.html-preview-vscode`）撞名，`registerCommand` 拋出 already exists 後整個 plugin 被 `PluginManager` 回收。設定 key `html.preview.*` / `html.styles` 不受此限。
 - Mermaid link 的偵測由 `cc-plugin` 的 `MessageDisplay` hook（`plugins/default/hooks/mermaid-link.sh`）擁有，Superset 不解析 terminal output。兩邊的唯一契約是檔名 `superset-mermaid-*.md`：`package.json#contributes.configurationDefaults` 以它關聯 Markdown Preview，改名必須兩邊同步，且 pattern 不得放寬到一般 `.md`。
 - `Change` 不提供 commit-related title action。Commit input、message generation 與 Commit button 一律由 VS Code native Source Control 擁有；不得恢復 Superset-owned Input Box、commit draft、provider handoff、message-generation invocation 或 direct `git commit` path。
 - Change Item 點擊開啟 group-aware Diff Editor：staged 是 `HEAD → index`、unstaged 是 `index → working tree`、untracked 是 `empty → working tree`。Virtual side 由 read-only content provider 供應，working side 使用 file URI；任何 relative path 必須先確認沒有逃出 selected repository。
@@ -123,8 +122,8 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 
 ## 測試 (Testing)
 
-- `npm test` 跑完整 Vitest suite。
-- `npm run build` 會 clean、`npm ci`、TypeScript compile、以 lockfile 內的 `@vscode/vsce` 打包 VSIX，最後執行 `scripts/verify-vsix.sh`。
+- `pnpm test` 跑完整 Vitest suite。
+- `pnpm run build` 會 clean、`pnpm install --frozen-lockfile`、TypeScript 型別檢查、esbuild bundle、以 lockfile 內的 `@vscode/vsce` 打包 VSIX，最後執行 `scripts/verify-vsix.sh`。
 - 修改 manifest、activation order、TreeView registration 或 VSIX 打包內容時，除 unit tests 外必須跑完整 build。
 - 不在本檔維護易漂移的測試檔與 case 數；測試行為以 `test/` 與相關 specs 為準。
 
