@@ -151,6 +151,24 @@
         }
     };
 
+    // Read-only `✅ Done` badge, top-right and fixed while scrolling. The mark
+    // is a `<meta name="superset-done">` in the source; it is toggled from
+    // the Checklist view title, and the edit re-renders this preview.
+    function renderDoneBadge() {
+        if (!settings.done || !document.body) {
+            return;
+        }
+        var badge = document.createElement("div");
+        badge.id = "superset-done";
+        badge.setAttribute("role", "status");
+        badge.textContent = "\u2705 Done";
+        badge.style.cssText =
+            "position:fixed;top:8px;right:8px;z-index:2147483647;padding:4px 10px;font:600 13px/1.4 var(--vscode-font-family,sans-serif);" +
+            "background:var(--vscode-editorWidget-background,#252526);color:var(--vscode-editorWidget-foreground,#ccc);" +
+            "border:1px solid var(--vscode-editorWidget-border,#454545);border-radius:6px;box-shadow:0 2px 8px var(--vscode-widget-shadow,rgba(0,0,0,.36));pointer-events:none";
+        document.body.appendChild(badge);
+    }
+
     // Scrolls the index-th rendered checkbox into view and flashes it; the
     // Checklist view lists checkboxes in source order, which matches the
     // rendered order unless a page script injects or removes checkboxes.
@@ -191,6 +209,7 @@
     }
 
     var onReady = function () {
+        renderDoneBadge();
         setTimeout(function () {
             // A visible source editor wins (its line is the live position);
             // otherwise fall back to the offset saved before re-render/reload.

@@ -17,7 +17,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | `TODO`                    | 讀寫 workspace 內所有 `README.todo`,支援嵌套 + 優先級 + inline link | 用 `README.todo` 管理工作的人 |
 | Markdown `tree` 預覽      | ` ```tree ` fenced block 渲染為 📁/📄 icon 結構             | 撰寫文件時想插入目錄樹狀圖           |
 | `README.todo` 預覽        | 摺疊/展開/過濾互動式檢視                                    | 想在 Markdown 預覽裡直接編輯 todo    |
-| `HTML Preview`            | `.html` 即時預覽 (可從 `Open With` 選擇)、捲動同步、CSP 安全層級切換；`HTML` 側欄的 `Checklist` View（可拖到 Secondary Side Bar，只在 HTML Preview 為當前 editor 時出現）列出 checkbox，勾選寫回原始檔的 `checked`、點文字捲動到該 checkbox，標題列 `Done` 按鈕在檔案寫入 `<meta name="superset-done">` 標記已讀 | 在 VS Code 內即時預覽本機 HTML 檔案  |
+| `HTML Preview`            | `.html` 即時預覽 (`Cmd+Shift+V` 或 editor title 按鈕在預覽與原始碼間切換)、捲動同步、CSP 安全層級切換；Secondary Side Bar 的 `HTML` > `Checklist` View（只在 HTML Preview 為當前 editor 時出現）列出 checkbox，勾選寫回原始檔的 `checked`、點文字捲動到該 checkbox，標題列 `Done` 按鈕在檔案寫入 `<meta name="superset-done">` 標記已讀，預覽右上角固定顯示 `✅ Done` | 在 VS Code 內即時預覽本機 HTML 檔案  |
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
 | `Projects Setup`          | 建立 `~/projects` 並 clone BizShuk aggregation repositories | 初始化開發工作區的人                 |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |
@@ -687,6 +687,8 @@ code --install-extension superset-*.vsix
 ```bash
 pnpm install --frozen-lockfile  # 依 lockfile 安裝相依
 pnpm run build                  # 型別檢查 + esbuild bundle + vsce package + verify-vsix
+pnpm run install:local          # build 後把本地 superset-*.vsix 安裝到 agy-ide (--force)
+pnpm run install:remote         # 下載最新 GitHub Release 的 superset.vsix 並安裝到 agy-ide
 pnpm run dev                    # 邊改邊編譯
 pnpm test                       # 跑全部單元測試 (Vitest)
 pnpm run test:watch             # watch 模式

@@ -44,6 +44,15 @@ async function showPreview(
     );
 }
 
+/** The resource of the active tab when it is an HTML Preview custom editor. */
+function activePreviewTabUri(): vscode.Uri | undefined {
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    return input instanceof vscode.TabInputCustom &&
+        input.viewType === HTMLPreview.viewType
+        ? input.uri
+        : undefined;
+}
+
 /**
  * Follows a local link clicked inside the preview. HTML targets stay in the
  * `superset.htmlPreview` custom editor so navigation behaves like a browser;
@@ -140,14 +149,26 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
 
         ctx.registerDisposable(
             vscode.commands.registerCommand(
-                "superset.htmlShowPreview",
+                "superset.htmlTogglePreview",
                 async (mainUri?: vscode.Uri, allUris?: vscode.Uri[]) => {
-                    const targets = Array.isArray(allUris)
-                        ? allUris
-                        : [mainUri];
-                    for (const uri of targets) {
-                        await showPreview(uri, false);
+                    // Explorer / tab context menus pass the target files.
+                    if (mainUri instanceof vscode.Uri) {
+                        const targets = Array.isArray(allUris) ? allUris : [mainUri];
+                        for (const uri of targets) {
+                            await showPreview(uri, false);
+                        }
+                        return;
                     }
+                    const previewUri = activePreviewTabUri();
+                    if (previewUri) {
+                        await vscode.commands.executeCommand(
+                            "vscode.openWith",
+                            previewUri,
+                            "default"
+                        );
+                        return;
+                    }
+                    await showPreview(undefined, false);
                 }
             )
         );
@@ -156,22 +177,6 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
             vscode.commands.registerCommand(
                 "superset.htmlShowPreviewToSide",
                 (uri?: vscode.Uri) => showPreview(uri, true)
-            )
-        );
-
-        ctx.registerDisposable(
-            vscode.commands.registerCommand(
-                "superset.htmlShowSource",
-                async () => {
-                    const resource = previewManager.activePreviewResource;
-                    if (resource) {
-                        await vscode.commands.executeCommand(
-                            "vscode.openWith",
-                            resource,
-                            "default"
-                        );
-                    }
-                }
             )
         );
 

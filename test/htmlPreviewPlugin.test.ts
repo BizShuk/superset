@@ -49,11 +49,11 @@ describe("htmlPreview manifest", async () => {
     });
 
     it("shows the Checklist view only while an HTML Preview is the active editor", () => {
-        expect(manifest.contributes.viewsContainers.activitybar).toContainEqual({
+        expect(manifest.contributes.viewsContainers.secondarySidebar).toEqual([{
             id: "html",
             title: "HTML",
-            icon: "$(checklist)",
-        });
+            icon: "pkg/resources/html-checklist.svg",
+        }]);
         expect(manifest.contributes.views.html).toEqual([
             {
                 id: "superset.htmlChecklist",

@@ -1,4 +1,5 @@
 import * as path from "path";
+import { isDone } from "./doneMark";
 import * as vscode from "vscode";
 import {
     HTMLPreviewConfiguration,
@@ -141,6 +142,7 @@ export class HTMLContentProvider {
             doubleClickToSwitchToEditor: config.doubleClickToSwitchToEditor,
             disableSecurityWarnings:
                 this.cspArbiter.shouldDisableSecurityWarnings(),
+            done: isDone(htmlDocument.getText()),
         };
 
         this.log(`htmlPreview: render ${path.basename(sourceUri.fsPath)}`);
