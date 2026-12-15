@@ -95,7 +95,7 @@ describe("Removed Overall panel", () => {
             manifest.contributes.viewsContainers.activitybar.map(
                 (c: { id: string }) => c.id
             )
-        ).toEqual(["superset", "cli"]);
+        ).toEqual(["superset", "cli", "html"]);
     });
 
     it("declares no superset.projectsTodo* command or menu entry", () => {

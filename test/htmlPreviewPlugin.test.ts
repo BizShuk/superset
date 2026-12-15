@@ -48,30 +48,39 @@ describe("htmlPreview manifest", async () => {
         );
     });
 
-    it("shows the checklist toggle only on the HTML Preview editor title", () => {
-        expect(manifest.contributes.commands).toContainEqual({
-            command: "superset.htmlToggleChecklist",
-            title: "Superset: Toggle HTML Checklist",
+    it("shows the Checklist view only while an HTML Preview is the active editor", () => {
+        expect(manifest.contributes.viewsContainers.activitybar).toContainEqual({
+            id: "html",
+            title: "HTML",
             icon: "$(checklist)",
         });
-        expect(manifest.contributes.menus["editor/title"]).toContainEqual({
-            command: "superset.htmlToggleChecklist",
-            when: "activeCustomEditorId == superset.htmlPreview",
-            group: "navigation",
-        });
+        expect(manifest.contributes.views.html).toEqual([
+            {
+                id: "superset.htmlChecklist",
+                name: "Checklist",
+                contextualTitle: "HTML",
+                when: "activeCustomEditorId == superset.htmlPreview",
+            },
+        ]);
     });
 
-    it("shows the Done toggle only on the HTML Preview editor title", () => {
-        expect(manifest.contributes.commands).toContainEqual({
-            command: "superset.htmlToggleDone",
-            title: "Superset: Toggle HTML Done",
-            icon: "$(pass)",
-        });
-        expect(manifest.contributes.menus["editor/title"]).toContainEqual({
-            command: "superset.htmlToggleDone",
-            when: "activeCustomEditorId == superset.htmlPreview",
+    it("puts the Done toggle on the Checklist view title, not the editor title", () => {
+        const viewTitle = manifest.contributes.menus["view/title"];
+        expect(viewTitle).toContainEqual({
+            command: "superset.htmlMarkDone",
+            when: "view == superset.htmlChecklist && !superset.htmlChecklist.done",
             group: "navigation",
         });
+        expect(viewTitle).toContainEqual({
+            command: "superset.htmlMarkNotDone",
+            when: "view == superset.htmlChecklist && superset.htmlChecklist.done",
+            group: "navigation",
+        });
+        const editorTitle: string[] = manifest.contributes.menus["editor/title"].map(
+            (m: { command: string }) => m.command
+        );
+        expect(editorTitle).not.toContain("superset.htmlMarkDone");
+        expect(editorTitle).not.toContain("superset.htmlMarkNotDone");
     });
 
     it("keeps every HTML preview command under the superset.html prefix", () => {

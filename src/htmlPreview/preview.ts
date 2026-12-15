@@ -78,9 +78,6 @@ export class HTMLPreview implements vscode.Disposable {
                     case "didClick":
                         void this.onDidClickPreview(e.body.line);
                         break;
-                    case "toggleCheckbox":
-                        this.enqueueCheckboxEdit(e.body?.index, e.body?.checked);
-                        break;
                 }
             }),
             vscode.workspace.onDidChangeTextDocument((event) => {
@@ -162,11 +159,11 @@ export class HTMLPreview implements vscode.Disposable {
     }
 
     /**
-     * Flips the document's Done mark in the source. The resulting document
-     * change re-renders the preview, which shows or hides the badge.
+     * Flips the document's Done mark in the source; the Checklist view
+     * re-reads the source on the resulting document change.
      */
-    public toggleDone(): void {
-        this.enqueueEdit(async () => {
+    public toggleDone(): Promise<void> {
+        return this.enqueueEdit(async () => {
             const document = await vscode.workspace.openTextDocument(this._resource);
             const text = document.getText();
             const done = !isDone(text);
@@ -186,10 +183,11 @@ export class HTMLPreview implements vscode.Disposable {
         });
     }
 
-    /** Shows or hides the checklist overlay inside this preview. */
-    public toggleChecklist(): void {
+    /** Scrolls the preview to the index-th checkbox and flashes it. */
+    public revealCheckbox(index: number): void {
         this.postMessage({
-            type: "toggleChecklist",
+            type: "revealCheckbox",
+            index,
             source: this._resource.toString(),
         });
     }
@@ -334,19 +332,20 @@ export class HTMLPreview implements vscode.Disposable {
         }
     }
 
-    private enqueueCheckboxEdit(index: unknown, checked: unknown): void {
+    /** Writes one checkbox's `checked` attribute back to the source. */
+    public setCheckbox(index: unknown, checked: unknown): Promise<void> {
         if (
             typeof index !== "number" ||
             !Number.isInteger(index) ||
             index < 0 ||
             typeof checked !== "boolean"
         ) {
-            return;
+            return Promise.resolve();
         }
-        this.enqueueEdit(() => this.writeCheckbox(index, checked));
+        return this.enqueueEdit(() => this.writeCheckbox(index, checked));
     }
 
-    private enqueueEdit(write: () => Promise<void>): void {
+    private enqueueEdit(write: () => Promise<void>): Promise<void> {
         this.sourceEdits = this.sourceEdits
             .then(() => (this._disposed ? undefined : write()))
             .catch((err: unknown) => {
@@ -355,6 +354,7 @@ export class HTMLPreview implements vscode.Disposable {
                     `HTML Preview: failed to update the document: ${String(err)}`
                 );
             });
+        return this.sourceEdits;
     }
 
     private async writeCheckbox(index: number, checked: boolean): Promise<void> {
@@ -365,8 +365,6 @@ export class HTMLPreview implements vscode.Disposable {
         const text = document.getText();
         const entry = scanCheckboxes(text)[index];
         if (!entry || entry.disabled || entry.checked === checked) {
-            // Stale overlay: re-render so it matches the source again.
-            this.refresh();
             return;
         }
         const tag = text.slice(entry.start, entry.end);
@@ -383,9 +381,6 @@ export class HTMLPreview implements vscode.Disposable {
         this._log(
             `htmlPreview: checkbox #${index + 1} -> ${checked ? "checked" : "unchecked"} (${applied ? "applied" : "rejected"})`
         );
-        if (!applied) {
-            this.refresh();
-        }
     }
 
     private async onDidClickPreview(line: number): Promise<void> {

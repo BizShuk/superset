@@ -1,6 +1,7 @@
 import * as path from "path";
 import * as vscode from "vscode";
 import type { ExtensionPlugin, PluginContext } from "../plugin";
+import { registerChecklistView } from "./checklistView";
 import { HTMLContentProvider } from "./contentProvider";
 import { HTMLPreview } from "./preview";
 import { HTMLPreviewManager } from "./previewManager";
@@ -174,17 +175,7 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
             )
         );
 
-        ctx.registerDisposable(
-            vscode.commands.registerCommand("superset.htmlToggleChecklist", () => {
-                previewManager.toggleActiveChecklist();
-            })
-        );
-
-        ctx.registerDisposable(
-            vscode.commands.registerCommand("superset.htmlToggleDone", () => {
-                previewManager.toggleActiveDone();
-            })
-        );
+        registerChecklistView(ctx, previewManager);
 
         ctx.registerDisposable(
             vscode.commands.registerCommand("superset.htmlPreviewRefresh", () => {
@@ -196,7 +187,14 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
             vscode.commands.registerCommand(
                 "superset.htmlShowPreviewSecuritySelector",
                 (resource?: string) => {
-                    if (previewManager.activePreviewResource) {
+                    // A focused HTML text editor wins: the last focused
+                    // preview stays remembered after focus leaves it.
+                    const activeText = vscode.window.activeTextEditor;
+                    if (activeText && isHTMLFile(activeText.document)) {
+                        void securitySelector.showSecuritySelectorForResource(
+                            activeText.document.uri
+                        );
+                    } else if (previewManager.activePreviewResource) {
                         void securitySelector.showSecuritySelectorForResource(
                             previewManager.activePreviewResource
                         );
@@ -206,13 +204,6 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
                             source.query
                                 ? vscode.Uri.parse(source.query)
                                 : source
-                        );
-                    } else if (
-                        vscode.window.activeTextEditor &&
-                        isHTMLFile(vscode.window.activeTextEditor.document)
-                    ) {
-                        void securitySelector.showSecuritySelectorForResource(
-                            vscode.window.activeTextEditor.document.uri
                         );
                     }
                 }

@@ -19,6 +19,9 @@ export class HTMLPreviewManager
     private readonly _previews: HTMLPreview[] = [];
     private _activePreview: HTMLPreview | undefined = undefined;
     private readonly _disposables: vscode.Disposable[] = [];
+    private readonly _onDidChangeActivePreview = new vscode.EventEmitter<void>();
+    /** Fires when the focused preview changes; see `activePreview`. */
+    public readonly onDidChangeActivePreview = this._onDidChangeActivePreview.event;
 
     public constructor(
         private readonly _extensionUri: vscode.Uri,
@@ -27,6 +30,7 @@ export class HTMLPreviewManager
     ) {
         this._disposables.push(
             this._topmostLineMonitor,
+            this._onDidChangeActivePreview,
             vscode.window.registerCustomEditorProvider(
                 HTMLPreview.viewType,
                 this,
@@ -43,14 +47,20 @@ export class HTMLPreviewManager
         return this._activePreview?.resource;
     }
 
-    /** Toggles the checklist overlay of the focused preview, if any. */
-    public toggleActiveChecklist(): void {
-        this._activePreview?.toggleChecklist();
+    /**
+     * The last focused preview. It stays set while focus moves to the side
+     * bar (the preview is still the active editor there); the Checklist
+     * view's `when` clause hides the view once another editor takes over.
+     */
+    public get activePreview(): HTMLPreview | undefined {
+        return this._activePreview;
     }
 
-    /** Flips the Done mark of the focused preview's document. */
-    public toggleActiveDone(): void {
-        this._activePreview?.toggleDone();
+    private setActivePreview(preview: HTMLPreview | undefined): void {
+        if (this._activePreview !== preview) {
+            this._activePreview = preview;
+            this._onDidChangeActivePreview.fire();
+        }
     }
 
     public dispose(): void {
@@ -92,7 +102,7 @@ export class HTMLPreviewManager
         );
         this._previews.push(preview);
         if (webviewPanel.active) {
-            this._activePreview = preview;
+            this.setActivePreview(preview);
         }
 
         preview.onDispose(() => {
@@ -101,15 +111,13 @@ export class HTMLPreviewManager
                 this._previews.splice(index, 1);
             }
             if (this._activePreview === preview) {
-                this._activePreview = undefined;
+                this.setActivePreview(undefined);
             }
         });
 
         preview.onDidChangeViewState(({ webviewPanel: panel }) => {
             if (panel.active) {
-                this._activePreview = preview;
-            } else if (this._activePreview === preview) {
-                this._activePreview = undefined;
+                this.setActivePreview(preview);
             }
         });
 

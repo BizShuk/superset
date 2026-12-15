@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.60.0",
+    "version": "0.61.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -745,14 +745,18 @@
                 "title": "Superset: Refresh HTML Preview"
             },
             {
-                "command": "superset.htmlToggleChecklist",
-                "title": "Superset: Toggle HTML Checklist",
-                "icon": "$(checklist)"
+                "command": "superset.htmlMarkDone",
+                "title": "Superset: Mark HTML as Done",
+                "icon": "$(circle-large-outline)"
             },
             {
-                "command": "superset.htmlToggleDone",
-                "title": "Superset: Toggle HTML Done",
-                "icon": "$(pass)"
+                "command": "superset.htmlMarkNotDone",
+                "title": "Superset: Mark HTML as Not Done",
+                "icon": "$(pass-filled)"
+            },
+            {
+                "command": "superset.htmlRevealCheckbox",
+                "title": "Superset: Go to HTML Checkbox"
             }
         ],
         "viewsContainers": {
@@ -766,6 +770,11 @@
                     "id": "cli",
                     "title": "CLI",
                     "icon": "pkg/resources/cli.png"
+                },
+                {
+                    "id": "html",
+                    "title": "HTML",
+                    "icon": "$(checklist)"
                 }
             ]
         },
@@ -817,6 +826,14 @@
                     "id": "superset.cliLauncher.changes",
                     "name": "Change",
                     "contextualTitle": "CLI"
+                }
+            ],
+            "html": [
+                {
+                    "id": "superset.htmlChecklist",
+                    "name": "Checklist",
+                    "contextualTitle": "HTML",
+                    "when": "activeCustomEditorId == superset.htmlPreview"
                 }
             ]
         },
@@ -967,6 +984,16 @@
                     "command": "superset.cliLauncherRestoreHidden",
                     "when": "view == superset.cliLauncher.paths",
                     "group": "1_manage@1"
+                },
+                {
+                    "command": "superset.htmlMarkDone",
+                    "when": "view == superset.htmlChecklist && !superset.htmlChecklist.done",
+                    "group": "navigation"
+                },
+                {
+                    "command": "superset.htmlMarkNotDone",
+                    "when": "view == superset.htmlChecklist && superset.htmlChecklist.done",
+                    "group": "navigation"
                 }
             ],
             "view/item/context": [
@@ -1251,16 +1278,6 @@
                     "group": "navigation"
                 },
                 {
-                    "command": "superset.htmlToggleChecklist",
-                    "when": "activeCustomEditorId == superset.htmlPreview",
-                    "group": "navigation"
-                },
-                {
-                    "command": "superset.htmlToggleDone",
-                    "when": "activeCustomEditorId == superset.htmlPreview",
-                    "group": "navigation"
-                },
-                {
                     "command": "superset.htmlPreviewRefresh",
                     "when": "activeCustomEditorId == superset.htmlPreview",
                     "group": "1_html"
@@ -1292,12 +1309,16 @@
                     "when": "activeCustomEditorId == superset.htmlPreview"
                 },
                 {
-                    "command": "superset.htmlToggleChecklist",
-                    "when": "activeCustomEditorId == superset.htmlPreview"
+                    "command": "superset.htmlMarkDone",
+                    "when": "activeCustomEditorId == superset.htmlPreview && !superset.htmlChecklist.done"
                 },
                 {
-                    "command": "superset.htmlToggleDone",
-                    "when": "activeCustomEditorId == superset.htmlPreview"
+                    "command": "superset.htmlMarkNotDone",
+                    "when": "activeCustomEditorId == superset.htmlPreview && superset.htmlChecklist.done"
+                },
+                {
+                    "command": "superset.htmlRevealCheckbox",
+                    "when": "false"
                 }
             ]
         },

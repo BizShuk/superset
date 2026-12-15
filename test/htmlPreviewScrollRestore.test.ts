@@ -74,23 +74,6 @@ describe("HTML preview scroll restore", () => {
         h.setScrollY(1234);
         h.fire("scroll");
         vi.runAllTimers();
-        expect(h.states.at(-1)).toEqual({ source: SOURCE, scrollY: 1234, checklistOpen: false });
-    });
-
-    it("keeps the checklist overlay open across re-render of the same document", () => {
-        const h = load({ source: SOURCE, checklistOpen: true }, { source: SOURCE });
-        expect(h.states.at(-1)).toMatchObject({ checklistOpen: true });
-        const other = load({ source: "file:///other.html", checklistOpen: true }, { source: SOURCE });
-        expect(other.states.at(-1)).toMatchObject({ checklistOpen: false });
-    });
-
-    it("flips the checklist overlay on a toggleChecklist message", () => {
-        const h = load(undefined, { source: SOURCE });
-        h.fire("message", { data: { type: "toggleChecklist", source: SOURCE } });
-        expect(h.states.at(-1)).toMatchObject({ checklistOpen: true });
-        h.fire("message", { data: { type: "toggleChecklist", source: "file:///other.html" } });
-        expect(h.states.at(-1)).toMatchObject({ checklistOpen: true });
-        h.fire("message", { data: { type: "toggleChecklist", source: SOURCE } });
-        expect(h.states.at(-1)).toMatchObject({ checklistOpen: false });
+        expect(h.states.at(-1)).toEqual({ source: SOURCE, scrollY: 1234 });
     });
 });
