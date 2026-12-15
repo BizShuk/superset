@@ -155,8 +155,9 @@
     // - Done badge: whether this document has been read; the mark is a
     //   `<meta name="superset-done">` in the source, toggled host-side.
     // - Checklist: the source's checkboxes (built host-side) as ✅ / ⬜ rows.
-    //   Clicking a row asks the extension to rewrite that checkbox's
-    //   `checked` attribute; the edit re-renders the preview.
+    //   Clicking the mark asks the extension to rewrite that checkbox's
+    //   `checked` attribute (the edit re-renders the preview); clicking the
+    //   label scrolls to the checkbox in the page.
     var OVERLAY_ID = "superset-overlay";
     var PANEL_BOX =
         "background:var(--vscode-editorWidget-background,#252526);color:var(--vscode-editorWidget-foreground,#ccc);" +
@@ -167,9 +168,12 @@
         "#" + OVERLAY_ID + " .sd-done{" + PANEL_BOX + "padding:4px 10px;font-weight:600}" +
         "#" + OVERLAY_ID + " .sc-panel{" + PANEL_BOX + "overflow:auto;max-height:70vh;padding:6px 0;align-self:stretch}" +
         "#" + OVERLAY_ID + " .sc-title{padding:2px 12px 6px;font-weight:600;opacity:.8}" +
-        "#" + OVERLAY_ID + " .sc-row{display:flex;gap:8px;align-items:flex-start;width:100%;padding:3px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}" +
+        "#" + OVERLAY_ID + " .sc-row{display:flex;gap:8px;align-items:flex-start;padding:3px 12px}" +
         "#" + OVERLAY_ID + " .sc-row:hover{background:var(--vscode-list-hoverBackground,rgba(255,255,255,.08))}" +
-        "#" + OVERLAY_ID + " .sc-row:disabled{cursor:default;opacity:.5}" +
+        "#" + OVERLAY_ID + " .sc-mark,#" + OVERLAY_ID + " .sc-label{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}" +
+        "#" + OVERLAY_ID + " .sc-label{flex:1}" +
+        "#" + OVERLAY_ID + " .sc-label:hover{text-decoration:underline}" +
+        "#" + OVERLAY_ID + " .sc-mark:disabled{cursor:default;opacity:.5}" +
         "#" + OVERLAY_ID + " .sc-empty{padding:3px 12px;opacity:.7}";
 
     var overlay = null;
@@ -201,27 +205,57 @@
             panel.appendChild(empty);
         }
         items.forEach(function (item, index) {
-            var row = document.createElement("button");
-            row.type = "button";
+            var row = document.createElement("div");
             row.className = "sc-row";
-            row.disabled = item.disabled === true;
-            row.setAttribute("role", "checkbox");
-            row.setAttribute("aria-checked", item.checked ? "true" : "false");
-            var mark = document.createElement("span");
+            var mark = document.createElement("button");
+            mark.type = "button";
+            mark.className = "sc-mark";
+            mark.disabled = item.disabled === true;
+            mark.setAttribute("role", "checkbox");
+            mark.setAttribute("aria-checked", item.checked ? "true" : "false");
             mark.textContent = item.checked ? "\u2705" : "\u2B1C";
-            var label = document.createElement("span");
-            label.textContent = item.label;
-            row.appendChild(mark);
-            row.appendChild(label);
-            row.addEventListener("click", function () {
+            mark.addEventListener("click", function () {
                 // Optimistic: the re-render after the source edit confirms it.
                 item.checked = !item.checked;
                 messaging.postMessage("toggleCheckbox", { index: index, checked: item.checked });
                 renderOverlay();
             });
+            var label = document.createElement("button");
+            label.type = "button";
+            label.className = "sc-label";
+            label.textContent = item.label;
+            label.title = "Go to checkbox";
+            label.addEventListener("click", function () {
+                revealCheckbox(index);
+            });
+            row.appendChild(mark);
+            row.appendChild(label);
             panel.appendChild(row);
         });
         return panel;
+    }
+
+    // Scrolls the index-th rendered checkbox into view and flashes it. The
+    // host lists checkboxes in source order; rendered order matches unless a
+    // page script injects or removes checkboxes.
+    function revealCheckbox(index) {
+        var boxes = Array.prototype.filter.call(
+            document.querySelectorAll('input[type="checkbox"]'),
+            function (box) { return !overlay || !overlay.contains(box); }
+        );
+        var target = boxes[index];
+        if (!target) {
+            return;
+        }
+        target.scrollIntoView({ block: "center", behavior: "smooth" });
+        var previous = target.style.outline;
+        var previousOffset = target.style.outlineOffset;
+        target.style.outline = "2px solid var(--vscode-focusBorder,#007fd4)";
+        target.style.outlineOffset = "2px";
+        setTimeout(function () {
+            target.style.outline = previous;
+            target.style.outlineOffset = previousOffset;
+        }, 1500);
     }
 
     function renderOverlay() {
