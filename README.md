@@ -17,6 +17,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | `TODO`                    | 讀寫 workspace 內所有 `README.todo`,支援嵌套 + 優先級 + inline link | 用 `README.todo` 管理工作的人 |
 | Markdown `tree` 預覽      | ` ```tree ` fenced block 渲染為 📁/📄 icon 結構             | 撰寫文件時想插入目錄樹狀圖           |
 | `README.todo` 預覽        | 摺疊/展開/過濾互動式檢視                                    | 想在 Markdown 預覽裡直接編輯 todo    |
+| `HTML Preview`            | `.html` 編輯器即時預覽、捲動同步、鎖定與 CSP 安全層級切換   | 在 VS Code 內即時預覽本機 HTML 檔案  |
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
 | `Projects Setup`          | 建立 `~/projects` 並 clone BizShuk aggregation repositories | 初始化開發工作區的人                 |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |
@@ -126,7 +127,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 
 **功能**:查詢同網段 mDNS / DNS-SD 服務(印表機、AirPlay、SSH 等),以 tree view 列出所有可發現服務,展開可看位址、埠號、TXT 屬性等細節,並可一鍵複製 `host:port` 或連線。
 
-探索`只由 `Superset: Refresh mDNS` 觸發`:按下後才開 multicast socket、送出一次 DNS-SD 查詢,收集 `5` 秒後關閉。面板平時顯示的是上一次查詢的結果,不會隨時間自己更新 —— 常駐的 socket 會把整個區網的 Bonjour 廣播(AirPlay、印表機、其他人的筆電)全部搬到 extension host 上解析,而那是沒人在看面板時也要付的成本。第一次打開面板是空的,按 `Refresh` 才會有內容。
+探索`只由`Superset: Refresh mDNS`觸發`:按下後才開 multicast socket、送出一次 DNS-SD 查詢,收集 `5` 秒後關閉。面板平時顯示的是上一次查詢的結果,不會隨時間自己更新 —— 常駐的 socket 會把整個區網的 Bonjour 廣播(AirPlay、印表機、其他人的筆電)全部搬到 extension host 上解析,而那是沒人在看面板時也要付的成本。第一次打開面板是空的,按 `Refresh` 才會有內容。
 
 #### 2.1 自動去重 (Network-identity dedup)
 
@@ -136,11 +137,11 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 
 - **`networkKey(s)`**:回傳 `${host ?? addresses[0]}|${port}|${type}`。`host` 沒拿到時 fallback 到第一個 IP,確保「同台機器用 IP 找到」也能跨 NIC 合併。
 - **`mergeServices(a, b)`**:把後到的 `b` 合進先到的 `a`(canonical name wins):
-    - `aliases`:`a.name` 之外的「舊 `a.aliases` + `a.name` + `b.name`」全集合去重
-    - `addresses` / `subtypes`:聯集去重,保留順序
-    - `ttl`:`min(a.ttl, b.ttl)`(對齊 `trackMinTtl` 語意)
-    - `txt`:`b` 覆寫 `a` 的同名 key(最新優先)
-    - `firstSeen`:`min`、`lastSeen`:`max` — 確保 alias 重出現不會留下過舊 `lastSeen` 觸發誤過期
+  - `aliases`:`a.name` 之外的「舊 `a.aliases` + `a.name` + `b.name`」全集合去重
+  - `addresses` / `subtypes`:聯集去重,保留順序
+  - `ttl`:`min(a.ttl, b.ttl)`(對齊 `trackMinTtl` 語意)
+  - `txt`:`b` 覆寫 `a` 的同名 key(最新優先)
+  - `firstSeen`:`min`、`lastSeen`:`max` — 確保 alias 重出現不會留下過舊 `lastSeen` 觸發誤過期
 
 `store.ts` 內維護兩個索引維持 dedup 一致性:
 

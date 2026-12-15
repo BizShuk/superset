@@ -1,0 +1,259 @@
+(function () {
+    "use strict";
+
+    function throttle(fn, waitMs) {
+        var timer = null;
+        var lastArgs = null;
+        return function () {
+            lastArgs = arguments;
+            if (timer !== null) {
+                return;
+            }
+            timer = setTimeout(function () {
+                timer = null;
+                var args = lastArgs;
+                lastArgs = null;
+                fn.apply(null, args);
+            }, waitMs);
+        };
+    }
+
+    function getData(attr) {
+        var el = document.getElementById("vscode-html-preview-data");
+        if (!el) {
+            return {};
+        }
+        var raw = el.getAttribute(attr);
+        if (!raw) {
+            return {};
+        }
+        try {
+            return JSON.parse(raw);
+        } catch (_err) {
+            return {};
+        }
+    }
+
+    function getCodeLineElements() {
+        var elements = [];
+        var nodes = document.getElementsByClassName("code-line");
+        for (var i = 0; i < nodes.length; i++) {
+            var element = nodes[i];
+            if (element.hasAttribute("data-line")) {
+                var line = +element.getAttribute("data-line");
+                if (!isNaN(line)) {
+                    elements.push({ element: element, line: line });
+                }
+            }
+        }
+        return elements;
+    }
+
+    function getElementsForSourceLine(targetLine) {
+        var lineNumber = Math.floor(targetLine);
+        var elements = getCodeLineElements();
+        var previous = elements[0] || null;
+        for (var i = 0; i < elements.length; i++) {
+            var entry = elements[i];
+            if (entry.line === lineNumber) {
+                return { previous: entry, next: undefined };
+            }
+            if (entry.line > lineNumber) {
+                return { previous: previous, next: entry };
+            }
+            previous = entry;
+        }
+        return { previous: previous };
+    }
+
+    function getLineElementsAtPageOffset(offset) {
+        var elements = getCodeLineElements();
+        var position = offset - window.scrollY;
+        var lo = -1;
+        var hi = elements.length - 1;
+        while (lo + 1 < hi) {
+            var mid = Math.floor((lo + hi) / 2);
+            var bounds = elements[mid].element.getBoundingClientRect();
+            if (bounds.top + bounds.height >= position) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        var hiElement = elements[hi];
+        var hiBounds = hiElement ? hiElement.element.getBoundingClientRect() : null;
+        if (hi >= 1 && hiBounds && hiBounds.top > position) {
+            return { previous: elements[lo], next: hiElement };
+        }
+        if (hi > 1 && hiBounds && hiBounds.top === 0 && hiBounds.height === 0) {
+            return { previous: elements[hi], next: elements[hi + 1] };
+        }
+        return { previous: hiElement };
+    }
+
+    function getEditorLineNumberForPageOffset(offset) {
+        var pair = getLineElementsAtPageOffset(offset);
+        if (!pair.previous) {
+            return null;
+        }
+        if (pair.next) {
+            var prevBounds = pair.previous.element.getBoundingClientRect();
+            var nextBounds = pair.next.element.getBoundingClientRect();
+            if (nextBounds.top !== prevBounds.top) {
+                var progress = (offset - window.scrollY - prevBounds.top) / (nextBounds.top - prevBounds.top);
+                return pair.previous.line + progress * (pair.next.line - pair.previous.line);
+            }
+        }
+        return pair.previous.line;
+    }
+
+    function scrollToRevealSourceLine(line) {
+        if (line <= 0) {
+            window.scroll(window.scrollX, 0);
+            return;
+        }
+        var pair = getElementsForSourceLine(line);
+        if (!pair.previous) {
+            return;
+        }
+        var rect = pair.previous.element.getBoundingClientRect();
+        var previousTop = rect.top;
+        var scrollTo = window.scrollY + previousTop;
+        if (pair.next) {
+            var nextRect = pair.next.element.getBoundingClientRect();
+            var betweenProgress = (line - pair.previous.line) / (pair.next.line - pair.previous.line);
+            scrollTo += betweenProgress * (nextRect.top - previousTop);
+        }
+        window.scroll(window.scrollX, Math.max(1, scrollTo));
+    }
+
+    var settings = getData("data-settings");
+    var state = getData("data-state");
+    var vscode = acquireVsCodeApi();
+    vscode.setState(state);
+
+    var messaging = {
+        postMessage: function (type, body) {
+            vscode.postMessage({ type: type, source: settings.source, body: body });
+        },
+        postCommand: function (command, args) {
+            messaging.postMessage("command", { command: command, args: args });
+        }
+    };
+
+    if (window.cspAlerter && typeof window.cspAlerter.setPoster === "function") {
+        window.cspAlerter.setPoster(messaging);
+    }
+
+    var scrollDisabled = true;
+    var activeLine = null;
+
+    function markActiveLine(line) {
+        var current = document.getElementsByClassName("code-active-line");
+        while (current.length > 0) {
+            current[0].classList.remove("code-active-line");
+        }
+        activeLine = null;
+        var found = getElementsForSourceLine(line + 1);
+        if (found.previous) {
+            found.previous.element.classList.add("code-active-line");
+            activeLine = found.previous.element;
+        }
+    }
+
+    var onReady = function () {
+        if (settings.scrollPreviewWithEditor) {
+            setTimeout(function () {
+                var initialLine = +settings.line;
+                if (!isNaN(initialLine)) {
+                    scrollDisabled = true;
+                    scrollToRevealSourceLine(initialLine);
+                }
+            }, 0);
+        }
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", onReady, { once: true });
+    } else {
+        onReady();
+    }
+
+    var doScroll = throttle(function (line) {
+        scrollDisabled = true;
+        scrollToRevealSourceLine(line);
+    }, 50);
+
+    window.addEventListener("resize", function () {
+        scrollDisabled = true;
+    }, true);
+
+    window.addEventListener("message", function (event) {
+        if (!event.data || event.data.source !== settings.source) {
+            return;
+        }
+        switch (event.data.type) {
+            case "onDidChangeTextEditorSelection":
+                markActiveLine(event.data.line);
+                break;
+            case "updateView":
+                if (!isNaN(event.data.line)) {
+                    settings.line = event.data.line;
+                    doScroll(event.data.line);
+                }
+                break;
+        }
+    }, false);
+
+    document.addEventListener("dblclick", function (event) {
+        if (!settings.doubleClickToSwitchToEditor) {
+            return;
+        }
+        for (var node = event.target; node; node = node.parentNode) {
+            if (node.tagName === "A") {
+                return;
+            }
+        }
+        var line = getEditorLineNumberForPageOffset(event.pageY);
+        if (typeof line === "number" && !isNaN(line)) {
+            messaging.postMessage("didClick", { line: Math.floor(line) });
+        }
+    });
+
+    document.addEventListener("click", function (event) {
+        if (!event) {
+            return;
+        }
+        var node = event.target;
+        while (node) {
+            if (node.tagName === "A" && node.href) {
+                var rawHref = node.getAttribute("href") || "";
+                if (rawHref.indexOf("#") === 0) {
+                    break;
+                }
+                if (/^(file:\/\/|vscode-resource:)/i.test(node.href)) {
+                    var parts = node.href.replace(/^(file:\/\/|vscode-resource:)/i, "").split("#");
+                    messaging.postCommand("superset.htmlOpenDocumentLink", [{ path: parts[0], fragment: parts[1] || "" }]);
+                    event.preventDefault();
+                    event.stopPropagation();
+                    break;
+                }
+                break;
+            }
+            node = node.parentNode;
+        }
+    }, true);
+
+    if (settings.scrollEditorWithPreview) {
+        window.addEventListener("scroll", throttle(function () {
+            if (scrollDisabled) {
+                scrollDisabled = false;
+            } else {
+                var line = getEditorLineNumberForPageOffset(window.scrollY);
+                if (typeof line === "number" && !isNaN(line)) {
+                    messaging.postMessage("revealLine", { line: line });
+                }
+            }
+        }, 50));
+    }
+})();

@@ -2,12 +2,12 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.55.0",
+    "version": "0.56.2",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
         "test:watch": "vitest",
-        "build": "npm run clean && npm ci --ignore-scripts && tsc && npm run build:vsix && bash scripts/verify-vsix.sh",
+        "build": "export PATH=\"$HOME/.hermes/node/bin:$PATH\" && npm run clean && npm ci --ignore-scripts && tsc && npm run build:vsix && bash scripts/verify-vsix.sh",
         "build:vsix": "vsce package",
         "deploy": "npm run deploy:ovsx",
         "deploy:ovsx": "npm run build && ovsx publish ./superset-*.vsix -p \"$OVSX_API_TOKEN\"",
@@ -41,7 +41,8 @@
         "vscode.git-base"
     ],
     "activationEvents": [
-        "onStartupFinished"
+        "onStartupFinished",
+        "onWebviewPanel:superset.htmlPreview"
     ],
     "contributes": {
         "configurationDefaults": {
@@ -212,6 +213,44 @@
                         },
                         "additionalProperties": false,
                         "markdownDescription": "三顆 agent 按鈕送進 terminal 的命令,可含旗標(例如 `claude --dangerously-skip-permissions`)。非字串或空白值 fallback 回同名 CLI。"
+                    }
+                }
+            },
+            {
+                "title": "HTML Preview",
+                "properties": {
+                    "html.preview.scrollPreviewWithEditor": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "When an HTML editor is scrolled, update the view of the preview.",
+                        "scope": "resource"
+                    },
+                    "html.preview.markEditorSelection": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Mark the current editor selection in the HTML preview.",
+                        "scope": "resource"
+                    },
+                    "html.preview.scrollEditorWithPreview": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "When an HTML preview is scrolled, update the view of the editor.",
+                        "scope": "resource"
+                    },
+                    "html.preview.doubleClickToSwitchToEditor": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Double click in the HTML preview to switch to the editor.",
+                        "scope": "resource"
+                    },
+                    "html.styles": {
+                        "type": "array",
+                        "default": [],
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "A list of URLs or local paths to CSS style sheets to use from the HTML preview.",
+                        "scope": "resource"
                     }
                 }
             }
@@ -679,6 +718,38 @@
                 "title": "Open with Grok",
                 "category": "CLI",
                 "icon": "$(zap)"
+            },
+            {
+                "command": "superset.htmlShowPreview",
+                "title": "Superset: HTML Preview",
+                "icon": "$(open-preview)"
+            },
+            {
+                "command": "superset.htmlShowPreviewToSide",
+                "title": "Superset: HTML Preview to the Side",
+                "icon": "$(open-preview)"
+            },
+            {
+                "command": "superset.htmlShowLockedPreviewToSide",
+                "title": "Superset: HTML Locked Preview to the Side",
+                "icon": "$(open-preview)"
+            },
+            {
+                "command": "superset.htmlShowSource",
+                "title": "Superset: HTML Show Source",
+                "icon": "$(go-to-file)"
+            },
+            {
+                "command": "superset.htmlShowPreviewSecuritySelector",
+                "title": "Superset: HTML Preview Security Settings"
+            },
+            {
+                "command": "superset.htmlPreviewRefresh",
+                "title": "Superset: Refresh HTML Preview"
+            },
+            {
+                "command": "superset.htmlPreviewToggleLock",
+                "title": "Superset: Toggle HTML Preview Locking"
             }
         ],
         "viewsContainers": {
@@ -1157,6 +1228,65 @@
                     "command": "superset.copyGitHubUrl",
                     "when": "resourceScheme == file && !explorerResourceIsRoot",
                     "group": "6_copypath@100"
+                },
+                {
+                    "command": "superset.htmlShowPreview",
+                    "when": "resourceLangId == html",
+                    "group": "navigation"
+                }
+            ],
+            "editor/title": [
+                {
+                    "command": "superset.htmlShowPreviewToSide",
+                    "when": "editorLangId == html",
+                    "alt": "superset.htmlShowPreview",
+                    "group": "navigation"
+                },
+                {
+                    "command": "superset.htmlShowSource",
+                    "when": "htmlPreviewFocus",
+                    "group": "navigation"
+                },
+                {
+                    "command": "superset.htmlPreviewRefresh",
+                    "when": "htmlPreviewFocus",
+                    "group": "1_html"
+                },
+                {
+                    "command": "superset.htmlPreviewToggleLock",
+                    "when": "htmlPreviewFocus",
+                    "group": "1_html"
+                },
+                {
+                    "command": "superset.htmlShowPreviewSecuritySelector",
+                    "when": "htmlPreviewFocus",
+                    "group": "1_html"
+                }
+            ],
+            "editor/title/context": [
+                {
+                    "command": "superset.htmlShowPreview",
+                    "when": "resourceLangId == html",
+                    "group": "navigation"
+                }
+            ],
+            "commandPalette": [
+                {
+                    "command": "superset.htmlShowSource",
+                    "when": "htmlPreviewFocus",
+                    "group": "navigation"
+                },
+                {
+                    "command": "superset.htmlShowPreviewSecuritySelector",
+                    "when": "editorLangId == html || htmlPreviewFocus"
+                },
+                {
+                    "command": "superset.htmlPreviewRefresh",
+                    "when": "htmlPreviewFocus"
+                },
+                {
+                    "command": "superset.htmlPreviewToggleLock",
+                    "when": "htmlPreviewFocus"
                 }
             ]
         },
@@ -1211,6 +1341,12 @@
                 "command": "superset.cliLauncherRunGrok",
                 "key": "ctrl+4",
                 "when": "focusedView == superset.cliLauncher.paths && superset.cliLauncher.hasPathSelection && !inputFocus"
+            },
+            {
+                "command": "superset.htmlShowPreview",
+                "key": "shift+ctrl+v",
+                "mac": "shift+cmd+v",
+                "when": "editorLangId == html"
             }
         ]
     },

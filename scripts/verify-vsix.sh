@@ -8,6 +8,7 @@
 #   2. No source, workspace metadata, debug symbols, or stale compiled output.
 #   3. extension/package.json exists at the root of the extension folder.
 #   4. Required pkg/resources payload exists and no legacy resources path leaks.
+#   5. Runtime dependencies are packaged flat at node_modules/ top level.
 set -euo pipefail
 
 VSIX="${1:-superset-*.vsix}"
@@ -128,6 +129,18 @@ done
 
 if grep -qE "extension/resources/" "$VSIX_LISTING"; then
     echo "✗ Legacy extension/resources/ path leaked into $VSIX" >&2
+    exit 1
+fi
+
+# 5. Runtime dependencies must be resolvable from extension/out/. A pnpm
+# symlinked layout leaves them only under node_modules/.pnpm/, and the
+# extension then fails activation with "Cannot find module 'multicast-dns'".
+if ! grep -qE " extension/node_modules/multicast-dns/package\.json$" "$VSIX_LISTING"; then
+    echo "✗ Runtime dependency extension/node_modules/multicast-dns/package.json missing in $VSIX" >&2
+    exit 1
+fi
+if grep -qF "extension/node_modules/.pnpm/" "$VSIX_LISTING"; then
+    echo "✗ pnpm store layout extension/node_modules/.pnpm/ leaked into $VSIX" >&2
     exit 1
 fi
 
