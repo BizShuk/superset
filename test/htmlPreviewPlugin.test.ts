@@ -48,6 +48,19 @@ describe("htmlPreview manifest", async () => {
         );
     });
 
+    it("shows the checklist toggle only on the HTML Preview editor title", () => {
+        expect(manifest.contributes.commands).toContainEqual({
+            command: "superset.htmlToggleChecklist",
+            title: "Superset: Toggle HTML Checklist",
+            icon: "$(checklist)",
+        });
+        expect(manifest.contributes.menus["editor/title"]).toContainEqual({
+            command: "superset.htmlToggleChecklist",
+            when: "activeCustomEditorId == superset.htmlPreview",
+            group: "navigation",
+        });
+    });
+
     it("keeps every HTML preview command under the superset.html prefix", () => {
         const ids: string[] = manifest.contributes.commands.map(
             (c: { command: string }) => c.command

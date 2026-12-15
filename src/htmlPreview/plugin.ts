@@ -175,6 +175,12 @@ export const htmlPreviewPlugin: ExtensionPlugin = {
         );
 
         ctx.registerDisposable(
+            vscode.commands.registerCommand("superset.htmlToggleChecklist", () => {
+                previewManager.toggleActiveChecklist();
+            })
+        );
+
+        ctx.registerDisposable(
             vscode.commands.registerCommand("superset.htmlPreviewRefresh", () => {
                 previewManager.refresh();
             })

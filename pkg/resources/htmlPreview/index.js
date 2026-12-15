@@ -132,8 +132,9 @@
     // Webview state survives re-render and window reload; keep the last
     // scroll offset of this document so the preview reopens where it was.
     var saved = vscode.getState() || {};
-    var savedScrollY = saved.source === settings.source && typeof saved.scrollY === "number" ? saved.scrollY : undefined;
-    var state = { source: settings.source, scrollY: savedScrollY };
+    var sameSource = saved.source === settings.source;
+    var savedScrollY = sameSource && typeof saved.scrollY === "number" ? saved.scrollY : undefined;
+    var state = { source: settings.source, scrollY: savedScrollY, checklistOpen: sameSource && saved.checklistOpen === true };
     vscode.setState(state);
 
     function saveScroll() {
@@ -149,6 +150,84 @@
             messaging.postMessage("command", { command: command, args: args });
         }
     };
+
+    // Checklist overlay: lists the source's checkboxes (built host-side) as
+    // ✅ / ⬜ rows. Clicking a row asks the extension to rewrite that
+    // checkbox's `checked` attribute; the edit re-renders the preview.
+    var CHECKLIST_ID = "superset-checklist";
+    var CHECKLIST_STYLE =
+        "#" + CHECKLIST_ID + "{position:fixed;top:8px;right:8px;z-index:2147483647;max-width:min(360px,80vw);max-height:70vh;overflow:auto;" +
+        "background:var(--vscode-editorWidget-background,#252526);color:var(--vscode-editorWidget-foreground,#ccc);" +
+        "border:1px solid var(--vscode-editorWidget-border,#454545);border-radius:6px;box-shadow:0 2px 8px var(--vscode-widget-shadow,rgba(0,0,0,.36));" +
+        "font:13px/1.4 var(--vscode-font-family,sans-serif);padding:6px 0}" +
+        "#" + CHECKLIST_ID + " .sc-title{padding:2px 12px 6px;font-weight:600;opacity:.8}" +
+        "#" + CHECKLIST_ID + " .sc-row{display:flex;gap:8px;align-items:flex-start;width:100%;padding:3px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}" +
+        "#" + CHECKLIST_ID + " .sc-row:hover{background:var(--vscode-list-hoverBackground,rgba(255,255,255,.08))}" +
+        "#" + CHECKLIST_ID + " .sc-row:disabled{cursor:default;opacity:.5}" +
+        "#" + CHECKLIST_ID + " .sc-empty{padding:3px 12px;opacity:.7}";
+
+    var checklistPanel = null;
+    var checklistStyle = null;
+
+    function renderChecklist() {
+        if (checklistPanel && checklistPanel.parentNode) {
+            checklistPanel.parentNode.removeChild(checklistPanel);
+        }
+        checklistPanel = null;
+        if (!state.checklistOpen || !document.body) {
+            return;
+        }
+        if (!checklistStyle) {
+            checklistStyle = document.createElement("style");
+            checklistStyle.textContent = CHECKLIST_STYLE;
+            (document.head || document.body).appendChild(checklistStyle);
+        }
+        var items = Array.isArray(settings.checklist) ? settings.checklist : [];
+        var done = items.filter(function (item) { return item.checked; }).length;
+        var panel = document.createElement("div");
+        panel.id = CHECKLIST_ID;
+        panel.setAttribute("role", "group");
+        panel.setAttribute("aria-label", "Checklist");
+        var title = document.createElement("div");
+        title.className = "sc-title";
+        title.textContent = "Checklist " + done + "/" + items.length;
+        panel.appendChild(title);
+        if (items.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "sc-empty";
+            empty.textContent = "No checkboxes";
+            panel.appendChild(empty);
+        }
+        items.forEach(function (item, index) {
+            var row = document.createElement("button");
+            row.type = "button";
+            row.className = "sc-row";
+            row.disabled = item.disabled === true;
+            row.setAttribute("role", "checkbox");
+            row.setAttribute("aria-checked", item.checked ? "true" : "false");
+            var mark = document.createElement("span");
+            mark.textContent = item.checked ? "\u2705" : "\u2B1C";
+            var label = document.createElement("span");
+            label.textContent = item.label;
+            row.appendChild(mark);
+            row.appendChild(label);
+            row.addEventListener("click", function () {
+                // Optimistic: the re-render after the source edit confirms it.
+                item.checked = !item.checked;
+                messaging.postMessage("toggleCheckbox", { index: index, checked: item.checked });
+                renderChecklist();
+            });
+            panel.appendChild(row);
+        });
+        document.body.appendChild(panel);
+        checklistPanel = panel;
+    }
+
+    function toggleChecklist() {
+        state.checklistOpen = !state.checklistOpen;
+        vscode.setState(state);
+        renderChecklist();
+    }
 
     if (window.cspAlerter && typeof window.cspAlerter.setPoster === "function") {
         window.cspAlerter.setPoster(messaging);
@@ -171,6 +250,7 @@
     }
 
     var onReady = function () {
+        renderChecklist();
         setTimeout(function () {
             // A visible source editor wins (its line is the live position);
             // otherwise fall back to the offset saved before re-render/reload.
@@ -210,6 +290,9 @@
             case "onDidChangeTextEditorSelection":
                 markActiveLine(event.data.line);
                 break;
+            case "toggleChecklist":
+                toggleChecklist();
+                break;
             case "updateView":
                 if (!isNaN(event.data.line)) {
                     settings.line = event.data.line;
@@ -224,7 +307,7 @@
             return;
         }
         for (var node = event.target; node; node = node.parentNode) {
-            if (node.tagName === "A") {
+            if (node.tagName === "A" || node.id === CHECKLIST_ID) {
                 return;
             }
         }

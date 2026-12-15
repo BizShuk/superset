@@ -8,19 +8,19 @@ const SOURCE = "file:///repo/stock-overview.html";
 interface Harness {
     readonly scrolls: Array<[number, number]>;
     readonly states: unknown[];
-    fire(type: string): void;
+    fire(type: string, event?: unknown): void;
     setScrollY(y: number): void;
 }
 
 function load(saved: unknown, settings: Record<string, unknown>): Harness {
-    const listeners = new Map<string, Array<() => void>>();
+    const listeners = new Map<string, Array<(event?: unknown) => void>>();
     const scrolls: Array<[number, number]> = [];
     const states: unknown[] = [];
     const win = {
         scrollX: 0,
         scrollY: 0,
         scroll: (x: number, y: number) => scrolls.push([x, y]),
-        addEventListener: (type: string, fn: () => void) =>
+        addEventListener: (type: string, fn: (event?: unknown) => void) =>
             listeners.set(type, [...(listeners.get(type) ?? []), fn]),
     };
     const meta = {
@@ -46,7 +46,7 @@ function load(saved: unknown, settings: Record<string, unknown>): Harness {
     return {
         scrolls,
         states,
-        fire: (type) => (listeners.get(type) ?? []).forEach((fn) => fn()),
+        fire: (type, event) => (listeners.get(type) ?? []).forEach((fn) => fn(event)),
         setScrollY: (y) => {
             win.scrollY = y;
         },
@@ -74,6 +74,23 @@ describe("HTML preview scroll restore", () => {
         h.setScrollY(1234);
         h.fire("scroll");
         vi.runAllTimers();
-        expect(h.states.at(-1)).toEqual({ source: SOURCE, scrollY: 1234 });
+        expect(h.states.at(-1)).toEqual({ source: SOURCE, scrollY: 1234, checklistOpen: false });
+    });
+
+    it("keeps the checklist overlay open across re-render of the same document", () => {
+        const h = load({ source: SOURCE, checklistOpen: true }, { source: SOURCE });
+        expect(h.states.at(-1)).toMatchObject({ checklistOpen: true });
+        const other = load({ source: "file:///other.html", checklistOpen: true }, { source: SOURCE });
+        expect(other.states.at(-1)).toMatchObject({ checklistOpen: false });
+    });
+
+    it("flips the checklist overlay on a toggleChecklist message", () => {
+        const h = load(undefined, { source: SOURCE });
+        h.fire("message", { data: { type: "toggleChecklist", source: SOURCE } });
+        expect(h.states.at(-1)).toMatchObject({ checklistOpen: true });
+        h.fire("message", { data: { type: "toggleChecklist", source: "file:///other.html" } });
+        expect(h.states.at(-1)).toMatchObject({ checklistOpen: true });
+        h.fire("message", { data: { type: "toggleChecklist", source: SOURCE } });
+        expect(h.states.at(-1)).toMatchObject({ checklistOpen: false });
     });
 });

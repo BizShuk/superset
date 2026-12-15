@@ -1,5 +1,6 @@
 import * as path from "path";
 import * as vscode from "vscode";
+import { scanCheckboxes, setCheckedAttribute } from "./checklist";
 import { HTMLPreviewConfigurationManager } from "./config";
 import { HTMLContentProvider } from "./contentProvider";
 import {
@@ -20,6 +21,8 @@ export class HTMLPreview implements vscode.Disposable {
     private forceUpdate = false;
     private isScrolling = false;
     private _disposed = false;
+    // Serializes checkbox writes so each scan sees the previous edit.
+    private checklistEdits: Promise<void> = Promise.resolve();
 
     private readonly _onDisposeEmitter = new vscode.EventEmitter<void>();
     public readonly onDispose = this._onDisposeEmitter.event;
@@ -73,6 +76,9 @@ export class HTMLPreview implements vscode.Disposable {
                         break;
                     case "didClick":
                         void this.onDidClickPreview(e.body.line);
+                        break;
+                    case "toggleCheckbox":
+                        this.enqueueCheckboxEdit(e.body?.index, e.body?.checked);
                         break;
                 }
             }),
@@ -152,6 +158,14 @@ export class HTMLPreview implements vscode.Disposable {
         }
         this.firstUpdate = true;
         this.update();
+    }
+
+    /** Shows or hides the checklist overlay inside this preview. */
+    public toggleChecklist(): void {
+        this.postMessage({
+            type: "toggleChecklist",
+            source: this._resource.toString(),
+        });
     }
 
     public updateConfiguration(): void {
@@ -291,6 +305,56 @@ export class HTMLPreview implements vscode.Disposable {
                 new vscode.Range(sourceLine, start, sourceLine + 1, 0),
                 vscode.TextEditorRevealType.AtTop
             );
+        }
+    }
+
+    private enqueueCheckboxEdit(index: unknown, checked: unknown): void {
+        if (
+            typeof index !== "number" ||
+            !Number.isInteger(index) ||
+            index < 0 ||
+            typeof checked !== "boolean"
+        ) {
+            return;
+        }
+        this.checklistEdits = this.checklistEdits
+            .then(() => this.writeCheckbox(index, checked))
+            .catch((err: unknown) => {
+                this._log(`htmlPreview: checkbox write failed: ${String(err)}`);
+                void vscode.window.showErrorMessage(
+                    `HTML Preview: failed to update checkbox: ${String(err)}`
+                );
+            });
+    }
+
+    private async writeCheckbox(index: number, checked: boolean): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
+        const document = await vscode.workspace.openTextDocument(this._resource);
+        const text = document.getText();
+        const entry = scanCheckboxes(text)[index];
+        if (!entry || entry.disabled || entry.checked === checked) {
+            // Stale overlay: re-render so it matches the source again.
+            this.refresh();
+            return;
+        }
+        const tag = text.slice(entry.start, entry.end);
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(
+            this._resource,
+            new vscode.Range(
+                document.positionAt(entry.start),
+                document.positionAt(entry.end)
+            ),
+            setCheckedAttribute(tag, checked)
+        );
+        const applied = await vscode.workspace.applyEdit(edit);
+        this._log(
+            `htmlPreview: checkbox #${index + 1} -> ${checked ? "checked" : "unchecked"} (${applied ? "applied" : "rejected"})`
+        );
+        if (!applied) {
+            this.refresh();
         }
     }
 

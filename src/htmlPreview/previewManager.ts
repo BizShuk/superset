@@ -43,6 +43,11 @@ export class HTMLPreviewManager
         return this._activePreview?.resource;
     }
 
+    /** Toggles the checklist overlay of the focused preview, if any. */
+    public toggleActiveChecklist(): void {
+        this._activePreview?.toggleChecklist();
+    }
+
     public dispose(): void {
         this._activePreview = undefined;
         for (const preview of [...this._previews]) {

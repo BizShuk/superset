@@ -17,7 +17,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | `TODO`                    | 讀寫 workspace 內所有 `README.todo`,支援嵌套 + 優先級 + inline link | 用 `README.todo` 管理工作的人 |
 | Markdown `tree` 預覽      | ` ```tree ` fenced block 渲染為 📁/📄 icon 結構             | 撰寫文件時想插入目錄樹狀圖           |
 | `README.todo` 預覽        | 摺疊/展開/過濾互動式檢視                                    | 想在 Markdown 預覽裡直接編輯 todo    |
-| `HTML Preview`            | `.html` 即時預覽 (可從 `Open With` 選擇)、捲動同步與 CSP 安全層級切換   | 在 VS Code 內即時預覽本機 HTML 檔案  |
+| `HTML Preview`            | `.html` 即時預覽 (可從 `Open With` 選擇)、捲動同步、CSP 安全層級切換，右上角 `Checklist` 按鈕開啟 ✅ / ⬜ 浮動清單，點擊即寫回原始檔的 `checked` | 在 VS Code 內即時預覽本機 HTML 檔案  |
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
 | `Projects Setup`          | 建立 `~/projects` 並 clone BizShuk aggregation repositories | 初始化開發工作區的人                 |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |

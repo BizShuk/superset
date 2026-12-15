@@ -1,5 +1,6 @@
 import * as path from "path";
 import * as vscode from "vscode";
+import { scanCheckboxes } from "./checklist";
 import {
     HTMLPreviewConfiguration,
     HTMLPreviewConfigurationManager,
@@ -114,7 +115,7 @@ export function injectPreviewHtml(
 }
 
 function escapeAttr(value: string): string {
-    return value.replace(/"/g, "&quot;");
+    return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 }
 
 export class HTMLContentProvider {
@@ -141,6 +142,11 @@ export class HTMLContentProvider {
             doubleClickToSwitchToEditor: config.doubleClickToSwitchToEditor,
             disableSecurityWarnings:
                 this.cspArbiter.shouldDisableSecurityWarnings(),
+            checklist: scanCheckboxes(htmlDocument.getText()).map((entry) => ({
+                checked: entry.checked,
+                disabled: entry.disabled,
+                label: entry.label,
+            })),
         };
 
         this.log(`htmlPreview: render ${path.basename(sourceUri.fsPath)}`);
