@@ -13,7 +13,7 @@
         "deploy": "pnpm run deploy:ovsx",
         "deploy:ovsx": "pnpm run build && ovsx publish ./superset-*.vsix -p \"$OVSX_API_TOKEN\"",
         "install:remote": "./scripts/install-remote.sh",
-        "install:local": "pnpm run build && agy-ide --install-extension ./superset-*.vsix --force",
+        "install": "pnpm run build && agy-ide --install-extension ./superset-*.vsix --force",
         "clean": "rm -rf out && rm -f *.vsix",
         "run:setup": "./scripts/run.sh",
         "run:seed-sessions": "./scripts/seed-sessions.sh",
