@@ -1,6 +1,7 @@
 import * as path from "path";
 import * as vscode from "vscode";
 import { scanCheckboxes } from "./checklist";
+import { isDone } from "./doneMark";
 import {
     HTMLPreviewConfiguration,
     HTMLPreviewConfigurationManager,
@@ -142,6 +143,7 @@ export class HTMLContentProvider {
             doubleClickToSwitchToEditor: config.doubleClickToSwitchToEditor,
             disableSecurityWarnings:
                 this.cspArbiter.shouldDisableSecurityWarnings(),
+            done: isDone(htmlDocument.getText()),
             checklist: scanCheckboxes(htmlDocument.getText()).map((entry) => ({
                 checked: entry.checked,
                 disabled: entry.disabled,

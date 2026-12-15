@@ -48,6 +48,11 @@ export class HTMLPreviewManager
         this._activePreview?.toggleChecklist();
     }
 
+    /** Flips the Done mark of the focused preview's document. */
+    public toggleActiveDone(): void {
+        this._activePreview?.toggleDone();
+    }
+
     public dispose(): void {
         this._activePreview = undefined;
         for (const preview of [...this._previews]) {

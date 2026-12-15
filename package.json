@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.58.0",
+    "version": "0.59.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -748,6 +748,11 @@
                 "command": "superset.htmlToggleChecklist",
                 "title": "Superset: Toggle HTML Checklist",
                 "icon": "$(checklist)"
+            },
+            {
+                "command": "superset.htmlToggleDone",
+                "title": "Superset: Toggle HTML Done",
+                "icon": "$(pass)"
             }
         ],
         "viewsContainers": {
@@ -1251,6 +1256,11 @@
                     "group": "navigation"
                 },
                 {
+                    "command": "superset.htmlToggleDone",
+                    "when": "activeCustomEditorId == superset.htmlPreview",
+                    "group": "navigation"
+                },
+                {
                     "command": "superset.htmlPreviewRefresh",
                     "when": "activeCustomEditorId == superset.htmlPreview",
                     "group": "1_html"
@@ -1283,6 +1293,10 @@
                 },
                 {
                     "command": "superset.htmlToggleChecklist",
+                    "when": "activeCustomEditorId == superset.htmlPreview"
+                },
+                {
+                    "command": "superset.htmlToggleDone",
                     "when": "activeCustomEditorId == superset.htmlPreview"
                 }
             ]

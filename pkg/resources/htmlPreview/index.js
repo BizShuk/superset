@@ -151,41 +151,43 @@
         }
     };
 
-    // Checklist overlay: lists the source's checkboxes (built host-side) as
-    // ✅ / ⬜ rows. Clicking a row asks the extension to rewrite that
-    // checkbox's `checked` attribute; the edit re-renders the preview.
-    var CHECKLIST_ID = "superset-checklist";
-    var CHECKLIST_STYLE =
-        "#" + CHECKLIST_ID + "{position:fixed;top:8px;right:8px;z-index:2147483647;max-width:min(360px,80vw);max-height:70vh;overflow:auto;" +
+    // Top-right overlay, fixed while scrolling. Holds two independent parts:
+    // - Done badge: whether this document has been read; the mark is a
+    //   `<meta name="superset-done">` in the source, toggled host-side.
+    // - Checklist: the source's checkboxes (built host-side) as ✅ / ⬜ rows.
+    //   Clicking a row asks the extension to rewrite that checkbox's
+    //   `checked` attribute; the edit re-renders the preview.
+    var OVERLAY_ID = "superset-overlay";
+    var PANEL_BOX =
         "background:var(--vscode-editorWidget-background,#252526);color:var(--vscode-editorWidget-foreground,#ccc);" +
-        "border:1px solid var(--vscode-editorWidget-border,#454545);border-radius:6px;box-shadow:0 2px 8px var(--vscode-widget-shadow,rgba(0,0,0,.36));" +
-        "font:13px/1.4 var(--vscode-font-family,sans-serif);padding:6px 0}" +
-        "#" + CHECKLIST_ID + " .sc-title{padding:2px 12px 6px;font-weight:600;opacity:.8}" +
-        "#" + CHECKLIST_ID + " .sc-row{display:flex;gap:8px;align-items:flex-start;width:100%;padding:3px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}" +
-        "#" + CHECKLIST_ID + " .sc-row:hover{background:var(--vscode-list-hoverBackground,rgba(255,255,255,.08))}" +
-        "#" + CHECKLIST_ID + " .sc-row:disabled{cursor:default;opacity:.5}" +
-        "#" + CHECKLIST_ID + " .sc-empty{padding:3px 12px;opacity:.7}";
+        "border:1px solid var(--vscode-editorWidget-border,#454545);border-radius:6px;box-shadow:0 2px 8px var(--vscode-widget-shadow,rgba(0,0,0,.36));";
+    var OVERLAY_STYLE =
+        "#" + OVERLAY_ID + "{position:fixed;top:8px;right:8px;z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:6px;" +
+        "max-width:min(360px,80vw);max-height:calc(100vh - 16px);font:13px/1.4 var(--vscode-font-family,sans-serif)}" +
+        "#" + OVERLAY_ID + " .sd-done{" + PANEL_BOX + "padding:4px 10px;font-weight:600}" +
+        "#" + OVERLAY_ID + " .sc-panel{" + PANEL_BOX + "overflow:auto;max-height:70vh;padding:6px 0;align-self:stretch}" +
+        "#" + OVERLAY_ID + " .sc-title{padding:2px 12px 6px;font-weight:600;opacity:.8}" +
+        "#" + OVERLAY_ID + " .sc-row{display:flex;gap:8px;align-items:flex-start;width:100%;padding:3px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}" +
+        "#" + OVERLAY_ID + " .sc-row:hover{background:var(--vscode-list-hoverBackground,rgba(255,255,255,.08))}" +
+        "#" + OVERLAY_ID + " .sc-row:disabled{cursor:default;opacity:.5}" +
+        "#" + OVERLAY_ID + " .sc-empty{padding:3px 12px;opacity:.7}";
 
-    var checklistPanel = null;
-    var checklistStyle = null;
+    var overlay = null;
+    var overlayStyle = null;
 
-    function renderChecklist() {
-        if (checklistPanel && checklistPanel.parentNode) {
-            checklistPanel.parentNode.removeChild(checklistPanel);
-        }
-        checklistPanel = null;
-        if (!state.checklistOpen || !document.body) {
-            return;
-        }
-        if (!checklistStyle) {
-            checklistStyle = document.createElement("style");
-            checklistStyle.textContent = CHECKLIST_STYLE;
-            (document.head || document.body).appendChild(checklistStyle);
-        }
+    function buildDoneBadge() {
+        var badge = document.createElement("div");
+        badge.className = "sd-done";
+        badge.setAttribute("role", "status");
+        badge.textContent = "\u2705 Done";
+        return badge;
+    }
+
+    function buildChecklist() {
         var items = Array.isArray(settings.checklist) ? settings.checklist : [];
         var done = items.filter(function (item) { return item.checked; }).length;
         var panel = document.createElement("div");
-        panel.id = CHECKLIST_ID;
+        panel.className = "sc-panel";
         panel.setAttribute("role", "group");
         panel.setAttribute("aria-label", "Checklist");
         var title = document.createElement("div");
@@ -215,18 +217,41 @@
                 // Optimistic: the re-render after the source edit confirms it.
                 item.checked = !item.checked;
                 messaging.postMessage("toggleCheckbox", { index: index, checked: item.checked });
-                renderChecklist();
+                renderOverlay();
             });
             panel.appendChild(row);
         });
-        document.body.appendChild(panel);
-        checklistPanel = panel;
+        return panel;
+    }
+
+    function renderOverlay() {
+        if (overlay && overlay.parentNode) {
+            overlay.parentNode.removeChild(overlay);
+        }
+        overlay = null;
+        if ((!settings.done && !state.checklistOpen) || !document.body) {
+            return;
+        }
+        if (!overlayStyle) {
+            overlayStyle = document.createElement("style");
+            overlayStyle.textContent = OVERLAY_STYLE;
+            (document.head || document.body).appendChild(overlayStyle);
+        }
+        overlay = document.createElement("div");
+        overlay.id = OVERLAY_ID;
+        if (settings.done) {
+            overlay.appendChild(buildDoneBadge());
+        }
+        if (state.checklistOpen) {
+            overlay.appendChild(buildChecklist());
+        }
+        document.body.appendChild(overlay);
     }
 
     function toggleChecklist() {
         state.checklistOpen = !state.checklistOpen;
         vscode.setState(state);
-        renderChecklist();
+        renderOverlay();
     }
 
     if (window.cspAlerter && typeof window.cspAlerter.setPoster === "function") {
@@ -250,7 +275,7 @@
     }
 
     var onReady = function () {
-        renderChecklist();
+        renderOverlay();
         setTimeout(function () {
             // A visible source editor wins (its line is the live position);
             // otherwise fall back to the offset saved before re-render/reload.
@@ -307,7 +332,7 @@
             return;
         }
         for (var node = event.target; node; node = node.parentNode) {
-            if (node.tagName === "A" || node.id === CHECKLIST_ID) {
+            if (node.tagName === "A" || node.id === OVERLAY_ID) {
                 return;
             }
         }

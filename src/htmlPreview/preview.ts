@@ -2,6 +2,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { scanCheckboxes, setCheckedAttribute } from "./checklist";
 import { HTMLPreviewConfigurationManager } from "./config";
+import { doneEdits, isDone } from "./doneMark";
 import { HTMLContentProvider } from "./contentProvider";
 import {
     getVisibleLine,
@@ -21,8 +22,8 @@ export class HTMLPreview implements vscode.Disposable {
     private forceUpdate = false;
     private isScrolling = false;
     private _disposed = false;
-    // Serializes checkbox writes so each scan sees the previous edit.
-    private checklistEdits: Promise<void> = Promise.resolve();
+    // Serializes source writes (checkbox, Done) so each sees the previous edit.
+    private sourceEdits: Promise<void> = Promise.resolve();
 
     private readonly _onDisposeEmitter = new vscode.EventEmitter<void>();
     public readonly onDispose = this._onDisposeEmitter.event;
@@ -158,6 +159,31 @@ export class HTMLPreview implements vscode.Disposable {
         }
         this.firstUpdate = true;
         this.update();
+    }
+
+    /**
+     * Flips the document's Done mark in the source. The resulting document
+     * change re-renders the preview, which shows or hides the badge.
+     */
+    public toggleDone(): void {
+        this.enqueueEdit(async () => {
+            const document = await vscode.workspace.openTextDocument(this._resource);
+            const text = document.getText();
+            const done = !isDone(text);
+            const edit = new vscode.WorkspaceEdit();
+            for (const change of doneEdits(text, done)) {
+                edit.replace(
+                    this._resource,
+                    new vscode.Range(
+                        document.positionAt(change.start),
+                        document.positionAt(change.end)
+                    ),
+                    change.text
+                );
+            }
+            const applied = await vscode.workspace.applyEdit(edit);
+            this._log(`htmlPreview: done -> ${done} (${applied ? "applied" : "rejected"})`);
+        });
     }
 
     /** Shows or hides the checklist overlay inside this preview. */
@@ -317,12 +343,16 @@ export class HTMLPreview implements vscode.Disposable {
         ) {
             return;
         }
-        this.checklistEdits = this.checklistEdits
-            .then(() => this.writeCheckbox(index, checked))
+        this.enqueueEdit(() => this.writeCheckbox(index, checked));
+    }
+
+    private enqueueEdit(write: () => Promise<void>): void {
+        this.sourceEdits = this.sourceEdits
+            .then(() => (this._disposed ? undefined : write()))
             .catch((err: unknown) => {
-                this._log(`htmlPreview: checkbox write failed: ${String(err)}`);
+                this._log(`htmlPreview: source write failed: ${String(err)}`);
                 void vscode.window.showErrorMessage(
-                    `HTML Preview: failed to update checkbox: ${String(err)}`
+                    `HTML Preview: failed to update the document: ${String(err)}`
                 );
             });
     }

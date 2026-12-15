@@ -61,6 +61,19 @@ describe("htmlPreview manifest", async () => {
         });
     });
 
+    it("shows the Done toggle only on the HTML Preview editor title", () => {
+        expect(manifest.contributes.commands).toContainEqual({
+            command: "superset.htmlToggleDone",
+            title: "Superset: Toggle HTML Done",
+            icon: "$(pass)",
+        });
+        expect(manifest.contributes.menus["editor/title"]).toContainEqual({
+            command: "superset.htmlToggleDone",
+            when: "activeCustomEditorId == superset.htmlPreview",
+            group: "navigation",
+        });
+    });
+
     it("keeps every HTML preview command under the superset.html prefix", () => {
         const ids: string[] = manifest.contributes.commands.map(
             (c: { command: string }) => c.command
