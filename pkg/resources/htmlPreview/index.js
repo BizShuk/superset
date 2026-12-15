@@ -234,6 +234,27 @@
         }
     });
 
+    // Resolved hrefs of local links: `file://`, legacy `vscode-resource:`,
+    // or the webview resource origin produced by the injected <base>
+    // (`https://file+.vscode-resource.vscode-cdn.net/<abs path>`). Anything
+    // else (http/https sites, mailto) keeps the default external handling.
+    function localLinkTarget(href) {
+        if (/^(file:\/\/|vscode-resource:)/i.test(href)) {
+            var parts = href.replace(/^(file:\/\/|vscode-resource:)/i, "").split("#");
+            return { path: parts[0], fragment: parts[1] || "" };
+        }
+        var url;
+        try {
+            url = new URL(href);
+        } catch (e) {
+            return undefined;
+        }
+        if (/\.vscode-resource\.vscode-cdn\.net$/i.test(url.hostname)) {
+            return { path: url.pathname, fragment: url.hash.replace(/^#/, "") };
+        }
+        return undefined;
+    }
+
     document.addEventListener("click", function (event) {
         if (!event) {
             return;
@@ -245,12 +266,11 @@
                 if (rawHref.indexOf("#") === 0) {
                     break;
                 }
-                if (/^(file:\/\/|vscode-resource:)/i.test(node.href)) {
-                    var parts = node.href.replace(/^(file:\/\/|vscode-resource:)/i, "").split("#");
-                    messaging.postCommand("superset.htmlOpenDocumentLink", [{ path: parts[0], fragment: parts[1] || "" }]);
+                var local = localLinkTarget(node.href);
+                if (local) {
+                    messaging.postCommand("superset.htmlOpenDocumentLink", [local]);
                     event.preventDefault();
                     event.stopPropagation();
-                    break;
                 }
                 break;
             }

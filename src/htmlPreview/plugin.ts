@@ -43,11 +43,25 @@ async function showPreview(
     );
 }
 
-async function openDocumentLink(args: OpenDocumentLinkArgs): Promise<void> {
+/**
+ * Follows a local link clicked inside the preview. HTML targets stay in the
+ * `superset.htmlPreview` custom editor so navigation behaves like a browser;
+ * every other local file opens as text (with `#L<n>` line reveal).
+ */
+export async function openDocumentLink(args: OpenDocumentLinkArgs): Promise<void> {
     if (!args?.path) {
         return;
     }
     const decodedPath = decodeURIComponent(args.path);
+    if (/\.html?$/i.test(decodedPath)) {
+        await vscode.commands.executeCommand(
+            "vscode.openWith",
+            vscode.Uri.file(decodedPath),
+            HTMLPreview.viewType,
+            vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.Active
+        );
+        return;
+    }
     const tryRevealLine = async (
         editor: vscode.TextEditor,
         fragment?: string
