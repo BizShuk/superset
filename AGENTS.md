@@ -56,6 +56,7 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 | `src/treePreview/`       | Markdown `tree` fence 渲染                                                                                             | `treePreviewPlugin`             |
 | `src/todoPreview/`       | `README.todo` 預覽重組與 CSS 互動                                                                                      | `todoPreviewPlugin`             |
 | `src/htmlPreview/`       | HTML 檔案 Webview 即時預覽、捲動同步、鎖定與 CSP 安全設定                                                              | `htmlPreviewPlugin`             |
+| `src/npmScripts/`        | 第一個 workspace folder `package.json` scripts 掃描、editor terminal 執行／停止與狀態追蹤                             | `npmScriptsPlugin`              |
 
 目前 module 行為、資料流與已遇到的問題集中於 [`docs/specs/2026-08-06-summary.md`](docs/specs/2026-08-06-summary.md)。
 

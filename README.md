@@ -15,6 +15,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | `MDNS`                    | 列出同網段 DNS-SD / mDNS 服務(印表機、AirPlay、SSH 等)      | 需要快速存取區網裝置的人             |
 | `Topology`                | 掃描 interfaces / routing / DNS / ARP,產出拓撲樹狀圖        | 需要掌握網路環境的開發者 / SRE       |
 | `TODO`                    | 讀寫 workspace 內所有 `README.todo`,支援嵌套 + 優先級 + inline link | 用 `README.todo` 管理工作的人 |
+| `NPM Scripts`             | 掃描第一個 workspace folder 內 `package.json` 的 scripts，於 editor 分頁執行／停止並顯示即時狀態 icon 與 script tooltip | 常在 IDE 內跑測試或 dev server 的人 |
 | Markdown `tree` 預覽      | ` ```tree ` fenced block 渲染為 📁/📄 icon 結構             | 撰寫文件時想插入目錄樹狀圖           |
 | `README.todo` 預覽        | 摺疊/展開/過濾互動式檢視                                    | 想在 Markdown 預覽裡直接編輯 todo    |
 | `HTML Preview`            | `.html` 即時預覽 (`Cmd+Shift+V` 或 editor title 按鈕在預覽與原始碼間切換)、捲動同步、CSP 安全層級切換；Secondary Side Bar 的 `HTML` > `Checklist` View（只在 HTML Preview 為當前 editor 時出現）列出 checkbox，勾選寫回原始檔的 `checked`、點文字捲動到該 checkbox，標題列 `Done` 按鈕在檔案寫入 `<meta name="superset-done">` 標記已讀，預覽右上角固定顯示 `✅ Done` | 在 VS Code 內即時預覽本機 HTML 檔案  |

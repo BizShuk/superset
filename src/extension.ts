@@ -15,6 +15,7 @@ import { gitPlugin } from "./git/plugin";
 import { diskUsagePlugin } from "./diskUsage/plugin";
 import { cliLauncherPlugin } from "./cliLauncher/plugin";
 import { htmlPreviewPlugin } from "./htmlPreview/plugin";
+import { npmScriptsPlugin } from "./npmScripts/plugin";
 import { globalCommandsPlugin } from "./globalCommandsPlugin";
 import { TreeViewRegistry } from "./plugin/treeViewRegistry";
 import { createNativeTerminal } from "./terminals/nativeTerminal";
@@ -90,6 +91,7 @@ export async function activate(
         diskUsagePlugin,
         cliLauncherPlugin,
         htmlPreviewPlugin,
+        npmScriptsPlugin,
         globalCommandsPlugin,
     ];
 

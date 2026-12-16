@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.63.2",
+    "version": "0.64.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -752,6 +752,31 @@
             {
                 "command": "superset.htmlRevealCheckbox",
                 "title": "Superset: Go to HTML Checkbox"
+            },
+            {
+                "command": "superset.npmScriptsRefresh",
+                "title": "Superset: Refresh NPM Scripts",
+                "icon": "$(refresh)"
+            },
+            {
+                "command": "superset.npmScriptsRun",
+                "title": "Superset: Run NPM Script",
+                "icon": "$(play)"
+            },
+            {
+                "command": "superset.npmScriptsStop",
+                "title": "Superset: Stop NPM Script",
+                "icon": "$(debug-stop)"
+            },
+            {
+                "command": "superset.npmScriptsStopAll",
+                "title": "Superset: Stop All NPM Scripts",
+                "icon": "$(stop-circle)"
+            },
+            {
+                "command": "superset.npmScriptsShowLog",
+                "title": "Superset: Show NPM Script Log",
+                "icon": "$(output)"
             }
         ],
         "viewsContainers": {
@@ -765,6 +790,11 @@
                     "id": "cli",
                     "title": "CLI",
                     "icon": "pkg/resources/cli.png"
+                },
+                {
+                    "id": "npmScripts",
+                    "title": "NPM Scripts",
+                    "icon": "pkg/resources/npm-scripts.svg"
                 }
             ],
             "secondarySidebar": [
@@ -813,6 +843,13 @@
                     "initialSize": 4
                 }
             ],
+            "npmScripts": [
+                {
+                    "id": "superset.npmScripts",
+                    "name": "NPM Scripts",
+                    "contextualTitle": "NPM Scripts"
+                }
+            ],
             "cli": [
                 {
                     "id": "superset.cliLauncher.paths",
@@ -838,6 +875,10 @@
             {
                 "view": "superset.cliLauncher.paths",
                 "contents": "找不到可列出的 Git repository。預設會掃描 `~/projects` 底下兩層;若已啟用 Focus-only,請切回 `Show All Paths` 或先加入 Focus list。非 repository 請用 `superset.cliLauncher.entries` 明確加入。\n[釘選路徑](command:superset.cliLauncherAddPath)"
+            },
+            {
+                "view": "superset.npmScripts",
+                "contents": "第一個 workspace folder 內找不到含 scripts 的 package.json。"
             }
         ],
         "menus": {
@@ -991,9 +1032,49 @@
                     "command": "superset.htmlMarkNotDone",
                     "when": "view == superset.htmlChecklist && superset.htmlChecklist.done",
                     "group": "navigation"
+                },
+                {
+                    "command": "superset.npmScriptsRefresh",
+                    "when": "view == superset.npmScripts",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "superset.npmScriptsStopAll",
+                    "when": "view == superset.npmScripts",
+                    "group": "navigation@2"
                 }
             ],
             "view/item/context": [
+                {
+                    "command": "superset.npmScriptsRun",
+                    "when": "viewItem =~ /^npmScript\\.idle/",
+                    "group": "inline@1"
+                },
+                {
+                    "command": "superset.npmScriptsRun",
+                    "when": "viewItem =~ /^npmScript\\.idle/",
+                    "group": "1_action"
+                },
+                {
+                    "command": "superset.npmScriptsStop",
+                    "when": "viewItem =~ /^npmScript\\.running/",
+                    "group": "inline@1"
+                },
+                {
+                    "command": "superset.npmScriptsStop",
+                    "when": "viewItem =~ /^npmScript\\.running/",
+                    "group": "1_action"
+                },
+                {
+                    "command": "superset.npmScriptsShowLog",
+                    "when": "viewItem =~ /^npmScript\\.(idle|running)\\.log$/",
+                    "group": "inline@2"
+                },
+                {
+                    "command": "superset.npmScriptsShowLog",
+                    "when": "viewItem =~ /^npmScript\\.(idle|running)\\.log$/",
+                    "group": "1_action"
+                },
                 {
                     "command": "superset.sessionsCopyId",
                     "when": "viewItem == supersetSession",

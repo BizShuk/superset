@@ -324,6 +324,30 @@ describe("extension activation via PluginManager", () => {
         expect(cmds.has("superset.cliLauncherClearFilter")).toBe(false);
     });
 
+    it("registers the NPM Scripts view and its commands", async () => {
+        const ext = fakeExtCtx();
+        const createTreeView = vi.mocked(vscode.window.createTreeView);
+        createTreeView.mockClear();
+
+        await activate(ext);
+
+        const viewIds = createTreeView.mock.calls.map((call) => call[0]);
+        expect(viewIds).toContain("superset.npmScripts");
+        const cmds = (vscode as unknown as { __commands: Map<string, unknown> })
+            .__commands;
+        for (const id of [
+            "superset.npmScriptsRefresh",
+            "superset.npmScriptsRun",
+            "superset.npmScriptsStop",
+            "superset.npmScriptsStopAll",
+            "superset.npmScriptsShowLog",
+        ]) {
+            expect(cmds.has(id), `missing NPM Scripts command: ${id}`).toBe(
+                true
+            );
+        }
+    });
+
     it("opens native CLI find with filter and fuzzy defaults", async () => {
         const configuration = vi
             .spyOn(vscode.workspace, "getConfiguration")
