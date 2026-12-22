@@ -42,7 +42,7 @@ export function calculateDiskUsage(stats: StatFsResult): DiskUsage {
     return { totalBytes, freeBytes, usedBytes, usedPercent };
 }
 
-function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number): string {
     const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
     let value = bytes;
     let unit = 0;

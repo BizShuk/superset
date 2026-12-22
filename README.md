@@ -379,6 +379,10 @@ Git hooks 由 `platform/inf` 擁有，Superset 不再安裝。在 repo 根目錄
 
 這是 volume-level usage，不是 workspace folder 本身的檔案大小。若作業系統拒絕讀取該 volume，Status Bar 會顯示 `Disk —` 並在 tooltip 保留錯誤原因。
 
+緊鄰 `Disk` 右側另有 workspace folder 本身的 Project Size，例如 `$(folder) 1.23 GiB`，hover 顯示檔案數。
+大小是所有一般檔案的 apparent size 加總，symbolic link（檔案或目錄）一律不跟隨也不計入；掃描成本高，因此每 5 分鐘才刷新一次。
+無法讀取的子目錄會略過並在 tooltip 註明數量；workspace root 本身讀不到時顯示 `$(folder) —`。
+
 ---
 
 ### 12. `CLI` — 路徑啟動器
