@@ -317,28 +317,17 @@ export function register(ctx: PluginContext): void {
             }
             const uri = vscode.Uri.file(`${projectPath}/README.todo`);
             try {
-                const doc = await vscode.window.showTextDocument(uri, {
-                    preview: true,
-                });
-                void doc; // keep linter quiet; preview is side-effect.
+                // Same editor the `README.todo` association picks, so the
+                // panel button and the hotkey both land on the preview.
+                await vscode.commands.executeCommand(
+                    "vscode.openWith",
+                    uri,
+                    "vscode.markdown.preview.editor"
+                );
             } catch (err) {
-                try {
-                    const doc = await vscode.workspace.openTextDocument(uri);
-                    if (doc.languageId !== "markdown") {
-                        await vscode.languages.setTextDocumentLanguage(
-                            doc,
-                            "markdown"
-                        );
-                    }
-                    await vscode.commands.executeCommand(
-                        "markdown.showPreview",
-                        uri
-                    );
-                } catch (innerErr) {
-                    vscode.window.showErrorMessage(
-                        `Failed to open README.todo: ${innerErr ?? err}`
-                    );
-                }
+                vscode.window.showErrorMessage(
+                    `Failed to open README.todo: ${err}`
+                );
             }
         },
         moveTodo: (item, section) => dispatchItem("moveTodo", item, section),

@@ -294,12 +294,12 @@ subtype 與 TTL 也有固定上限，避免持續廣播造成 extension host 無
 
 ### 6. `README.todo` Markdown 預覽增強
 
-**功能**:在 `README.todo` 檔案的 Markdown 預覽裡,加上摺疊/展開按鈕與過濾互動,無需離開預覽就能操作。
+**功能**:開啟 `README.todo` 時預設直接顯示 HTML 風格的 Markdown 預覽,並加上摺疊/展開按鈕與過濾互動,無需離開預覽就能操作。
 
 **逐步使用**:
 
-1. 在 VSCode 開啟 `README.todo` 檔。
-2. 按 `Ctrl+Shift+V` 開啟 Markdown 預覽。
+1. 在 VSCode 開啟 `README.todo` 檔 → 直接進入預覽。
+2. 按 `Cmd+Shift+V`(Windows/Linux: `Ctrl+Shift+V`)在預覽與原始碼之間切換;回到原始碼時會關閉預覽分頁。
 3. 預覽畫面:
     - 每個 `## Section` 標題旁有 `▸` / `▾` 三角 icon → 點擊摺疊/展開
     - 過濾按鈕列:全部 / 未完成 / P0 / P1 / P2 / 已完成 / 已 archive → 點擊即時切換
@@ -664,7 +664,8 @@ code --install-extension superset-*.vsix
 | `Superset: New Terminal`                        | `Ctrl+Shift+``      | 開新 terminal                                                                 |
 | `Superset: New Group`                           | —                   | 新增 terminal 群組                                                            |
 | `Superset: Rename` / `Rename Group`             | `F2`(terminal 面板) | 重新命名                                                                      |
-| `Superset: Open README.todo`                    | —                   | 開啟專案 `README.todo`                                                        |
+| `Superset: Open README.todo`                    | `Ctrl+Shift+T`(mac) / `Ctrl+Shift+Alt+T` | 以預覽開啟專案 `README.todo`,多份時先選                     |
+| `Superset: Toggle README.todo Preview`          | `Cmd+Shift+V`(`README.todo`) | 在 `README.todo` 預覽與原始碼之間切換                                 |
 | `Superset: Toggle Todo`                         | —                   | 切換該列完成狀態                                                              |
 | `Superset: Focus Panel`                         | —                   | 聚焦側欄面板                                                                  |
 | `Superset: Open Settings`                       | —                   | 開啟並過濾 Superset 的 native Settings                                        |

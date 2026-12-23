@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.65.0",
+    "version": "0.67.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -49,7 +49,8 @@
     "contributes": {
         "configurationDefaults": {
             "workbench.editorAssociations": {
-                "superset-mermaid-*.md": "vscode.markdown.preview.editor"
+                "superset-mermaid-*.md": "vscode.markdown.preview.editor",
+                "README.todo": "vscode.markdown.preview.editor"
             }
         },
         "configuration": [
@@ -455,6 +456,11 @@
                 "command": "superset.todoOpen",
                 "title": "Superset: Open README.todo",
                 "icon": "$(go-to-file)"
+            },
+            {
+                "command": "superset.todoTogglePreview",
+                "title": "Superset: Toggle README.todo Preview",
+                "icon": "$(open-preview)"
             },
             {
                 "command": "superset.sessionsRefresh",
@@ -1345,6 +1351,11 @@
             ],
             "editor/title": [
                 {
+                    "command": "superset.todoTogglePreview",
+                    "when": "resourceFilename == README.todo",
+                    "group": "navigation"
+                },
+                {
                     "command": "superset.htmlTogglePreview",
                     "when": "editorLangId == html || activeCustomEditorId == superset.htmlPreview",
                     "alt": "superset.htmlShowPreviewToSide",
@@ -1452,6 +1463,17 @@
                 "key": "shift+ctrl+v",
                 "mac": "shift+cmd+v",
                 "when": "editorLangId == html || activeCustomEditorId == superset.htmlPreview"
+            },
+            {
+                "command": "superset.todoTogglePreview",
+                "key": "shift+ctrl+v",
+                "mac": "shift+cmd+v",
+                "when": "resourceFilename == README.todo"
+            },
+            {
+                "command": "superset.todoOpen",
+                "key": "ctrl+shift+alt+t",
+                "mac": "ctrl+shift+t"
             }
         ],
         "customEditors": [

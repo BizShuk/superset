@@ -685,10 +685,11 @@ describe("Editor Layout removal", () => {
         ).toEqual([]);
     });
 
-    it("opens generated Mermaid files, and only those, in Markdown Preview", () => {
+    it("opens generated Mermaid files and README.todo, and only those, in Markdown Preview", () => {
         expect(manifest.contributes.configurationDefaults).toEqual({
             "workbench.editorAssociations": {
                 "superset-mermaid-*.md": "vscode.markdown.preview.editor",
+                "README.todo": "vscode.markdown.preview.editor",
             },
         });
     });

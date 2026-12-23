@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+class TabInputCustom {
+    constructor(public uri: { path: string }, public viewType: string) {}
+}
+
+const state: { activeTab: unknown; activeTextEditor: unknown } = {
+    activeTab: undefined,
+    activeTextEditor: undefined,
+};
+const executeCommand = vi.fn(async () => undefined);
+const close = vi.fn(async () => true);
+
+vi.mock("vscode", () => ({
+    TabInputCustom,
+    Uri: class {},
+    ViewColumn: { Active: -1 },
+    commands: { executeCommand },
+    window: {
+        get activeTextEditor() {
+            return state.activeTextEditor;
+        },
+        tabGroups: {
+            get activeTabGroup() {
+                return { activeTab: state.activeTab };
+            },
+            close,
+        },
+    },
+}));
+
+const { toggleTodoPreview, MARKDOWN_PREVIEW_VIEW_TYPE } = await import(
+    "../src/todoPreview/toggle"
+);
+
+const todoUri = { path: "/repo/README.todo" };
+
+describe("toggleTodoPreview", () => {
+    beforeEach(() => {
+        executeCommand.mockClear();
+        close.mockClear();
+        state.activeTab = undefined;
+        state.activeTextEditor = undefined;
+    });
+
+    it("opens the Markdown preview from the README.todo source editor", async () => {
+        state.activeTextEditor = { document: { uri: todoUri }, viewColumn: 2 };
+        await toggleTodoPreview();
+        expect(executeCommand).toHaveBeenCalledWith(
+            "vscode.openWith",
+            todoUri,
+            MARKDOWN_PREVIEW_VIEW_TYPE,
+            2
+        );
+        expect(close).not.toHaveBeenCalled();
+    });
+
+    it("returns to the source and closes the preview tab", async () => {
+        const tab = {
+            input: new TabInputCustom(todoUri, MARKDOWN_PREVIEW_VIEW_TYPE),
+            group: { viewColumn: 1 },
+        };
+        state.activeTab = tab;
+        await toggleTodoPreview();
+        expect(executeCommand).toHaveBeenCalledWith(
+            "vscode.openWith",
+            todoUri,
+            "default",
+            1
+        );
+        expect(close).toHaveBeenCalledWith(tab);
+    });
+
+    it("ignores files other than README.todo", async () => {
+        state.activeTextEditor = {
+            document: { uri: { path: "/repo/README.md" } },
+            viewColumn: 1,
+        };
+        await toggleTodoPreview();
+        expect(executeCommand).not.toHaveBeenCalled();
+    });
+});
+
+describe("README.todo preview manifest", async () => {
+    const { readFileSync } = await import("node:fs");
+    const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+
+    it("opens README.todo in the Markdown preview by default", () => {
+        expect(
+            manifest.contributes.configurationDefaults[
+                "workbench.editorAssociations"
+            ]["README.todo"]
+        ).toBe(MARKDOWN_PREVIEW_VIEW_TYPE);
+    });
+
+    it("binds the left-hand Cmd+Shift+V toggle only for README.todo", () => {
+        expect(manifest.contributes.keybindings).toContainEqual({
+            command: "superset.todoTogglePreview",
+            key: "shift+ctrl+v",
+            mac: "shift+cmd+v",
+            when: "resourceFilename == README.todo",
+        });
+    });
+});

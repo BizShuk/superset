@@ -11,17 +11,18 @@ import {
     type PluginContext,
 } from "../plugin";
 import { createTodoPreviewExtension } from "./index";
+import { registerTodoTogglePreview } from "./toggle";
 
 export const TODO_PREVIEW_PLUGIN_ID = "todoPreview";
 
 export const todoPreviewPlugin: ExtensionPlugin = {
     id: TODO_PREVIEW_PLUGIN_ID,
     name: "Todo Preview",
-    // The plugin contributes no TreeView / command / disposable. The
-    // markdown-it hook is collected by the manager automatically via
-    // `getMarkdownExtension()`.
-    activate(_ctx: PluginContext): void {
-        _ctx.log("todoPreview: registered (markdown-it hook only)");
+    // The markdown-it hook is collected by the manager automatically via
+    // `getMarkdownExtension()`; activate() only wires the preview toggle.
+    activate(ctx: PluginContext): void {
+        registerTodoTogglePreview(ctx);
+        ctx.log("todoPreview: registered markdown-it hook and preview toggle");
     },
     contributeMarkdownIt: ((md: Parameters<ReturnType<typeof createTodoPreviewExtension>["extendMarkdownIt"]>[0]) => {
         // Delegate to the existing factory so the behaviour stays in
