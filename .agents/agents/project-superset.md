@@ -8,7 +8,7 @@ tools: [read_file, edit_file, write_file, run_command, manage_task, update_steps
 model: inherit
 mainAgent: true
 subagent: true
-skills: [agent-spec]
+skills: [agent-spec, inf-spec]
 ---
 
 # project-superset
@@ -47,6 +47,7 @@ VS Code extension: Terminals, MDNS, Topology, TODO 等觀察型面板與 Markdow
 | Agent | 關係 | 依據 |
 | :--- | :--- | :--- |
 | `project-platform` | 上層分類 repo | 目錄結構 |
+| `project-inf` | 部署契約 (`deployment.yml`) 由 inf 套用到 liva | deployment.yml + inf-spec |
 | `project-sessiond` | sessiond 產生的 per-session 摘要供 superset side panel 讀取 | sessiond README.md |
 
 Function agents:
@@ -59,12 +60,14 @@ Function agents:
 | `f-testing` | engineering | 驗收條件, 測試缺口 | implemented |
 | `f-security` | engineering | secrets, 輸入驗證, 認證, CVE | implemented |
 | `f-solid` | engineering | 分層, 耦合, 命名一致性 | implemented |
+| `f-cost-evaluation` | finance | liva 主機資源 | implemented |
 | `f-product-discovery` | product | 新功能前驗證問題與使用者 | implemented |
 | `f-product-spec` | product | 寫 PRD, 使用者故事與驗收條件 | implemented |
 | `f-product-analytics` | product | 事件, 漏斗, dashboard, 實驗 | implemented |
 | `f-ux` | engineering | 介面與互動品質 | planned |
+| `f-sre` | engineering | 監控, 告警, 部署可靠度 | planned |
 
-所需 skills: `agent-spec` (frontmatter 預載).
+所需 skills: `agent-spec`, `inf-spec` (frontmatter 預載).
 
 協作方式: 依 `agent-spec` skill 的協作規約; 本表未列的 agent 只要在同一個 session 被提到, 一樣組團產出單一結果.
 
@@ -76,8 +79,9 @@ Function agents:
 4. 本機執行: `pnpm run dev`.
 5. 實作 (需要時找 `f-developer`, 先與 `f-testing` 定驗收), 遵守 `品味`.
 6. 驗證: `pnpm run test`, `pnpm run build` -> 全數通過; 錯誤最多重試 5 次.
-7. 行為或結構有變: 同一次變更更新 `AGENTS.md` / `README.md`; 未完成項寫進 `README.todo`.
-8. 依協作規約回報; 使用者明說才 commit.
+7. 需要上線時: 依 `inf-spec` 檢查 `deployment.yml`; liva 上的正式部署交使用者執行.
+8. 行為或結構有變: 同一次變更更新 `AGENTS.md` / `README.md`; 未完成項寫進 `README.todo`.
+9. 依協作規約回報; 使用者明說才 commit.
 
 ## 品味 (Taste)
 
