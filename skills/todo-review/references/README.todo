@@ -63,7 +63,7 @@
     - [ ] [P1] [ui] 確認巢狀子項目縮排與行距
         - [ ] [P2] [ui] 第 3 層導引線對齊上層標記
     - [x] [P2] [ui] 確認已完成項目在 `Show all` 下適度降對比
-- [x] [P3] [test] 已勾選父項目含未完成子項目 (`Hide done` 下仍應保持顯示, `Archive Done` 不應歸檔)
+- [ ] [P3] [test] 已勾選父項目含未完成子項目 (`Hide done` 下仍應保持顯示, `Archive Done` 不應歸檔)
     - [ ] [P3] [test] 未完成子項目
 - [ ] ~~[P3] [chore] 刪除線任務範例 (`Show all` 下應降對比並排至底部, `Hide done` 下隱藏)~~
 - [x] [P2] [docs] 確認 `code`, <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>, 引用區塊留白, [本地連結](sample-diagram.svg) (無 `↗`) 與 [GitHub Docs](https://docs.github.com) 外部連結提示

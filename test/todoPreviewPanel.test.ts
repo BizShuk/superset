@@ -283,13 +283,21 @@ describe("TodoPreviewPanel", () => {
         const todoPath = path.join(root, "README.todo");
         await writeFile(
             todoPath,
-            "# TODO\n- [ ] plain item\n- [ ] [P1] [feature] ship copy — see [plan](plans/a.md)\n"
+            [
+                "# TODO",
+                "- [ ] plain item",
+                "    - detail note",
+                "- [ ] [P1] [feature] ship copy — see [plan](plans/a.md)",
+                "",
+            ].join("\n")
         );
         resolve();
         await shows("ship copy");
 
         await view.send({ type: "copyTask", taskIndex: 0 });
-        expect(clipboardWriteText).toHaveBeenLastCalledWith("plain item");
+        expect(clipboardWriteText).toHaveBeenLastCalledWith(
+            "plain item\n    - detail note"
+        );
         expect(view.webview.postMessage).toHaveBeenLastCalledWith({
             type: "copyTaskResult",
             taskIndex: 0,

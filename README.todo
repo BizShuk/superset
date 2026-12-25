@@ -8,6 +8,14 @@
 
 ## Architecture
 
+## Sample
+
+- [ ] [P3] [docs] Copy task with details sample — see [plans/2026-08-06-refresh.md](plans/2026-08-06-refresh.md)
+    - Detail line 1: verify the copy button includes indented notes
+    - Detail line 2: keep sub-nesting intact
+        - Nested detail item
+    - Expected: clipboard contains header, link target, and all lines above
+
 ## Plans
 
 - [2026-08-06-refresh](plans/2026-08-06-refresh.md)
