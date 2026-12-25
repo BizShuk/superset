@@ -216,3 +216,41 @@ body.todo-panel:focus {
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z'/%3E%3C/svg%3E");
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z'/%3E%3C/svg%3E");
 }
+
+/* Inline edit input for checkbox tasks (double-click or context menu Edit Task). */
+.todo-panel .todo-preview li.is-editing > .task-copy-btn,
+.todo-panel .todo-preview li.is-editing > p:first-child > .task-copy-btn {
+    display: none;
+}
+
+.todo-panel .todo-preview li.is-editing:has(> p > input[type="checkbox"]) > p:first-child,
+.todo-panel .todo-preview li.is-editing:has(> input[type="checkbox"]) {
+    padding-right: 0;
+}
+
+.todo-panel .todo-preview .task-edit-input {
+    display: inline-block;
+    width: calc(100% - 28px);
+    min-width: 120px;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin-left: 4px;
+    padding: 2px 6px;
+    border: 1px solid var(--vscode-focusBorder, var(--md-link, #58a6ff));
+    border-radius: 3px;
+    background: var(--vscode-input-background, var(--vscode-editor-background));
+    color: var(--vscode-input-foreground, var(--vscode-foreground));
+    font: inherit;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    resize: none;
+    overflow: hidden;
+    vertical-align: top;
+    outline: none;
+}
+
+.todo-panel .todo-preview .task-edit-input:disabled {
+    opacity: 0.65;
+}

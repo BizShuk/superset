@@ -193,11 +193,18 @@ describe("TodoPreviewPanel", () => {
         await view.send({ type: "toggleTaskDone", taskIndex: 0, expectedChecked: false });
         showQuickPick.mockResolvedValueOnce({ label: "Archive" });
         await view.send({ type: "moveTaskPrompt", taskIndex: 0, expectedPriority: "P1" });
+        await view.send({
+            type: "editTaskText",
+            taskIndex: 0,
+            expectedChecked: false,
+            expectedText: "[P1] [bug] task",
+            newText: "[P1] [bug] renamed task",
+        });
         await view.send({ type: "removeTask", taskIndex: 0, expectedChecked: false });
         await panel.archiveDone(fileUri(todoPath) as never);
 
-        expect(applyEdit).toHaveBeenCalledTimes(6);
-        expect(save).toHaveBeenCalledTimes(6);
+        expect(applyEdit).toHaveBeenCalledTimes(7);
+        expect(save).toHaveBeenCalledTimes(7);
     });
 
     it("switches to the picked file", async () => {
@@ -322,6 +329,69 @@ describe("TodoPreviewPanel", () => {
             taskIndex: 99,
             ok: false,
         });
+    });
+
+    it("supports inline task edit round-trip via context menu, beginEditTask, and editTaskText", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n- [ ] [P1] [bug] old task\n- [x] done task\n"
+        );
+        resolve();
+        await shows("old task");
+
+        panel.editTaskFromContext({
+            webviewSection: "todoCheckboxTask",
+            taskIndex: 0,
+            expectedChecked: false,
+        });
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "startEditTask",
+            taskIndex: 0,
+            expectedChecked: false,
+        });
+
+        await view.send({
+            type: "beginEditTask",
+            requestId: 7,
+            taskIndex: 0,
+            expectedChecked: false,
+        });
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "taskEditData",
+            requestId: 7,
+            taskIndex: 0,
+            ok: true,
+            checked: false,
+            text: "[P1] [bug] old task",
+        });
+
+        // Stale update notifies the webview to restore original DOM.
+        await view.send({
+            type: "editTaskText",
+            taskIndex: 0,
+            expectedChecked: false,
+            expectedText: "wrong text",
+            newText: "should not write",
+        });
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "editTaskFailed",
+            taskIndex: 0,
+        });
+        expect(readFileSync(todoPath, "utf8")).toContain("- [ ] [P1] [bug] old task");
+
+        await view.send({
+            type: "editTaskText",
+            taskIndex: 0,
+            expectedChecked: false,
+            expectedText: "[P1] [bug] old task",
+            newText: "[P0] [feature] updated task",
+        });
+        expect(readFileSync(todoPath, "utf8")).toBe(
+            "# TODO\n- [ ] [P0] [feature] updated task\n- [x] done task\n"
+        );
+        await shows("updated task");
+        expect(view.webview.html).toContain('data-refocus="true"');
     });
 
     it("removes the checkbox task block and updates badge on removeTask", async () => {
@@ -512,6 +582,16 @@ describe("TodoPreviewPanel", () => {
         expect(scriptMatch![1]).toContain("removeTask");
         expect(scriptMatch![1]).toContain("triggerCopyTask");
         expect(scriptMatch![1]).toContain('"c", "C"');
+        expect(scriptMatch![1]).toContain("todoCheckboxTask");
+        expect(scriptMatch![1]).toContain("todoPlainItem");
+        expect(scriptMatch![1]).toContain("todoTaskEditInput");
+        expect(scriptMatch![1]).toContain("dblclick");
+        expect(scriptMatch![1]).toContain("beginEditTask");
+        expect(scriptMatch![1]).toContain("editTaskText");
+        expect(scriptMatch![1]).toContain("editTaskFailed");
+        expect(scriptMatch![1]).toContain("e.isComposing");
+        expect(scriptMatch![1]).toContain('document.createElement("textarea")');
+        expect(scriptMatch![1]).toContain("resizeInput");
         expect(view.webview.html).toContain("cycleTaskType");
         expect(view.webview.html).toContain(".fold-tgl");
         expect(view.webview.html).toContain("focusFirstH1");
@@ -616,6 +696,18 @@ describe("TODO Preview manifest", () => {
             "superset.todoPreviewThemeDefault",
             "superset.todoPreviewArchiveDone",
         ]);
+    });
+
+    it("adds Edit Task to the TODO Preview webview context menu", () => {
+        expect(contributes.menus["webview/context"]).toContainEqual({
+            command: "superset.todoPreviewEditTask",
+            when: "webviewId == superset.todoPreview && webviewSection == todoCheckboxTask",
+            group: "1_edit@1",
+        });
+        expect(contributes.menus.commandPalette).toContainEqual({
+            command: "superset.todoPreviewEditTask",
+            when: "false",
+        });
     });
 
     it("gives Ctrl+Shift+T to the panel only", () => {

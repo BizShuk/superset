@@ -1,6 +1,7 @@
 // `TODO Preview` — Webview View in the Secondary Side Bar showing one
 // `README.todo` through the same Markdown pipeline as the editor preview.
-// Supports keyboard updates (`d` toggle done, `p` cycle priority, `t` cycle type, `s` move section, `r` remove task, `c` copy task).
+// Supports keyboard updates (`d` toggle done, `p` cycle priority, `t` cycle type, `s` move section, `r` remove task, `c` copy task)
+// and inline task text editing (double-click or context menu `Edit Task`).
 
 import { randomBytes } from "crypto";
 import { readFile, writeFile } from "fs/promises";
@@ -21,6 +22,10 @@ import { listH2Sections, moveTaskBlockToH2 } from "./moveTask";
 import { cycleTaskPriorityInMarkdown } from "./priorityCycle";
 import { extractTaskCopyTextFromMarkdown } from "./taskCopy";
 import { toggleTaskDoneInMarkdown } from "./taskDone";
+import {
+    extractTaskEditTextFromMarkdown,
+    updateTaskTextInMarkdown,
+} from "./taskEdit";
 import { removeTaskBlockInMarkdown } from "./taskRemove";
 import { TODO_FILE_NAME } from "./toggle";
 import { cycleTaskTypeInMarkdown } from "./typeCycle";
@@ -31,6 +36,7 @@ export const TODO_PREVIEW_BADGE_VIEW_ID = "superset.todoPreviewBadge";
 export const TODO_PREVIEW_SELECT_COMMAND = "superset.todoPreviewSelect";
 export const TODO_PREVIEW_TOGGLE_COMMAND = "superset.todoPreviewToggle";
 export const TODO_PREVIEW_ARCHIVE_DONE_COMMAND = "superset.todoPreviewArchiveDone";
+export const TODO_PREVIEW_EDIT_TASK_COMMAND = "superset.todoPreviewEditTask";
 /** View Title buttons: each pair swaps on one context key. */
 const FILTER_COMMANDS: Record<string, Partial<TodoPanelFilters>> = {
     "superset.todoPreviewShowAll": { hideDone: false },
@@ -427,6 +433,14 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             await this.removeTask(message);
             return;
         }
+        if (type === "beginEditTask") {
+            await this.beginEditTask(message);
+            return;
+        }
+        if (type === "editTaskText") {
+            await this.editTaskText(message);
+            return;
+        }
         await this.openLink(message);
     }
 
@@ -721,6 +735,137 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         }
     }
 
+    public editTaskFromContext(context?: unknown): void {
+        const { taskIndex, expectedChecked } = (context ?? {}) as {
+            taskIndex?: unknown;
+            expectedChecked?: unknown;
+        };
+        if (
+            typeof taskIndex !== "number" ||
+            !Number.isInteger(taskIndex) ||
+            taskIndex < 0
+        ) {
+            return;
+        }
+        void this.view?.webview.postMessage({
+            type: "startEditTask",
+            taskIndex,
+            expectedChecked:
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined,
+        });
+    }
+
+    private async beginEditTask(message: unknown): Promise<void> {
+        const { requestId, taskIndex, expectedChecked } = (message ?? {}) as {
+            requestId?: unknown;
+            taskIndex?: unknown;
+            expectedChecked?: unknown;
+        };
+        if (typeof taskIndex !== "number" || !this.file) {
+            return;
+        }
+        const file = this.file;
+        try {
+            const markdown = await readTodo(file);
+            const result = extractTaskEditTextFromMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined
+            );
+            if (!result) {
+                void this.view?.webview.postMessage({
+                    type: "taskEditData",
+                    requestId,
+                    taskIndex,
+                    ok: false,
+                });
+                return;
+            }
+            void this.view?.webview.postMessage({
+                type: "taskEditData",
+                requestId,
+                taskIndex,
+                ok: true,
+                checked: result.checked,
+                text: result.text,
+            });
+        } catch (err) {
+            this.ctx.log(`todoPreview: beginEditTask failed: ${err}`);
+            void this.view?.webview.postMessage({
+                type: "taskEditData",
+                requestId,
+                taskIndex,
+                ok: false,
+            });
+        }
+    }
+
+    private async editTaskText(message: unknown): Promise<void> {
+        const { taskIndex, expectedChecked, expectedText, newText } =
+            (message ?? {}) as {
+                taskIndex?: unknown;
+                expectedChecked?: unknown;
+                expectedText?: unknown;
+                newText?: unknown;
+            };
+        if (
+            typeof taskIndex !== "number" ||
+            typeof newText !== "string" ||
+            !this.file
+        ) {
+            return;
+        }
+        const file = this.file;
+        try {
+            const markdown = await readTodo(file);
+            const result = updateTaskTextInMarkdown(
+                markdown,
+                taskIndex,
+                newText,
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined,
+                typeof expectedText === "string" ? expectedText : undefined
+            );
+            if (!result) {
+                void this.view?.webview.postMessage({
+                    type: "editTaskFailed",
+                    taskIndex,
+                });
+                return;
+            }
+            if (
+                !(await this.persistEdit(file, result.updated, {
+                    lineIndex: result.lineIndex,
+                    startCol: result.startCol,
+                    endCol: result.endCol,
+                    text: result.replacement,
+                }))
+            ) {
+                void this.view?.webview.postMessage({
+                    type: "editTaskFailed",
+                    taskIndex,
+                });
+                return;
+            }
+            this.pendingRefocus = true;
+            await this.refresh();
+        } catch (err) {
+            this.ctx.log(`todoPreview: editTaskText failed: ${err}`);
+            void this.view?.webview.postMessage({
+                type: "editTaskFailed",
+                taskIndex,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to update task text: ${err}`
+            );
+        }
+    }
+
     private async openLink(message: unknown): Promise<void> {
         const { type, href } = (message ?? {}) as {
             type?: unknown;
@@ -787,6 +932,12 @@ export function registerTodoPreviewPanel(ctx: PluginContext): void {
         vscode.commands.registerCommand(
             TODO_PREVIEW_ARCHIVE_DONE_COMMAND,
             (uri?: vscode.Uri) => panel.archiveDone(uri)
+        )
+    );
+    ctx.registerDisposable(
+        vscode.commands.registerCommand(
+            TODO_PREVIEW_EDIT_TASK_COMMAND,
+            (context?: unknown) => panel.editTaskFromContext(context)
         )
     );
     for (const [command, change] of Object.entries(FILTER_COMMANDS)) {

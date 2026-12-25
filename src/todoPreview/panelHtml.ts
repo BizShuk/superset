@@ -55,6 +55,15 @@ window.addEventListener("message", (event) => {
     if (event.data.type === "copyTaskResult" && event.data.ok) {
         markTaskCopied(event.data.taskIndex);
     }
+    if (event.data.type === "startEditTask") {
+        requestEditTask(event.data.taskIndex, event.data.expectedChecked);
+    }
+    if (event.data.type === "taskEditData") {
+        handleTaskEditData(event.data);
+    }
+    if (event.data.type === "editTaskFailed") {
+        handleEditTaskFailed(event.data.taskIndex);
+    }
 });
 const navItems = () =>
     [...document.querySelectorAll("${NAV_SELECTOR}")].filter(
@@ -187,9 +196,26 @@ const markTaskCopied = (taskIndex) => {
         }, 1200)
     );
 };
+for (const li of document.querySelectorAll(".todo-preview li")) {
+    if (ownCheckboxEl(li) === null) {
+        li.dataset.vscodeContext = JSON.stringify({
+            webviewSection: "todoPlainItem",
+        });
+    }
+}
+for (const brief of document.querySelectorAll(".todo-preview .plan-brief")) {
+    brief.dataset.vscodeContext = JSON.stringify({
+        webviewSection: "todoPlanBrief",
+    });
+}
 checkboxTasks().forEach((li, index) => {
     const cb = ownCheckboxEl(li);
     if (!cb) return;
+    li.dataset.vscodeContext = JSON.stringify({
+        webviewSection: "todoCheckboxTask",
+        taskIndex: index,
+        expectedChecked: Boolean(cb.defaultChecked),
+    });
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "task-copy-btn";
@@ -229,7 +255,164 @@ const typeTasks = () =>
     [...document.querySelectorAll(".todo-preview li")].filter(
         (li) => ownTypeEl(li) !== null
     );
+let editRequestId = 0;
+let activeEditRequestId = 0;
+let activeEditor = null;
+const requestEditTask = (taskIndex, expectedChecked) => {
+    if (!Number.isInteger(taskIndex) || taskIndex < 0) return;
+    if (activeEditor && activeEditor.taskIndex === taskIndex && activeEditor.input) {
+        activeEditor.input.focus({ preventScroll: true });
+        return;
+    }
+    const li = checkboxTasks()[taskIndex];
+    if (!li) return;
+    setCursor(li, false);
+    const reqId = ++editRequestId;
+    activeEditRequestId = reqId;
+    api.postMessage({
+        type: "beginEditTask",
+        requestId: reqId,
+        taskIndex,
+        expectedChecked:
+            typeof expectedChecked === "boolean" ? expectedChecked : undefined,
+    });
+};
+const handleEditTaskFailed = (taskIndex) => {
+    if (!activeEditor || activeEditor.taskIndex !== taskIndex) return;
+    activeEditor.restore();
+    document.body.focus({ preventScroll: true });
+};
+const handleTaskEditData = (data) => {
+    if (!data || data.requestId !== activeEditRequestId || !data.ok) return;
+    const { taskIndex, checked, text } = data;
+    const li = checkboxTasks()[taskIndex];
+    if (!li || !li.isConnected) return;
+    if (activeEditor) {
+        if (activeEditor.taskIndex === taskIndex) return;
+        activeEditor.restore();
+    }
+    const cb = ownCheckboxEl(li);
+    if (!cb) return;
+    const host =
+        cb.parentElement && cb.parentElement.tagName === "P"
+            ? cb.parentElement
+            : li;
+    setCursor(li, true);
+
+    const origWrap = document.createElement("span");
+    origWrap.className = "task-edit-orig";
+    origWrap.hidden = true;
+    const toMove = [];
+    for (const node of host.childNodes) {
+        if (node === cb) continue;
+        if (node.nodeType === 1) {
+            const tag = node.tagName;
+            if (tag === "UL" || tag === "OL") continue;
+            if (node.classList && (node.classList.contains("fold-ctl") || node.classList.contains("task-copy-btn"))) {
+                continue;
+            }
+        }
+        toMove.push(node);
+    }
+    for (const node of toMove) {
+        origWrap.appendChild(node);
+    }
+
+    const input = document.createElement("textarea");
+    input.rows = 1;
+    input.className = "task-edit-input";
+    input.value = typeof text === "string" ? text : "";
+    input.setAttribute("aria-label", "Edit task");
+    input.dataset.vscodeContext = JSON.stringify({
+        webviewSection: "todoTaskEditInput",
+    });
+
+    const resizeInput = () => {
+        input.style.height = "auto";
+        input.style.height = input.scrollHeight + "px";
+    };
+
+    cb.after(input, origWrap);
+    li.classList.add("is-editing");
+    resizeInput();
+
+    let finished = false;
+    const onWindowResize = () => {
+        if (!finished) resizeInput();
+    };
+    window.addEventListener("resize", onWindowResize);
+    const restore = () => {
+        window.removeEventListener("resize", onWindowResize);
+        input.remove();
+        while (origWrap.firstChild) {
+            origWrap.before(origWrap.firstChild);
+        }
+        origWrap.remove();
+        li.classList.remove("is-editing");
+        if (activeEditor && activeEditor.taskIndex === taskIndex) {
+            activeEditor = null;
+        }
+    };
+    const cancel = () => {
+        if (finished) return;
+        finished = true;
+        restore();
+        document.body.focus({ preventScroll: true });
+    };
+    const commit = () => {
+        if (finished) return;
+        const normalized = input.value.replace(/\\r?\\n/g, " ").trim();
+        const prev = typeof text === "string" ? text : "";
+        if (!normalized || normalized === prev) {
+            cancel();
+            return;
+        }
+        finished = true;
+        window.removeEventListener("resize", onWindowResize);
+        input.disabled = true;
+        api.postMessage({
+            type: "editTaskText",
+            taskIndex,
+            expectedChecked: Boolean(checked),
+            expectedText: prev,
+            newText: normalized,
+        });
+    };
+
+    activeEditor = { li, taskIndex, input, restore };
+
+    const sel = window.getSelection();
+    if (sel) sel.removeAllRanges();
+    input.focus({ preventScroll: true });
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+    resizeInput();
+
+    input.addEventListener("input", resizeInput);
+    input.addEventListener("keydown", (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            cancel();
+            return;
+        }
+        if (e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            commit();
+            return;
+        }
+        e.stopPropagation();
+    });
+    input.addEventListener("blur", () => {
+        if (!finished) commit();
+    });
+};
 document.addEventListener("keydown", (event) => {
+    if (event.target && event.target.closest && event.target.closest(".task-edit-input")) {
+        return;
+    }
     const key = event.key;
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S", "d", "D", "t", "T", "r", "R", "c", "C"].includes(key)) {
         return;
@@ -461,14 +644,41 @@ document.addEventListener("keydown", (event) => {
         if (link) link.click();
     }
 });
-document.addEventListener("change", save);
+document.addEventListener("change", (event) => {
+    if (event.target && event.target.closest && event.target.closest(".task-edit-input")) {
+        return;
+    }
+    save();
+});
 window.addEventListener("scroll", save);
 document.addEventListener("mousedown", (event) => {
     if (event.target.closest && event.target.closest(".task-copy-btn")) {
         event.preventDefault();
     }
 });
+document.addEventListener("dblclick", (event) => {
+    if (
+        event.target.closest &&
+        event.target.closest(
+            ".task-edit-input, .task-copy-btn, .fold-ctl, .plan-brief, a[href], input[type='checkbox']"
+        )
+    ) {
+        return;
+    }
+    const li = event.target.closest && event.target.closest("li");
+    if (!li) return;
+    const cb = ownCheckboxEl(li);
+    if (!cb) return;
+    const taskIndex = checkboxTasks().indexOf(li);
+    if (taskIndex < 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    requestEditTask(taskIndex, Boolean(cb.defaultChecked));
+});
 document.addEventListener("click", (event) => {
+    if (event.target.closest && event.target.closest(".task-edit-input")) {
+        return;
+    }
     const copyBtn = event.target.closest(".task-copy-btn");
     if (copyBtn) {
         event.preventDefault();

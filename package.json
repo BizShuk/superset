@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.90.1",
+    "version": "0.91.1",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -482,6 +482,11 @@
                 "title": "Superset: TODO Preview Archive Done",
                 "shortTitle": "Archive Done",
                 "icon": "$(archive)"
+            },
+            {
+                "command": "superset.todoPreviewEditTask",
+                "title": "Edit Task",
+                "icon": "$(edit)"
             },
             {
                 "command": "superset.todoPreviewSelect",
@@ -1217,7 +1222,18 @@
                     "group": "navigation"
                 }
             ],
+            "webview/context": [
+                {
+                    "command": "superset.todoPreviewEditTask",
+                    "when": "webviewId == superset.todoPreview && webviewSection == todoCheckboxTask",
+                    "group": "1_edit@1"
+                }
+            ],
             "commandPalette": [
+                {
+                    "command": "superset.todoPreviewEditTask",
+                    "when": "false"
+                },
                 {
                     "command": "superset.htmlShowPreviewSecuritySelector",
                     "when": "editorLangId == html || activeCustomEditorId == superset.htmlPreview"
