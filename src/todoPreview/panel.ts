@@ -1,6 +1,6 @@
 // `TODO Preview` — Webview View in the Secondary Side Bar showing one
 // `README.todo` through the same Markdown pipeline as the editor preview.
-// Supports keyboard updates (`d` toggle done, `p` cycle priority, `t` cycle type, `s` move section, `r` remove task).
+// Supports keyboard updates (`d` toggle done, `p` cycle priority, `t` cycle type, `s` move section, `r` remove task, `c` copy task).
 
 import { randomBytes } from "crypto";
 import { readFile, writeFile } from "fs/promises";

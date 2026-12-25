@@ -206,6 +206,21 @@ checkboxTasks().forEach((li, index) => {
     host.appendChild(btn);
     copyButtonsByIndex.set(index, btn);
 });
+const triggerCopyTask = (taskIndex) => {
+    const btn = copyButtonsByIndex.get(taskIndex);
+    if (btn) {
+        btn.classList.remove("is-pressed");
+        void btn.offsetWidth;
+        btn.classList.add("is-pressed");
+        const prevPress = pressTimers.get(btn);
+        if (prevPress) clearTimeout(prevPress);
+        pressTimers.set(
+            btn,
+            setTimeout(() => btn.classList.remove("is-pressed"), 110)
+        );
+    }
+    api.postMessage({ type: "copyTask", taskIndex });
+};
 const ownTypeEl = (el) =>
     el.tagName === "LI"
         ? el.querySelector(":scope > .todo-type, :scope > p > .todo-type")
@@ -216,7 +231,7 @@ const typeTasks = () =>
     );
 document.addEventListener("keydown", (event) => {
     const key = event.key;
-    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S", "d", "D", "t", "T", "r", "R"].includes(key)) {
+    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S", "d", "D", "t", "T", "r", "R", "c", "C"].includes(key)) {
         return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -301,6 +316,17 @@ document.addEventListener("keydown", (event) => {
                     taskIndex,
                     expectedChecked: Boolean(checkbox.checked),
                 });
+            }
+        }
+        return;
+    }
+    if (key === "c" || key === "C") {
+        const checkbox = ownCheckboxEl(cur);
+        if (checkbox) {
+            event.preventDefault();
+            const taskIndex = checkboxTasks().indexOf(cur);
+            if (taskIndex >= 0) {
+                triggerCopyTask(taskIndex);
             }
         }
         return;
@@ -449,18 +475,9 @@ document.addEventListener("click", (event) => {
         event.stopPropagation();
         const li = copyBtn.closest("li");
         if (li) setCursor(li, false);
-        copyBtn.classList.remove("is-pressed");
-        void copyBtn.offsetWidth;
-        copyBtn.classList.add("is-pressed");
-        const prevPress = pressTimers.get(copyBtn);
-        if (prevPress) clearTimeout(prevPress);
-        pressTimers.set(
-            copyBtn,
-            setTimeout(() => copyBtn.classList.remove("is-pressed"), 110)
-        );
         const taskIndex = Number(copyBtn.dataset.taskIndex);
         if (Number.isInteger(taskIndex) && taskIndex >= 0) {
-            api.postMessage({ type: "copyTask", taskIndex });
+            triggerCopyTask(taskIndex);
         }
         return;
     }

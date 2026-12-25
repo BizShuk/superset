@@ -502,6 +502,8 @@ describe("TodoPreviewPanel", () => {
         expect(scriptMatch![1]).toContain("copyTaskResult");
         expect(scriptMatch![1]).toContain("is-pressed");
         expect(scriptMatch![1]).toContain("removeTask");
+        expect(scriptMatch![1]).toContain("triggerCopyTask");
+        expect(scriptMatch![1]).toContain('"c", "C"');
         expect(view.webview.html).toContain("cycleTaskType");
         expect(view.webview.html).toContain(".fold-tgl");
         expect(view.webview.html).toContain("focusFirstH1");
