@@ -25,6 +25,7 @@ export interface TodoPanelFilters {
 // kept in the webview state; filter state always comes from the host. Links with a web scheme stay with VS Code; the
 // rest are file links the host has to resolve against the README.todo folder.
 const NAV_SELECTOR = ".todo-preview .sec-head, .todo-preview li, .todo-preview details:not(.plan-brief) > summary";
+const TASK_CHECKBOX_SELECTOR = 'input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox)';
 const PANEL_SCRIPT = `
 const api = acquireVsCodeApi();
 const file = document.body.dataset.file;
@@ -154,12 +155,15 @@ const priorityTasks = () =>
     );
 const ownCheckboxEl = (el) =>
     el.tagName === "LI"
-        ? el.querySelector(':scope > input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox), :scope > p > input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox)')
+        ? el.querySelector(':scope > ' + TASK_CHECKBOX_SELECTOR + ', :scope > p > ' + TASK_CHECKBOX_SELECTOR)
         : null;
 const checkboxTasks = () =>
     [...document.querySelectorAll(".todo-preview li")].filter(
         (li) => ownCheckboxEl(li) !== null
     );
+for (const cb of document.querySelectorAll(".todo-preview " + TASK_CHECKBOX_SELECTOR)) {
+    cb.disabled = false;
+}
 const ownTypeEl = (el) =>
     el.tagName === "LI"
         ? el.querySelector(":scope > .todo-type, :scope > p > .todo-type")
@@ -382,6 +386,22 @@ document.addEventListener("click", (event) => {
         setCursor(target, false);
     } else {
         focusFirstH1();
+    }
+    const checkbox = event.target.closest(".todo-preview " + TASK_CHECKBOX_SELECTOR);
+    if (checkbox) {
+        const li = checkbox.closest("li");
+        if (li && ownCheckboxEl(li) === checkbox) {
+            const taskIndex = checkboxTasks().indexOf(li);
+            if (taskIndex >= 0) {
+                event.preventDefault();
+                api.postMessage({
+                    type: "toggleTaskDone",
+                    taskIndex,
+                    expectedChecked: Boolean(checkbox.defaultChecked),
+                });
+                return;
+            }
+        }
     }
     const link = event.target.closest("a[href]");
     const href = link && link.getAttribute("href");

@@ -425,6 +425,8 @@ describe("TodoPreviewPanel", () => {
         expect(view.webview.html).toContain('tabindex="-1"');
         expect(view.webview.html).toContain("ArrowDown");
         expect(view.webview.html).toContain("toggleTaskDone");
+        expect(view.webview.html).toContain("cb.disabled = false");
+        expect(view.webview.html).toContain("expectedChecked: Boolean(checkbox.defaultChecked)");
         expect(view.webview.html).toContain("cycleTaskType");
         expect(view.webview.html).toContain(".fold-tgl");
         expect(view.webview.html).toContain("focusFirstH1");
