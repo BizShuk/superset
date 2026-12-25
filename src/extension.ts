@@ -11,6 +11,7 @@ import { githubAlertsPlugin } from "./githubAlerts/plugin";
 import { halfWidthPunctuationPlugin } from "./halfWidthPunctuation/plugin";
 import { nestedListFoldPlugin } from "./nestedListFold/plugin";
 import { todoPreviewPlugin } from "./todoPreview/plugin";
+import { mdNavPlugin } from "./mdNav/plugin";
 import { terminalsPlugin } from "./terminals/plugin";
 import { mdnsPlugin } from "./mdns/plugin";
 import { topologyPlugin } from "./topology/plugin";
@@ -91,6 +92,7 @@ export async function activate(
         halfWidthPunctuationPlugin,
         nestedListFoldPlugin,
         todoPreviewPlugin,
+        mdNavPlugin,
         terminalsPlugin,
         mdnsPlugin,
         topologyPlugin,

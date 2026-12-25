@@ -1,0 +1,195 @@
+/*
+ * Collapsible left-edge outline navigation panel for Markdown previews.
+ * Paired with src/mdNav/ — pure CSS (`:has()` + checkbox toggle), zero JS.
+ */
+
+html:has(.md-nav-panel) {
+    scroll-padding-top: 20px;
+}
+
+.md-nav-tgl {
+    display: none;
+}
+
+/* Invisible inline anchor inside each heading for exact jump targets. */
+.md-nav-anchor {
+    display: inline;
+    pointer-events: none;
+}
+
+/* Floating toggle button on the far left edge when panel is hidden. */
+.md-nav-open-btn {
+    position: fixed;
+    left: 8px;
+    top: 12px;
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--md-rule, var(--vscode-panel-border));
+    border-radius: var(--md-radius-sm, 4px);
+    background: color-mix(
+        in srgb,
+        var(--vscode-sideBar-background, var(--vscode-editor-background)) 88%,
+        transparent
+    );
+    color: var(--md-fg-muted, var(--vscode-foreground));
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        opacity 140ms ease,
+        background-color 120ms ease,
+        color 120ms ease,
+        border-color 120ms ease;
+}
+
+.md-nav-open-btn:hover {
+    background: var(--md-surface-hover, rgba(128, 128, 128, 0.12));
+    border-color: var(--md-rule-strong, var(--vscode-panel-border));
+    color: var(--md-fg, var(--vscode-foreground));
+}
+
+.md-nav-tgl:checked + .md-nav-open-btn {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Fixed left-edge outline panel. */
+.md-nav-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 50;
+    width: 240px;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--md-rule, var(--vscode-panel-border));
+    background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+    transform: translateX(-100%);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        transform 160ms ease,
+        opacity 140ms ease;
+}
+
+.md-nav-tgl:checked ~ .md-nav-panel {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Keep the reading measure clear of the panel on medium/wide viewports. */
+@media (min-width: 960px) {
+    body:has(#md-nav-toggle:checked) {
+        margin-left: max(240px, calc((100vw - var(--md-measure, 1280px)) / 2));
+    }
+}
+
+.md-nav-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 10px 10px 14px;
+    border-bottom: 1px solid var(--md-rule-soft, var(--vscode-panel-border));
+}
+
+.md-nav-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--md-fg-muted, var(--vscode-foreground));
+    user-select: none;
+}
+
+.md-nav-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--md-radius-sm, 4px);
+    color: var(--md-fg-muted, var(--vscode-foreground));
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.md-nav-close-btn:hover {
+    background: var(--md-surface-hover, rgba(128, 128, 128, 0.14));
+    color: var(--md-fg, var(--vscode-foreground));
+}
+
+.md-nav-list {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    margin: 0;
+    padding: 8px 6px 24px;
+    list-style: none;
+}
+
+.md-nav-item {
+    margin: 0;
+    padding: 0;
+}
+
+.md-nav-item::before {
+    content: none;
+}
+
+.md-nav-link {
+    display: block;
+    padding: 4px 8px;
+    border-radius: var(--md-radius-sm, 4px);
+    color: var(--md-fg-muted, var(--vscode-foreground));
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-decoration: none;
+    border-bottom: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color 110ms ease, color 110ms ease;
+}
+
+.md-nav-link:hover {
+    background: var(--md-surface-hover, rgba(128, 128, 128, 0.12));
+    color: var(--md-fg, var(--vscode-foreground));
+    text-decoration: none;
+    border-bottom: none;
+}
+
+.md-nav-l1 > .md-nav-link {
+    font-weight: 600;
+    color: var(--md-fg, var(--vscode-foreground));
+    padding-left: 8px;
+}
+
+.md-nav-l2 > .md-nav-link {
+    padding-left: 18px;
+}
+
+.md-nav-l3 > .md-nav-link {
+    padding-left: 30px;
+    font-size: 12px;
+}
+
+.md-nav-l4 > .md-nav-link {
+    padding-left: 42px;
+    font-size: 12px;
+}
+
+.md-nav-l5 > .md-nav-link,
+.md-nav-l6 > .md-nav-link {
+    padding-left: 52px;
+    font-size: 11.5px;
+}

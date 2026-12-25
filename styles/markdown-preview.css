@@ -58,7 +58,7 @@ body {
     --md-prio-p4-fg: #9ca3af;
     --md-prio-p4-bg: color-mix(in srgb, #9ca3af 16%, transparent);
 
-    --md-measure: min(860px, 72ch);
+    --md-measure: 1280px;
     --md-radius-sm: 4px;
     --md-radius-md: 8px;
 }
