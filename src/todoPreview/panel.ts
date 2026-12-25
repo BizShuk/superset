@@ -73,6 +73,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
     private badgeGeneration = 0;
     private disposed = false;
     private pendingFocusFirstH1 = false;
+    private pendingRefocus = false;
     private filters: TodoPanelFilters = {
         hideDone: true,
         foldAll: false,
@@ -216,19 +217,8 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 );
                 return;
             }
-            const openDoc = vscode.workspace.textDocuments.find(
-                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
-            );
-            if (openDoc) {
-                const edit = new vscode.WorkspaceEdit();
-                const fullRange = new vscode.Range(
-                    openDoc.positionAt(0),
-                    openDoc.positionAt(openDoc.getText().length)
-                );
-                edit.replace(openDoc.uri, fullRange, result.updated);
-                await vscode.workspace.applyEdit(edit);
-            } else {
-                await writeFile(file, result.updated, "utf8");
+            if (!(await this.persistEdit(file, result.updated))) {
+                return;
             }
             await this.refresh();
             void vscode.commands.executeCommand("markdown.preview.refresh");
@@ -376,6 +366,8 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             return;
         }
         view.description = file ? this.relative(file) : undefined;
+        const refocus = this.pendingRefocus;
+        this.pendingRefocus = false;
         view.webview.html = buildTodoPanelHtml({
             body: renderedBody,
             cspSource: view.webview.cspSource,
@@ -399,6 +391,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             ),
             file: file ?? "",
             filters: this.filters,
+            refocus,
         });
         if (this.pendingFocusFirstH1) {
             this.pendingFocusFirstH1 = false;
@@ -427,6 +420,49 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         await this.openLink(message);
     }
 
+    private async persistEdit(
+        file: string,
+        updated: string,
+        range?: {
+            lineIndex: number;
+            startCol: number;
+            endCol: number;
+            text: string;
+        }
+    ): Promise<boolean> {
+        const openDoc = vscode.workspace.textDocuments.find(
+            (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
+        );
+        if (!openDoc) {
+            await writeFile(file, updated, "utf8");
+            return true;
+        }
+        const edit = new vscode.WorkspaceEdit();
+        if (range) {
+            edit.replace(
+                openDoc.uri,
+                new vscode.Range(
+                    range.lineIndex,
+                    range.startCol,
+                    range.lineIndex,
+                    range.endCol
+                ),
+                range.text
+            );
+        } else {
+            const fullRange = new vscode.Range(
+                openDoc.positionAt(0),
+                openDoc.positionAt(openDoc.getText().length)
+            );
+            edit.replace(openDoc.uri, fullRange, updated);
+        }
+        const applied = await vscode.workspace.applyEdit(edit);
+        if (applied) {
+            await openDoc.save();
+        }
+        return applied;
+    }
+
     private async cycleTaskType(message: unknown): Promise<void> {
         const { taskIndex, expectedType } = (message ?? {}) as {
             taskIndex?: unknown;
@@ -445,21 +481,15 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             );
             if (!result) return;
 
-            const openDoc = vscode.workspace.textDocuments.find(
-                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
-            );
-            if (openDoc) {
-                const edit = new vscode.WorkspaceEdit();
-                const range = new vscode.Range(
-                    result.lineIndex,
-                    result.startCol,
-                    result.lineIndex,
-                    result.endCol
-                );
-                edit.replace(openDoc.uri, range, `[${result.nextType}]`);
-                await vscode.workspace.applyEdit(edit);
-            } else {
-                await writeFile(file, result.updated, "utf8");
+            if (
+                !(await this.persistEdit(file, result.updated, {
+                    lineIndex: result.lineIndex,
+                    startCol: result.startCol,
+                    endCol: result.endCol,
+                    text: `[${result.nextType}]`,
+                }))
+            ) {
+                return;
             }
             await this.refresh();
         } catch (err) {
@@ -490,21 +520,15 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             );
             if (!result) return;
 
-            const openDoc = vscode.workspace.textDocuments.find(
-                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
-            );
-            if (openDoc) {
-                const edit = new vscode.WorkspaceEdit();
-                const range = new vscode.Range(
-                    result.lineIndex,
-                    result.startCol,
-                    result.lineIndex,
-                    result.endCol
-                );
-                edit.replace(openDoc.uri, range, `[${result.nextMarker}]`);
-                await vscode.workspace.applyEdit(edit);
-            } else {
-                await writeFile(file, result.updated, "utf8");
+            if (
+                !(await this.persistEdit(file, result.updated, {
+                    lineIndex: result.lineIndex,
+                    startCol: result.startCol,
+                    endCol: result.endCol,
+                    text: `[${result.nextMarker}]`,
+                }))
+            ) {
+                return;
             }
             await this.refresh();
         } catch (err) {
@@ -513,6 +537,14 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 `Failed to update task status: ${err}`
             );
         }
+    }
+
+    private async restoreWebviewFocus(): Promise<void> {
+        if (!this.view?.visible) {
+            return;
+        }
+        await vscode.commands.executeCommand(`${TODO_PREVIEW_VIEW_ID}.focus`);
+        void this.view?.webview.postMessage({ type: "restoreFocus" });
     }
 
     private async moveTaskPrompt(message: unknown): Promise<void> {
@@ -537,7 +569,10 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 sections.map((s) => ({ label: s.title })),
                 { placeHolder: "Move task to section (## ...)" }
             );
-            if (!pick) return;
+            if (!pick) {
+                await this.restoreWebviewFocus();
+                return;
+            }
 
             const result = moveTaskBlockToH2(
                 markdown,
@@ -547,23 +582,18 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                     ? expectedPriority
                     : undefined
             );
-            if (!result) return;
-
-            const openDoc = vscode.workspace.textDocuments.find(
-                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
-            );
-            if (openDoc) {
-                const edit = new vscode.WorkspaceEdit();
-                const fullRange = new vscode.Range(
-                    openDoc.positionAt(0),
-                    openDoc.positionAt(openDoc.getText().length)
-                );
-                edit.replace(openDoc.uri, fullRange, result.updated);
-                await vscode.workspace.applyEdit(edit);
-            } else {
-                await writeFile(file, result.updated, "utf8");
+            if (!result) {
+                await this.restoreWebviewFocus();
+                return;
             }
+
+            if (!(await this.persistEdit(file, result.updated))) {
+                await this.restoreWebviewFocus();
+                return;
+            }
+            this.pendingRefocus = true;
             await this.refresh();
+            await this.restoreWebviewFocus();
         } catch (err) {
             this.ctx.log(`todoPreview: moveTaskPrompt failed: ${err}`);
             void vscode.window.showErrorMessage(
@@ -592,21 +622,15 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             );
             if (!result) return;
 
-            const openDoc = vscode.workspace.textDocuments.find(
-                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
-            );
-            if (openDoc) {
-                const edit = new vscode.WorkspaceEdit();
-                const range = new vscode.Range(
-                    result.lineIndex,
-                    result.startCol,
-                    result.lineIndex,
-                    result.endCol
-                );
-                edit.replace(openDoc.uri, range, `[${result.nextPriority}]`);
-                await vscode.workspace.applyEdit(edit);
-            } else {
-                await writeFile(file, result.updated, "utf8");
+            if (
+                !(await this.persistEdit(file, result.updated, {
+                    lineIndex: result.lineIndex,
+                    startCol: result.startCol,
+                    endCol: result.endCol,
+                    text: `[${result.nextPriority}]`,
+                }))
+            ) {
+                return;
             }
             await this.refresh();
         } catch (err) {

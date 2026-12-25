@@ -10,6 +10,8 @@ export interface TodoPanelHtmlOptions {
     readonly file: string;
     /** Filter state, owned by the host because its buttons are in the View Title. */
     readonly filters: TodoPanelFilters;
+    /** Return keyboard focus to the webview body on load (e.g. after Quick Pick). */
+    readonly refocus?: boolean;
 }
 
 export interface TodoPanelFilters {
@@ -48,6 +50,7 @@ applyFilters(JSON.parse(document.body.dataset.filters));
 window.addEventListener("message", (event) => {
     if (event.data.type === "filters") applyFilters(event.data.filters);
     if (event.data.type === "focusFirstH1") focusFirstH1();
+    if (event.data.type === "restoreFocus") document.body.focus({ preventScroll: true });
 });
 const navItems = () =>
     [...document.querySelectorAll("${NAV_SELECTOR}")].filter(
@@ -80,12 +83,16 @@ const setCursor = (el, scroll = true) => {
     }
     save();
 };
-if (saved && saved.file === file && typeof saved.cursor === "number" && saved.cursor >= 0) {
-    const restored = navItems()[saved.cursor];
+const initialList = navItems();
+if (saved && saved.file === file && typeof saved.cursor === "number" && saved.cursor >= 0 && initialList.length > 0) {
+    const restored = initialList[Math.min(saved.cursor, initialList.length - 1)];
     if (restored) setCursor(restored, false);
 } else {
     const h1 = firstH1Head();
     if (h1) setCursor(h1, false);
+}
+if (document.body.dataset.refocus === "true") {
+    document.body.focus({ preventScroll: true });
 }
 const sectionToggleOf = (head) => {
     const id = head.getAttribute("for");
@@ -409,7 +416,7 @@ export function rewriteImageSrcs(
 }
 
 export function buildTodoPanelHtml(options: TodoPanelHtmlOptions): string {
-    const { body, cspSource, nonce, styleUris, file, filters } = options;
+    const { body, cspSource, nonce, styleUris, file, filters, refocus } = options;
     const styles = styleUris
         .map((uri) => `<link rel="stylesheet" href="${escapeAttribute(uri)}">`)
         .join("\n");
@@ -420,7 +427,7 @@ export function buildTodoPanelHtml(options: TodoPanelHtmlOptions): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} https: data:; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
 ${styles}
 </head>
-<body class="todo-panel" tabindex="-1" data-file="${escapeAttribute(file)}" data-filters="${escapeAttribute(JSON.stringify(filters))}">
+<body class="todo-panel" tabindex="-1" data-file="${escapeAttribute(file)}" data-filters="${escapeAttribute(JSON.stringify(filters))}"${refocus ? ' data-refocus="true"' : ""}>
 ${body}
 <script nonce="${nonce}">${PANEL_SCRIPT}</script>
 </body>

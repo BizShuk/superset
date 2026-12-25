@@ -21,6 +21,7 @@ const createFileSystemWatcher = vi.fn(() => ({
     dispose: watcherDispose,
 }));
 const textDocuments: unknown[] = [];
+const applyEdit = vi.fn(async () => true);
 
 const fileUri = (p: string) => ({
     scheme: "file",
@@ -35,11 +36,23 @@ vi.mock("vscode", () => ({
         joinPath: (base: { path: string }, ...parts: string[]) =>
             fileUri([base.path, ...parts].join("/")),
     },
+    Range: class {
+        constructor(
+            public readonly start: unknown,
+            public readonly end: unknown,
+            public readonly endLine?: unknown,
+            public readonly endCol?: unknown
+        ) {}
+    },
+    WorkspaceEdit: class {
+        public replace = vi.fn();
+    },
     RelativePattern: class {},
     commands: { executeCommand },
     window: { showQuickPick, showInformationMessage, showErrorMessage: vi.fn() },
     workspace: {
         textDocuments,
+        applyEdit,
         createFileSystemWatcher,
         onDidChangeTextDocument: () => ({ dispose() {} }),
         getConfiguration: () => ({ get: (_k: string, d: unknown) => d }),
@@ -157,6 +170,31 @@ describe("TodoPreviewPanel", () => {
         });
         resolve();
         await shows("<main>DIRTY</main>");
+    });
+
+    it("saves the open document after hotkey and click edits", async () => {
+        const todoPath = path.join(root, "README.todo");
+        const save = vi.fn(async () => true);
+        const content =
+            "# TODO\n\n## Alpha\n\n- [ ] [P1] [bug] task\n- [x] [P2] [chore] done\n\n## Archive\n\n";
+        textDocuments.push({
+            uri: fileUri(todoPath),
+            getText: () => content,
+            positionAt: (offset: number) => offset,
+            save,
+        });
+        resolve();
+        await shows("task");
+
+        await view.send({ type: "cyclePriority", taskIndex: 0, expectedPriority: "P1" });
+        await view.send({ type: "cycleTaskType", taskIndex: 0, expectedType: "bug" });
+        await view.send({ type: "toggleTaskDone", taskIndex: 0, expectedChecked: false });
+        showQuickPick.mockResolvedValueOnce({ label: "Archive" });
+        await view.send({ type: "moveTaskPrompt", taskIndex: 0, expectedPriority: "P1" });
+        await panel.archiveDone(fileUri(todoPath) as never);
+
+        expect(applyEdit).toHaveBeenCalledTimes(5);
+        expect(save).toHaveBeenCalledTimes(5);
     });
 
     it("switches to the picked file", async () => {
@@ -303,6 +341,41 @@ describe("TodoPreviewPanel", () => {
             "## Archive\n\n- [ ] [P1] [feature] move me"
         );
         await vi.waitFor(() => expect(badgeView.badge).toBeUndefined());
+        expect(view.webview.html).toContain('data-refocus="true"');
+        expect(view.webview.html).toContain("restoreFocus");
+        expect(view.webview.html).toContain("Math.min(saved.cursor, initialList.length - 1)");
+        expect(executeCommand).toHaveBeenCalledWith("superset.todoPreview.focus");
+        expect(view.webview.postMessage).toHaveBeenCalledWith({
+            type: "restoreFocus",
+        });
+    });
+
+    it("restores webview focus when moveTaskPrompt is cancelled", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n\n## Alpha\n\n- [ ] [P1] [feature] stay here\n"
+        );
+        resolve();
+        await shows("stay here");
+        executeCommand.mockClear();
+        view.webview.postMessage.mockClear();
+
+        showQuickPick.mockResolvedValueOnce(undefined);
+        await view.send({
+            type: "moveTaskPrompt",
+            taskIndex: 0,
+            expectedPriority: "P1",
+        });
+
+        expect(executeCommand).toHaveBeenCalledWith("superset.todoPreview.focus");
+        expect(executeCommand).not.toHaveBeenCalledWith(
+            "markdown.api.render",
+            expect.anything()
+        );
+        expect(view.webview.postMessage).toHaveBeenCalledWith({
+            type: "restoreFocus",
+        });
     });
 
     it("resolves relative links against the README.todo folder", async () => {
