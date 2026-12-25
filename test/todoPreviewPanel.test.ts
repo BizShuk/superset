@@ -427,6 +427,14 @@ describe("TodoPreviewPanel", () => {
         expect(view.webview.html).toContain("toggleTaskDone");
         expect(view.webview.html).toContain("cb.disabled = false");
         expect(view.webview.html).toContain("expectedChecked: Boolean(checkbox.defaultChecked)");
+        // Ensure the inline webview script actually parses and has no missing
+        // outer-module constants like TASK_CHECKBOX_SELECTOR.
+        const scriptMatch = view.webview.html.match(
+            /<script nonce="[^"]+">([\s\S]*)<\/script>/
+        );
+        expect(scriptMatch).not.toBeNull();
+        expect(() => new Function(scriptMatch![1]!)).not.toThrow();
+        expect(scriptMatch![1]).toContain("const TASK_CHECKBOX_SELECTOR =");
         expect(view.webview.html).toContain("cycleTaskType");
         expect(view.webview.html).toContain(".fold-tgl");
         expect(view.webview.html).toContain("focusFirstH1");

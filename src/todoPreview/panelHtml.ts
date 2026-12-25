@@ -25,8 +25,8 @@ export interface TodoPanelFilters {
 // kept in the webview state; filter state always comes from the host. Links with a web scheme stay with VS Code; the
 // rest are file links the host has to resolve against the README.todo folder.
 const NAV_SELECTOR = ".todo-preview .sec-head, .todo-preview li, .todo-preview details:not(.plan-brief) > summary";
-const TASK_CHECKBOX_SELECTOR = 'input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox)';
 const PANEL_SCRIPT = `
+const TASK_CHECKBOX_SELECTOR = 'input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox)';
 const api = acquireVsCodeApi();
 const file = document.body.dataset.file;
 const boxes = [...document.querySelectorAll(".sec-tgl, .fold-tgl")];
