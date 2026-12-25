@@ -1,6 +1,6 @@
 // `TODO Preview` — Webview View in the Secondary Side Bar showing one
 // `README.todo` through the same Markdown pipeline as the editor preview.
-// Supports keyboard updates (`d` toggle done, `p` cycle priority, `t` cycle type, `s` move section).
+// Supports keyboard updates (`d` toggle done, `p` cycle priority, `t` cycle type, `s` move section, `r` remove task).
 
 import { randomBytes } from "crypto";
 import { readFile, writeFile } from "fs/promises";
@@ -19,7 +19,9 @@ import {
 } from "./panelHtml";
 import { listH2Sections, moveTaskBlockToH2 } from "./moveTask";
 import { cycleTaskPriorityInMarkdown } from "./priorityCycle";
+import { extractTaskCopyTextFromMarkdown } from "./taskCopy";
 import { toggleTaskDoneInMarkdown } from "./taskDone";
+import { removeTaskBlockInMarkdown } from "./taskRemove";
 import { TODO_FILE_NAME } from "./toggle";
 import { cycleTaskTypeInMarkdown } from "./typeCycle";
 import { countUnfinishedTasks } from "./unfinishedCount";
@@ -417,6 +419,14 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             await this.cycleTaskType(message);
             return;
         }
+        if (type === "copyTask") {
+            await this.copyTask(message);
+            return;
+        }
+        if (type === "removeTask") {
+            await this.removeTask(message);
+            return;
+        }
         await this.openLink(message);
     }
 
@@ -637,6 +647,76 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             this.ctx.log(`todoPreview: cyclePriority failed: ${err}`);
             void vscode.window.showErrorMessage(
                 `Failed to update task priority: ${err}`
+            );
+        }
+    }
+
+    private async copyTask(message: unknown): Promise<void> {
+        const { taskIndex } = (message ?? {}) as { taskIndex?: unknown };
+        if (typeof taskIndex !== "number" || !this.file) {
+            return;
+        }
+        const file = this.file;
+        try {
+            const markdown = await readTodo(file);
+            const text = extractTaskCopyTextFromMarkdown(markdown, taskIndex);
+            if (!text) {
+                void this.view?.webview.postMessage({
+                    type: "copyTaskResult",
+                    taskIndex,
+                    ok: false,
+                });
+                return;
+            }
+            await vscode.env.clipboard.writeText(text);
+            void this.view?.webview.postMessage({
+                type: "copyTaskResult",
+                taskIndex,
+                ok: true,
+            });
+        } catch (err) {
+            this.ctx.log(`todoPreview: copyTask failed: ${err}`);
+            void this.view?.webview.postMessage({
+                type: "copyTaskResult",
+                taskIndex,
+                ok: false,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to copy task: ${err}`
+            );
+        }
+    }
+
+    private async removeTask(message: unknown): Promise<void> {
+        const { taskIndex, expectedChecked } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedChecked?: unknown;
+        };
+        if (typeof taskIndex !== "number" || !this.file) {
+            return;
+        }
+        const file = this.file;
+        try {
+            const markdown = await readTodo(file);
+            const result = removeTaskBlockInMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined
+            );
+            if (!result) {
+                return;
+            }
+            if (!(await this.persistEdit(file, result.updated))) {
+                return;
+            }
+            this.pendingRefocus = true;
+            await this.refresh();
+        } catch (err) {
+            this.ctx.log(`todoPreview: removeTask failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to remove task: ${err}`
             );
         }
     }

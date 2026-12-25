@@ -52,6 +52,9 @@ window.addEventListener("message", (event) => {
     if (event.data.type === "filters") applyFilters(event.data.filters);
     if (event.data.type === "focusFirstH1") focusFirstH1();
     if (event.data.type === "restoreFocus") document.body.focus({ preventScroll: true });
+    if (event.data.type === "copyTaskResult" && event.data.ok) {
+        markTaskCopied(event.data.taskIndex);
+    }
 });
 const navItems = () =>
     [...document.querySelectorAll("${NAV_SELECTOR}")].filter(
@@ -164,6 +167,45 @@ const checkboxTasks = () =>
 for (const cb of document.querySelectorAll(".todo-preview " + TASK_CHECKBOX_SELECTOR)) {
     cb.disabled = false;
 }
+const copyButtonsByIndex = new Map();
+const copyResetTimers = new WeakMap();
+const pressTimers = new WeakMap();
+const markTaskCopied = (taskIndex) => {
+    const btn = copyButtonsByIndex.get(taskIndex);
+    if (!btn) return;
+    btn.classList.add("is-copied");
+    btn.setAttribute("aria-label", "Copied");
+    btn.setAttribute("title", "Copied");
+    const prev = copyResetTimers.get(btn);
+    if (prev) clearTimeout(prev);
+    copyResetTimers.set(
+        btn,
+        setTimeout(() => {
+            btn.classList.remove("is-copied");
+            btn.setAttribute("aria-label", "Copy task");
+            btn.setAttribute("title", "Copy task");
+        }, 1200)
+    );
+};
+checkboxTasks().forEach((li, index) => {
+    const cb = ownCheckboxEl(li);
+    if (!cb) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "task-copy-btn";
+    btn.tabIndex = -1;
+    btn.dataset.taskIndex = String(index);
+    btn.setAttribute("aria-label", "Copy task");
+    btn.setAttribute("title", "Copy task");
+    const icon = document.createElement("span");
+    icon.className = "task-copy-icon";
+    icon.setAttribute("aria-hidden", "true");
+    btn.appendChild(icon);
+    li.classList.add("has-task-copy");
+    const host = cb.parentElement && cb.parentElement.tagName === "P" ? cb.parentElement : li;
+    host.appendChild(btn);
+    copyButtonsByIndex.set(index, btn);
+});
 const ownTypeEl = (el) =>
     el.tagName === "LI"
         ? el.querySelector(":scope > .todo-type, :scope > p > .todo-type")
@@ -174,7 +216,7 @@ const typeTasks = () =>
     );
 document.addEventListener("keydown", (event) => {
     const key = event.key;
-    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S", "d", "D", "t", "T"].includes(key)) {
+    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S", "d", "D", "t", "T", "r", "R"].includes(key)) {
         return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -241,6 +283,21 @@ document.addEventListener("keydown", (event) => {
             if (taskIndex >= 0) {
                 api.postMessage({
                     type: "toggleTaskDone",
+                    taskIndex,
+                    expectedChecked: Boolean(checkbox.checked),
+                });
+            }
+        }
+        return;
+    }
+    if (key === "r" || key === "R") {
+        const checkbox = ownCheckboxEl(cur);
+        if (checkbox) {
+            event.preventDefault();
+            const taskIndex = checkboxTasks().indexOf(cur);
+            if (taskIndex >= 0) {
+                api.postMessage({
+                    type: "removeTask",
                     taskIndex,
                     expectedChecked: Boolean(checkbox.checked),
                 });
@@ -380,7 +437,33 @@ document.addEventListener("keydown", (event) => {
 });
 document.addEventListener("change", save);
 window.addEventListener("scroll", save);
+document.addEventListener("mousedown", (event) => {
+    if (event.target.closest && event.target.closest(".task-copy-btn")) {
+        event.preventDefault();
+    }
+});
 document.addEventListener("click", (event) => {
+    const copyBtn = event.target.closest(".task-copy-btn");
+    if (copyBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        const li = copyBtn.closest("li");
+        if (li) setCursor(li, false);
+        copyBtn.classList.remove("is-pressed");
+        void copyBtn.offsetWidth;
+        copyBtn.classList.add("is-pressed");
+        const prevPress = pressTimers.get(copyBtn);
+        if (prevPress) clearTimeout(prevPress);
+        pressTimers.set(
+            copyBtn,
+            setTimeout(() => copyBtn.classList.remove("is-pressed"), 110)
+        );
+        const taskIndex = Number(copyBtn.dataset.taskIndex);
+        if (Number.isInteger(taskIndex) && taskIndex >= 0) {
+            api.postMessage({ type: "copyTask", taskIndex });
+        }
+        return;
+    }
     const target = event.target.closest("${NAV_SELECTOR}");
     if (target) {
         setCursor(target, false);

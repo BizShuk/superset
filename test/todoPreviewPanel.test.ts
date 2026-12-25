@@ -22,6 +22,7 @@ const createFileSystemWatcher = vi.fn(() => ({
 }));
 const textDocuments: unknown[] = [];
 const applyEdit = vi.fn(async () => true);
+const clipboardWriteText = vi.fn(async () => {});
 
 const fileUri = (p: string) => ({
     scheme: "file",
@@ -49,6 +50,7 @@ vi.mock("vscode", () => ({
     },
     RelativePattern: class {},
     commands: { executeCommand },
+    env: { clipboard: { writeText: clipboardWriteText } },
     window: { showQuickPick, showInformationMessage, showErrorMessage: vi.fn() },
     workspace: {
         textDocuments,
@@ -191,10 +193,11 @@ describe("TodoPreviewPanel", () => {
         await view.send({ type: "toggleTaskDone", taskIndex: 0, expectedChecked: false });
         showQuickPick.mockResolvedValueOnce({ label: "Archive" });
         await view.send({ type: "moveTaskPrompt", taskIndex: 0, expectedPriority: "P1" });
+        await view.send({ type: "removeTask", taskIndex: 0, expectedChecked: false });
         await panel.archiveDone(fileUri(todoPath) as never);
 
-        expect(applyEdit).toHaveBeenCalledTimes(5);
-        expect(save).toHaveBeenCalledTimes(5);
+        expect(applyEdit).toHaveBeenCalledTimes(6);
+        expect(save).toHaveBeenCalledTimes(6);
     });
 
     it("switches to the picked file", async () => {
@@ -274,6 +277,65 @@ describe("TodoPreviewPanel", () => {
             "- [ ] [P1] [bug] finish me"
         );
         await vi.waitFor(() => expect(badgeView.badge?.value).toBe(1));
+    });
+
+    it("copies task text via clipboard and notifies the webview on copyTask", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n- [ ] plain item\n- [ ] [P1] [feature] ship copy — see [plan](plans/a.md)\n"
+        );
+        resolve();
+        await shows("ship copy");
+
+        await view.send({ type: "copyTask", taskIndex: 0 });
+        expect(clipboardWriteText).toHaveBeenLastCalledWith("plain item");
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyTaskResult",
+            taskIndex: 0,
+            ok: true,
+        });
+
+        await view.send({ type: "copyTask", taskIndex: 1 });
+        expect(clipboardWriteText).toHaveBeenLastCalledWith(
+            "[P1] [feature] ship copy — see [plan](plans/a.md)\nplans/a.md"
+        );
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyTaskResult",
+            taskIndex: 1,
+            ok: true,
+        });
+
+        clipboardWriteText.mockClear();
+        await view.send({ type: "copyTask", taskIndex: 99 });
+        expect(clipboardWriteText).not.toHaveBeenCalled();
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyTaskResult",
+            taskIndex: 99,
+            ok: false,
+        });
+    });
+
+    it("removes the checkbox task block and updates badge on removeTask", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n- [ ] [P1] [bug] remove me\n    - [ ] child item\n- [ ] [P2] [docs] keep me\n"
+        );
+        resolve();
+        await vi.waitFor(() => expect(badgeView.badge?.value).toBe(2));
+
+        await view.send({
+            type: "removeTask",
+            taskIndex: 0,
+            expectedChecked: false,
+        });
+
+        expect(readFileSync(todoPath, "utf8")).toBe(
+            "# TODO\n- [ ] [P2] [docs] keep me\n"
+        );
+        await vi.waitFor(() => expect(badgeView.badge?.value).toBe(1));
+        expect(view.webview.html).toContain('data-refocus="true"');
     });
 
     it("cycles the focused task type on cycleTaskType message", async () => {
@@ -435,6 +497,11 @@ describe("TodoPreviewPanel", () => {
         expect(scriptMatch).not.toBeNull();
         expect(() => new Function(scriptMatch![1]!)).not.toThrow();
         expect(scriptMatch![1]).toContain("const TASK_CHECKBOX_SELECTOR =");
+        expect(scriptMatch![1]).toContain("task-copy-btn");
+        expect(scriptMatch![1]).toContain("copyTask");
+        expect(scriptMatch![1]).toContain("copyTaskResult");
+        expect(scriptMatch![1]).toContain("is-pressed");
+        expect(scriptMatch![1]).toContain("removeTask");
         expect(view.webview.html).toContain("cycleTaskType");
         expect(view.webview.html).toContain(".fold-tgl");
         expect(view.webview.html).toContain("focusFirstH1");
