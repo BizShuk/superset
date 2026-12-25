@@ -85,12 +85,12 @@ describe("README.todo preview manifest", async () => {
     const { readFileSync } = await import("node:fs");
     const manifest = JSON.parse(readFileSync("package.json", "utf8"));
 
-    it("opens README.todo in the Markdown preview by default", () => {
+    it("leaves README.todo opening as source by default", () => {
         expect(
             manifest.contributes.configurationDefaults[
                 "workbench.editorAssociations"
             ]["README.todo"]
-        ).toBe(MARKDOWN_PREVIEW_VIEW_TYPE);
+        ).toBeUndefined();
     });
 
     it("binds the left-hand Cmd+Shift+V toggle only for README.todo", () => {

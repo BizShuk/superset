@@ -10,8 +10,12 @@ const executeCommand = vi.fn(async (id: string, arg: unknown) =>
 const showQuickPick = vi.fn();
 const showInformationMessage = vi.fn();
 const watcherDispose = vi.fn();
+let onWatcherChange: ((uri: unknown) => void) | undefined;
 const createFileSystemWatcher = vi.fn(() => ({
-    onDidChange: () => ({ dispose() {} }),
+    onDidChange: (cb: (uri: unknown) => void) => {
+        onWatcherChange = cb;
+        return { dispose() {} };
+    },
     onDidCreate: () => ({ dispose() {} }),
     onDidDelete: () => ({ dispose() {} }),
     dispose: watcherDispose,
@@ -72,21 +76,27 @@ function fakeView() {
 describe("TodoPreviewPanel", () => {
     let root: string;
     let view: ReturnType<typeof fakeView>;
+    let badgeView: { badge: { value: number; tooltip: string } | undefined };
     let panel: InstanceType<typeof TodoPreviewPanel>;
 
     beforeEach(async () => {
         vi.clearAllMocks();
+        onWatcherChange = undefined;
         textDocuments.length = 0;
         root = await mkdtemp(path.join(tmpdir(), "todo-panel-"));
         await mkdir(path.join(root, "a"));
         await writeFile(path.join(root, "README.todo"), "ROOT");
         await writeFile(path.join(root, "a", "README.todo"), "CHILD");
         view = fakeView();
-        panel = new TodoPreviewPanel({
-            workspaceFolder: root,
-            extensionUri: fileUri("/ext"),
-            log: () => {},
-        } as never);
+        badgeView = { badge: undefined };
+        panel = new TodoPreviewPanel(
+            {
+                workspaceFolder: root,
+                extensionUri: fileUri("/ext"),
+                log: () => {},
+            } as never,
+            badgeView
+        );
     });
     afterEach(async () => {
         panel.dispose();
@@ -101,21 +111,43 @@ describe("TodoPreviewPanel", () => {
         resolve();
         await shows("<main>ROOT</main>");
         expect(view.description).toBe("README.todo");
+        expect(badgeView.badge).toBeUndefined();
         expect(view.badge).toBeUndefined();
     });
 
-    it("shows the unfinished P0–P2 task count on the view icon badge", async () => {
+    it("shows the unfinished P0–P2 task count on the badge view before the webview resolves", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n- [ ] [P0] [bug] one\n- [x] [P2] [chore] done\n- [ ] [P1] [feature] two\n- [ ] [P3] [docs] low\n- [ ] [P4] [chore] backlog\n"
+        );
+        panel.start();
+        await vi.waitFor(() =>
+            expect(badgeView.badge).toEqual({
+                value: 2,
+                tooltip: "2 unfinished P0–P2 tasks",
+            })
+        );
+        expect(view.badge).toBeUndefined();
+        expect(executeCommand).not.toHaveBeenCalledWith(
+            "markdown.api.render",
+            expect.anything()
+        );
+    });
+
+    it("shows the unfinished P0–P2 task count on the badge holder only", async () => {
         await writeFile(
             path.join(root, "README.todo"),
             "# TODO\n- [ ] [P0] [bug] one\n- [x] [P2] [chore] done\n- [ ] [P1] [feature] two\n- [ ] [P3] [docs] low\n- [ ] [P4] [chore] backlog\n"
         );
         resolve();
         await vi.waitFor(() =>
-            expect(view.badge).toEqual({
+            expect(badgeView.badge).toEqual({
                 value: 2,
                 tooltip: "2 unfinished P0–P2 tasks",
             })
         );
+        expect(view.badge).toBeUndefined();
     });
 
     it("prefers the unsaved text of an open document", async () => {
@@ -160,7 +192,7 @@ describe("TodoPreviewPanel", () => {
             "# TODO\n- [ ] [P2] [feature] upgrade me\n"
         );
         resolve();
-        await vi.waitFor(() => expect(view.badge?.value).toBe(1));
+        await vi.waitFor(() => expect(badgeView.badge?.value).toBe(1));
 
         await view.send({
             type: "cyclePriority",
@@ -171,7 +203,7 @@ describe("TodoPreviewPanel", () => {
         expect(readFileSync(todoPath, "utf8")).toContain(
             "- [ ] [P3] [feature] upgrade me"
         );
-        await vi.waitFor(() => expect(view.badge).toBeUndefined());
+        await vi.waitFor(() => expect(badgeView.badge).toBeUndefined());
     });
 
     it("toggles the focused task checkbox on toggleTaskDone message and updates badge", async () => {
@@ -181,7 +213,7 @@ describe("TodoPreviewPanel", () => {
             "# TODO\n- [ ] plain item\n- [ ] [P1] [bug] finish me\n"
         );
         resolve();
-        await vi.waitFor(() => expect(view.badge?.value).toBe(1));
+        await vi.waitFor(() => expect(badgeView.badge?.value).toBe(1));
 
         await view.send({
             type: "toggleTaskDone",
@@ -192,7 +224,7 @@ describe("TodoPreviewPanel", () => {
         expect(readFileSync(todoPath, "utf8")).toContain(
             "- [x] [P1] [bug] finish me"
         );
-        await vi.waitFor(() => expect(view.badge).toBeUndefined());
+        await vi.waitFor(() => expect(badgeView.badge).toBeUndefined());
 
         await view.send({
             type: "toggleTaskDone",
@@ -203,7 +235,7 @@ describe("TodoPreviewPanel", () => {
         expect(readFileSync(todoPath, "utf8")).toContain(
             "- [ ] [P1] [bug] finish me"
         );
-        await vi.waitFor(() => expect(view.badge?.value).toBe(1));
+        await vi.waitFor(() => expect(badgeView.badge?.value).toBe(1));
     });
 
     it("cycles the focused task type on cycleTaskType message", async () => {
@@ -254,7 +286,7 @@ describe("TodoPreviewPanel", () => {
             "# TODO\n\n## Alpha\n\n- [ ] [P1] [feature] move me\n\n## Archive\n\n"
         );
         resolve();
-        await vi.waitFor(() => expect(view.badge?.value).toBe(1));
+        await vi.waitFor(() => expect(badgeView.badge?.value).toBe(1));
 
         showQuickPick.mockResolvedValueOnce({ label: "Archive" });
         await view.send({
@@ -270,7 +302,7 @@ describe("TodoPreviewPanel", () => {
         expect(readFileSync(todoPath, "utf8")).toContain(
             "## Archive\n\n- [ ] [P1] [feature] move me"
         );
-        await vi.waitFor(() => expect(view.badge).toBeUndefined());
+        await vi.waitFor(() => expect(badgeView.badge).toBeUndefined());
     });
 
     it("resolves relative links against the README.todo folder", async () => {
@@ -343,10 +375,27 @@ describe("TodoPreviewPanel", () => {
         );
     });
 
-    it("drops its watcher while hidden", async () => {
-        resolve();
+    it("keeps its watcher while hidden to sync the badge and disposes on panel dispose", async () => {
+        const todoPath = path.join(root, "README.todo");
+        panel.start();
         expect(createFileSystemWatcher).toHaveBeenCalledTimes(1);
-        view.setVisible(false);
+        await vi.waitFor(() => expect(badgeView.badge).toBeUndefined());
+
+        await writeFile(todoPath, "# TODO\n- [ ] [P0] urgent\n");
+        executeCommand.mockClear();
+        onWatcherChange?.(fileUri(todoPath));
+        await vi.waitFor(() =>
+            expect(badgeView.badge).toEqual({
+                value: 1,
+                tooltip: "1 unfinished P0–P2 task",
+            })
+        );
+        expect(executeCommand).not.toHaveBeenCalledWith(
+            "markdown.api.render",
+            expect.anything()
+        );
+
+        panel.dispose();
         expect(watcherDispose).toHaveBeenCalledTimes(1);
     });
 });
@@ -366,6 +415,11 @@ describe("TODO Preview manifest", () => {
                 id: "superset.todoPreview",
                 name: "README.todo",
                 contextualTitle: "TODO Preview",
+            },
+            {
+                id: "superset.todoPreviewBadge",
+                name: "TODO Preview Badge",
+                when: "false",
             },
         ]);
     });

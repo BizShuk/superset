@@ -294,12 +294,12 @@ subtype 與 TTL 也有固定上限，避免持續廣播造成 extension host 無
 
 ### 6. `README.todo` Markdown 預覽增強
 
-**功能**:開啟 `README.todo` 時預設直接顯示 HTML 風格的 Markdown 預覽,並加上摺疊/展開按鈕與過濾互動,無需離開預覽就能操作。
+**功能**:開啟 `README.todo` 預覽時會渲染為 HTML 風格的 Markdown 預覽,並加上摺疊/展開按鈕與過濾互動,無需離開預覽就能操作。
 
 **逐步使用**:
 
-1. 在 VSCode 開啟 `README.todo` 檔 → 直接進入預覽。
-2. 按 `Cmd+Shift+V`(Windows/Linux: `Ctrl+Shift+V`)在預覽與原始碼之間切換;回到原始碼時會關閉預覽分頁。
+1. 在 VSCode 開啟 `README.todo` 檔 → 預設進入原始碼編輯器。
+2. 按 `Cmd+Shift+V`(Windows/Linux: `Ctrl+Shift+V`)在原始碼與預覽之間切換;回到原始碼時會關閉預覽分頁。
 3. 預覽畫面:
     - 每個 `## Section` 標題旁有 `▸` / `▾` 三角 icon → 點擊摺疊/展開
     - 右上分頁列 icon 按鈕:切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`、`Switch Theme` / `Default Theme`,以及 `Archive Done` (把非 `## Archive` 區塊內已完成的 task 移入 `## Archive`)

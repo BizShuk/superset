@@ -245,7 +245,7 @@ Use standard GitHub Alert syntax for callouts — Superset renders each type wit
 
 ### Reference sample
 
-See [references/README.todo](references/README.todo) (and [references/plans/sample-plan.md](references/plans/sample-plan.md)) for a complete `README.todo` example with an independent heading for every sample category: `Misc / Bugs`, `Priorities & Types` (`P0`–`P4` and all 8 type icons), GitHub Alerts, blockquotes, 3-level nested checklists, tables, wide tables, code/tree blocks, `h4`–`h6` heading levels, standard `<details>`, local plan link `Brief`, `.png`/`.svg` images with captions, punctuation normalization, edge/non-examples, empty section, `Plans`, and `Archive`.
+See [references/README.todo](references/README.todo) (and [references/plans/sample-plan.md](references/plans/sample-plan.md)) for a complete `README.todo` example with an independent heading for every sample category: `Misc / Bugs`, `Manual Switch & Keyboard` (`s` / `p` / `t` / `d` / `Archive Done`), `Priorities & Types` (`P0`–`P4` and all 8 type icons), GitHub Alerts, blockquotes, 3-level nested checklists (including checked-parent-with-unchecked-child, strikethrough tasks, and local vs external links), ordered/mixed nested lists, inline formatting (`<mark>`, `<sup>`, `<sub>`, `---`), `<article>` card, tables, wide tables, code/tree blocks, `h4`–`h6` heading levels, standard `<details>`, local plan link `Brief`, `.png`/`.svg` images with captions, punctuation normalization, edge/non-examples, empty section, `Plans`, and `Archive`.
 
 ### Editing checklist
 

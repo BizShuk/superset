@@ -53,6 +53,12 @@ vi.mock("vscode", () => {
             constructor(public id: string) {}
         },
         ViewColumn: { Active: -1 },
+        RelativePattern: class RelativePattern {
+            constructor(
+                public readonly base: unknown,
+                public readonly pattern: string
+            ) {}
+        },
         window: {
             createOutputChannel: () => ({
                 appendLine: noop,
@@ -116,6 +122,7 @@ vi.mock("vscode", () => {
             workspaceFolders: [{ uri: { fsPath: "/ws" } }],
             onDidChangeWorkspaceFolders: () => noopDisposable,
             onDidChangeConfiguration: () => noopDisposable,
+            onDidChangeTextDocument: () => noopDisposable,
             createFileSystemWatcher: () => ({
                 onDidChange: () => noopDisposable,
                 onDidCreate: () => noopDisposable,
@@ -281,6 +288,7 @@ describe("extension activation via PluginManager", () => {
         const viewIds = createTreeView.mock.calls.map((call) => call[0]);
         expect(viewIds).toContain("superset.cliLauncher.paths");
         expect(viewIds).toContain("superset.cliLauncher.changes");
+        expect(viewIds).toContain("superset.todoPreviewBadge");
         // Only the README.todo preview is a webview; the rest stay native.
         expect(
             registerWebviewViewProvider.mock.calls.map(([id]) => id)

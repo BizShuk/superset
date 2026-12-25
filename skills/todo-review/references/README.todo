@@ -8,6 +8,17 @@
 
 ## Preview Sample (預覽樣式範例)
 
+### Manual Switch & Keyboard (手動切換與快捷鍵測試)
+
+在 Secondary Side Bar 的 `TODO Preview` 面板聚焦下列項目後, 可手動驗證寫回原檔與快捷鍵互動 (`j`/`k` 或方向鍵移動, `h`/`l` 或 `Space` 摺疊/展開):
+
+- [ ] [P1] [feature] 測試切換區段: 聚焦此列按 <kbd>s</kbd>, 搬移到其他 `##` 區段並確認寫回原檔
+- [ ] [P2] [ui] 測試切換優先級: 聚焦此列按 <kbd>p</kbd>, 循環 `P0 → P1 → P2 → P3 → P4 → P0` 並確認 badge 數量同步
+- [ ] [P2] [chore] 測試切換任務類型: 聚焦此列按 <kbd>t</kbd>, 循環 `feature → bug → ui → perf → refactor → docs → test → chore → feature`
+- [ ] [P2] [test] 測試切換完成狀態: 聚焦此列按 <kbd>d</kbd>, 在 `[ ]` 與 `[x]` 間切換並確認 `Hide done` 與 badge 同步
+- [ ] 純勾選項目 (無 `[Px]` 與 `[type]`): 按 <kbd>d</kbd> 仍可切換, 按 <kbd>p</kbd>/<kbd>t</kbd>/<kbd>s</kbd> 不應觸發編輯
+- [x] [P3] [chore] 測試 `Archive Done` 按鈕: 在 `Show All` 下可見, 按標題列 `Archive Done` 會將所有非 `## Archive` 區塊內已完成的項目一併移入 `## Archive`
+
 ### Priorities & Types (優先級與類型)
 
 - [ ] [P0] [bug] P0 緊急錯誤修正範例
@@ -52,7 +63,43 @@
     - [ ] [P1] [ui] 確認巢狀子項目縮排與行距
         - [ ] [P2] [ui] 第 3 層導引線對齊上層標記
     - [x] [P2] [ui] 確認已完成項目在 `Show all` 下適度降對比
-- [x] [P2] [docs] 確認 `code`, <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>, 引用區塊留白與 [GitHub Docs](https://docs.github.com) 外部連結提示
+- [x] [P3] [test] 已勾選父項目含未完成子項目 (`Hide done` 下仍應保持顯示, `Archive Done` 不應歸檔)
+    - [ ] [P3] [test] 未完成子項目
+- [ ] ~~[P3] [chore] 刪除線任務範例 (`Show all` 下應降對比並排至底部, `Hide done` 下隱藏)~~
+- [x] [P2] [docs] 確認 `code`, <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>, 引用區塊留白, [本地連結](sample-diagram.svg) (無 `↗`) 與 [GitHub Docs](https://docs.github.com) 外部連結提示
+
+### Ordered List (有序與混合巢狀清單)
+
+1. 第一層有序項目 A
+    1. 第二層有序子項目 A-1
+    2. 第二層有序子項目 A-2
+2. 第一層有序項目 B
+    - 混合無序子項目 B-1
+    - 混合無序子項目 B-2
+
+### Inline Formatting & Divider (行內樣式與分隔線)
+
+行內樣式範例: <mark>醒目標記 (mark)</mark>, 上標 E = mc<sup>2</sup>, 下標 H<sub>2</sub>O, ~~刪除線~~, `inline code` 與 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd>.
+
+---
+
+### Article Card (卡片區塊)
+
+<article>
+<header>
+
+**Card Header (卡片標題)**
+
+</header>
+
+使用 `<article>` 包裝獨立提示或摘要卡片, 可搭配 `<header>` 與 `<footer>` 形成圓角細框版面.
+
+<footer>
+
+Card Footer (卡片頁尾備註)
+
+</footer>
+</article>
 
 ### Table (表格)
 

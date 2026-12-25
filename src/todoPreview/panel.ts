@@ -25,6 +25,7 @@ import { cycleTaskTypeInMarkdown } from "./typeCycle";
 import { countUnfinishedTasks } from "./unfinishedCount";
 
 export const TODO_PREVIEW_VIEW_ID = "superset.todoPreview";
+export const TODO_PREVIEW_BADGE_VIEW_ID = "superset.todoPreviewBadge";
 export const TODO_PREVIEW_SELECT_COMMAND = "superset.todoPreviewSelect";
 export const TODO_PREVIEW_TOGGLE_COMMAND = "superset.todoPreviewToggle";
 export const TODO_PREVIEW_ARCHIVE_DONE_COMMAND = "superset.todoPreviewArchiveDone";
@@ -69,6 +70,8 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
     private watchers: vscode.Disposable[] = [];
     private timer: NodeJS.Timeout | undefined;
     private generation = 0;
+    private badgeGeneration = 0;
+    private disposed = false;
     private pendingFocusFirstH1 = false;
     private filters: TodoPanelFilters = {
         hideDone: true,
@@ -77,7 +80,48 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         wrap: true,
     };
 
-    public constructor(private readonly ctx: PluginContext) {}
+    public constructor(
+        private readonly ctx: PluginContext,
+        private readonly badgeView?: Pick<vscode.TreeView<unknown>, "badge">
+    ) {}
+
+    /** Start event-driven README.todo watching so the container icon badge
+     *  populates on window load even before the WebviewView is opened. */
+    public start(): void {
+        if (this.disposed || this.watchers.length > 0) {
+            return;
+        }
+        const schedule = (uri: vscode.Uri) => {
+            // Without a shown file, any README.todo may become the default.
+            if (this.file && uri.fsPath !== this.file) {
+                return;
+            }
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => {
+                void (this.view?.visible ? this.refresh() : this.refreshBadge());
+            }, REFRESH_DELAY_MS);
+        };
+        const watcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(
+                this.ctx.workspaceFolder,
+                `**/${TODO_FILE_NAME}`
+            )
+        );
+        this.watchers = [
+            watcher,
+            watcher.onDidChange(schedule),
+            watcher.onDidCreate(schedule),
+            watcher.onDidDelete(schedule),
+            vscode.workspace.onDidChangeTextDocument((event) => {
+                if (path.basename(event.document.uri.path) === TODO_FILE_NAME) {
+                    schedule(event.document.uri);
+                }
+            }),
+        ];
+        if (!this.view?.visible) {
+            void this.refreshBadge();
+        }
+    }
 
     public resolveWebviewView(view: vscode.WebviewView): void {
         this.view = view;
@@ -200,52 +244,43 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
     }
 
     public dispose(): void {
-        this.setVisible(false);
-        this.view = undefined;
-    }
-
-    /** Watchers exist only while the view is visible. */
-    private setVisible(visible: boolean): void {
+        this.disposed = true;
         this.generation++;
+        this.badgeGeneration++;
         clearTimeout(this.timer);
         for (const watcher of this.watchers) {
             watcher.dispose();
         }
         this.watchers = [];
+        this.view = undefined;
+    }
+
+    /** Heavy HTML rendering runs only while the view is visible; the
+     *  lightweight badge watcher stays active until dispose(). */
+    private setVisible(visible: boolean): void {
+        this.generation++;
+        clearTimeout(this.timer);
         if (!visible) {
             return;
         }
-        const schedule = (uri: vscode.Uri) => {
-            // Without a shown file, any README.todo may become the default.
-            if (this.file && uri.fsPath !== this.file) {
-                return;
-            }
-            clearTimeout(this.timer);
-            this.timer = setTimeout(() => void this.refresh(), REFRESH_DELAY_MS);
-        };
-        const watcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(
-                this.ctx.workspaceFolder,
-                `**/${TODO_FILE_NAME}`
-            )
-        );
-        this.watchers = [
-            watcher,
-            watcher.onDidChange(schedule),
-            watcher.onDidCreate(schedule),
-            watcher.onDidDelete(schedule),
-            vscode.workspace.onDidChangeTextDocument((event) => {
-                if (path.basename(event.document.uri.path) === TODO_FILE_NAME) {
-                    schedule(event.document.uri);
-                }
-            }),
-        ];
         void this.refresh();
     }
 
-    private async refresh(): Promise<void> {
-        const generation = ++this.generation;
-        let body = EMPTY_BODY;
+    private setBadge(unfinished: number): void {
+        if (!this.badgeView) {
+            return;
+        }
+        this.badgeView.badge =
+            unfinished > 0
+                ? {
+                      value: unfinished,
+                      tooltip: `${unfinished} unfinished P0–P2 task${unfinished === 1 ? "" : "s"}`,
+                  }
+                : undefined;
+    }
+
+    private async refreshBadge(): Promise<void> {
+        const generation = ++this.badgeGeneration;
         let file: string | undefined;
         let unfinished = 0;
         try {
@@ -255,19 +290,50 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             if (file) {
                 const markdown = await readTodo(file);
                 unfinished = countUnfinishedTasks(markdown);
+            }
+        } catch (err) {
+            this.ctx.log(`todoPreview: badge refresh failed: ${err}`);
+            return;
+        }
+        if (this.disposed || generation !== this.badgeGeneration) {
+            return;
+        }
+        this.file = file;
+        this.setBadge(unfinished);
+    }
+
+    private async refresh(): Promise<void> {
+        const generation = ++this.generation;
+        this.badgeGeneration++;
+        let body = EMPTY_BODY;
+        let file: string | undefined;
+        try {
+            const files = await findTodoFiles(this.ctx.workspaceFolder);
+            file =
+                this.file && files.includes(this.file) ? this.file : files[0];
+            if (file) {
+                const markdown = await readTodo(file);
+                const unfinished = countUnfinishedTasks(markdown);
+                if (!this.disposed && generation === this.generation) {
+                    this.file = file;
+                    this.setBadge(unfinished);
+                }
                 // Runs the contributed markdown-it plugins, so the output
                 // matches the editor preview.
                 body = await vscode.commands.executeCommand<string>(
                     "markdown.api.render",
                     markdown
                 );
+            } else if (!this.disposed && generation === this.generation) {
+                this.file = undefined;
+                this.setBadge(0);
             }
         } catch (err) {
             this.ctx.log(`todoPreview: render failed: ${err}`);
             body = "<p>Failed to render README.todo. See Superset: Show Logs.</p>";
         }
         const view = this.view;
-        if (!view || generation !== this.generation) {
+        if (!view || this.disposed || generation !== this.generation) {
             return;
         }
         this.file = file;
@@ -310,13 +376,6 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             return;
         }
         view.description = file ? this.relative(file) : undefined;
-        view.badge =
-            unfinished > 0
-                ? {
-                      value: unfinished,
-                      tooltip: `${unfinished} unfinished P0–P2 task${unfinished === 1 ? "" : "s"}`,
-                  }
-                : undefined;
         view.webview.html = buildTodoPanelHtml({
             body: renderedBody,
             cspSource: view.webview.cspSource,
@@ -594,8 +653,18 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
 }
 
 export function registerTodoPreviewPanel(ctx: PluginContext): void {
-    const panel = new TodoPreviewPanel(ctx);
+    // Hidden TreeView owns the container icon badge so it appears on window
+    // load before VS Code lazily resolves the WebviewView.
+    const badgeView = vscode.window.createTreeView(TODO_PREVIEW_BADGE_VIEW_ID, {
+        treeDataProvider: {
+            getChildren: () => [],
+            getTreeItem: (item: vscode.TreeItem) => item,
+        },
+    });
+    ctx.registerDisposable(badgeView);
+    const panel = new TodoPreviewPanel(ctx, badgeView);
     panel.setFilters({});
+    panel.start();
     ctx.registerDisposable(panel);
     ctx.registerDisposable(
         vscode.window.registerWebviewViewProvider(TODO_PREVIEW_VIEW_ID, panel)

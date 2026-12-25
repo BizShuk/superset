@@ -1,7 +1,6 @@
 // Toggle a `README.todo` between its rendered Markdown preview and the
-// source text editor. Opening a `README.todo` lands on the preview by
-// default (`workbench.editorAssociations` in package.json); this command
-// is the way back to the source and forward to the preview again.
+// source text editor. `README.todo` opens as source by default; this command
+// switches to the preview and back to the source.
 
 import * as path from "path";
 import * as vscode from "vscode";
