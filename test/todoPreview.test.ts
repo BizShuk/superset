@@ -66,6 +66,19 @@ describe("wrapSections", () => {
         expect(out[out.length - 1].content).toBe("</div>");
     });
 
+    it("applies custom filter state to the hidden filter checkboxes", () => {
+        const html = htmlOf(
+            wrapSections(heading("h1", "TODO"), make, {
+                hideDone: false,
+                foldAll: true,
+                themeAlt: true,
+            })
+        );
+        expect(html).toContain('<input type="checkbox" id="hide-done" class="fbox">');
+        expect(html).toContain('<input type="checkbox" id="fold-all" class="fbox" checked>');
+        expect(html).toContain('<input type="checkbox" id="theme-alt" class="fbox" checked>');
+    });
+
     it("wraps each heading into its own .sec with a unique id and data-title", () => {
         const tokens = [
             ...heading("h1", "TODO"),
@@ -87,7 +100,8 @@ describe("wrapSections", () => {
         );
         expect(html).toContain('id="sec-1"');
         expect(html).toContain('id="sec-2"');
-        expect(html).toContain('id="sec-3"');
+        expect(html).toContain('id="sec-3" checked');
+        expect(html).not.toContain('id="sec-2" checked');
     });
 
     it("re-emits the real heading tokens inside the label", () => {

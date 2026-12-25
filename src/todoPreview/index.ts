@@ -2,11 +2,30 @@ import type { MarkdownItExtension } from "../treePreview";
 import { highlightPriorityTokens } from "./priorityBadge";
 import { highlightTypeTokens } from "./typeIcon";
 import {
+    DEFAULT_TODO_FILTERS,
     isTodoDoc,
     wrapSections,
+    type TodoFilterState,
     type TokenFactory,
     type TokenLike,
 } from "./sectionWrap";
+
+let activeFilters: TodoFilterState = { ...DEFAULT_TODO_FILTERS };
+
+export function getTodoPreviewFilters(): TodoFilterState {
+    return activeFilters;
+}
+
+export function setTodoPreviewFilters(
+    change: Partial<TodoFilterState>
+): TodoFilterState {
+    activeFilters = {
+        hideDone: change.hideDone ?? activeFilters.hideDone,
+        foldAll: change.foldAll ?? activeFilters.foldAll,
+        themeAlt: change.themeAlt ?? activeFilters.themeAlt,
+    };
+    return activeFilters;
+}
 
 /**
  * Build the markdown-it extension that restructures a `README.todo`-style
@@ -31,7 +50,7 @@ export function createTodoPreviewExtension(): MarkdownItExtension {
                 }
                 highlightPriorityTokens(tokens, make);
                 highlightTypeTokens(tokens, make);
-                state.tokens = wrapSections(tokens, make);
+                state.tokens = wrapSections(tokens, make, getTodoPreviewFilters());
                 return true;
             });
             return md;

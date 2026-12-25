@@ -145,9 +145,25 @@ const priorityTasks = () =>
     [...document.querySelectorAll(".todo-preview li")].filter(
         (li) => ownPriorityEl(li) !== null
     );
+const ownCheckboxEl = (el) =>
+    el.tagName === "LI"
+        ? el.querySelector(':scope > input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox), :scope > p > input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox)')
+        : null;
+const checkboxTasks = () =>
+    [...document.querySelectorAll(".todo-preview li")].filter(
+        (li) => ownCheckboxEl(li) !== null
+    );
+const ownTypeEl = (el) =>
+    el.tagName === "LI"
+        ? el.querySelector(":scope > .todo-type, :scope > p > .todo-type")
+        : null;
+const typeTasks = () =>
+    [...document.querySelectorAll(".todo-preview li")].filter(
+        (li) => ownTypeEl(li) !== null
+    );
 document.addEventListener("keydown", (event) => {
     const key = event.key;
-    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S"].includes(key)) {
+    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S", "d", "D", "t", "T"].includes(key)) {
         return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -201,6 +217,39 @@ document.addEventListener("keydown", (event) => {
                     type: "moveTaskPrompt",
                     taskIndex,
                     expectedPriority: (prioEl.textContent || "").trim(),
+                });
+            }
+        }
+        return;
+    }
+    if (key === "d" || key === "D") {
+        const checkbox = ownCheckboxEl(cur);
+        if (checkbox) {
+            event.preventDefault();
+            const taskIndex = checkboxTasks().indexOf(cur);
+            if (taskIndex >= 0) {
+                api.postMessage({
+                    type: "toggleTaskDone",
+                    taskIndex,
+                    expectedChecked: Boolean(checkbox.checked),
+                });
+            }
+        }
+        return;
+    }
+    if (key === "t" || key === "T") {
+        const typeEl = ownTypeEl(cur);
+        if (typeEl) {
+            event.preventDefault();
+            const taskIndex = typeTasks().indexOf(cur);
+            if (taskIndex >= 0) {
+                api.postMessage({
+                    type: "cycleTaskType",
+                    taskIndex,
+                    expectedType:
+                        typeEl.getAttribute("aria-label") ||
+                        typeEl.getAttribute("title") ||
+                        "",
                 });
             }
         }

@@ -5,25 +5,14 @@
  * pure CSS (`:has()` + the checkbox hack), so no preview JS is needed.
  */
 
-/* Offset fragment anchor jumps so headings clear the sticky filter bar. */
+/* Offset fragment anchor jumps gently from the top edge. */
 html:has(.todo-preview) {
-    scroll-padding-top: 56px;
+    scroll-padding-top: 12px;
 }
 
-/* ── Filter bar ─────────────────────────────────────────────── */
+/* ── Filter bar (hidden; toggles live in editor/title and view/title) ── */
 .todo-preview .filter-bar {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 10px 0 12px;
-    margin-bottom: 14px;
-    /* Keep editor background verbatim so scrolled content never bleeds through. */
-    background: var(--vscode-editor-background);
-    border-bottom: 1px solid var(--md-rule, var(--vscode-panel-border));
+    display: none;
 }
 
 .todo-preview .fbox {

@@ -15,10 +15,7 @@ body.todo-panel {
     overflow-wrap: anywhere;
 }
 
-/* Its buttons live in the View Title; the checkboxes stay as CSS state. */
-.todo-panel .filter-bar {
-    display: none;
-}
+/* Filter bar is hidden globally in todo-preview.css; checkboxes stay as CSS state. */
 
 .todo-panel .todo-preview .sec + .sec {
     margin-top: 1.15em;

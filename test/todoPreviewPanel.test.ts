@@ -8,6 +8,7 @@ const executeCommand = vi.fn(async (id: string, arg: unknown) =>
     id === "markdown.api.render" ? `<main>${arg}</main>` : undefined
 );
 const showQuickPick = vi.fn();
+const showInformationMessage = vi.fn();
 const watcherDispose = vi.fn();
 const createFileSystemWatcher = vi.fn(() => ({
     onDidChange: () => ({ dispose() {} }),
@@ -32,7 +33,7 @@ vi.mock("vscode", () => ({
     },
     RelativePattern: class {},
     commands: { executeCommand },
-    window: { showQuickPick, showErrorMessage: vi.fn() },
+    window: { showQuickPick, showInformationMessage, showErrorMessage: vi.fn() },
     workspace: {
         textDocuments,
         createFileSystemWatcher,
@@ -173,6 +174,79 @@ describe("TodoPreviewPanel", () => {
         await vi.waitFor(() => expect(view.badge).toBeUndefined());
     });
 
+    it("toggles the focused task checkbox on toggleTaskDone message and updates badge", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n- [ ] plain item\n- [ ] [P1] [bug] finish me\n"
+        );
+        resolve();
+        await vi.waitFor(() => expect(view.badge?.value).toBe(1));
+
+        await view.send({
+            type: "toggleTaskDone",
+            taskIndex: 1,
+            expectedChecked: false,
+        });
+
+        expect(readFileSync(todoPath, "utf8")).toContain(
+            "- [x] [P1] [bug] finish me"
+        );
+        await vi.waitFor(() => expect(view.badge).toBeUndefined());
+
+        await view.send({
+            type: "toggleTaskDone",
+            taskIndex: 1,
+            expectedChecked: true,
+        });
+
+        expect(readFileSync(todoPath, "utf8")).toContain(
+            "- [ ] [P1] [bug] finish me"
+        );
+        await vi.waitFor(() => expect(view.badge?.value).toBe(1));
+    });
+
+    it("cycles the focused task type on cycleTaskType message", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n- [ ] [P1] [bug] fix me\n"
+        );
+        resolve();
+        await shows("[bug] fix me");
+
+        await view.send({
+            type: "cycleTaskType",
+            taskIndex: 0,
+            expectedType: "bug",
+        });
+
+        expect(readFileSync(todoPath, "utf8")).toContain(
+            "- [ ] [P1] [ui] fix me"
+        );
+        await shows("[ui] fix me");
+    });
+
+    it("archives done tasks from the given README.todo uri and refreshes preview", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n\n## Active\n\n- [x] [P1] [bug] done\n- [ ] [P2] [ui] open\n"
+        );
+        resolve();
+        await shows("open");
+
+        await panel.archiveDone(fileUri(todoPath) as never);
+
+        const updated = readFileSync(todoPath, "utf8");
+        expect(updated).toContain("## Active\n\n- [ ] [P2] [ui] open");
+        expect(updated).toContain("## Archive\n\n- [x] [P1] [bug] done");
+        expect(executeCommand).toHaveBeenCalledWith("markdown.preview.refresh");
+        expect(showInformationMessage).toHaveBeenCalledWith(
+            "Archived 1 done task."
+        );
+    });
+
     it("prompts with h2 sections and moves the focused task on moveTaskPrompt", async () => {
         const todoPath = path.join(root, "README.todo");
         await writeFile(
@@ -222,7 +296,13 @@ describe("TodoPreviewPanel", () => {
             "superset.todoPreview.hideDone",
             false
         );
-        panel.setFilters({ themeAlt: true, wrap: false });
+        expect(executeCommand).toHaveBeenCalledWith("markdown.preview.refresh");
+        executeCommand.mockClear();
+        panel.setFilters({ wrap: false });
+        expect(executeCommand).not.toHaveBeenCalledWith(
+            "markdown.preview.refresh"
+        );
+        panel.setFilters({ themeAlt: true });
         expect(executeCommand).toHaveBeenCalledWith(
             "setContext",
             "superset.todoPreview.themeAlt",
@@ -233,11 +313,14 @@ describe("TodoPreviewPanel", () => {
             "superset.todoPreview.wrap",
             false
         );
+        expect(executeCommand).toHaveBeenCalledWith("markdown.preview.refresh");
         view.setVisible(true);
         await shows("&quot;hideDone&quot;:false");
         await shows("&quot;themeAlt&quot;:true,&quot;wrap&quot;:false");
         expect(view.webview.html).toContain('tabindex="-1"');
         expect(view.webview.html).toContain("ArrowDown");
+        expect(view.webview.html).toContain("toggleTaskDone");
+        expect(view.webview.html).toContain("cycleTaskType");
         expect(view.webview.html).toContain(".fold-tgl");
         expect(view.webview.html).toContain("focusFirstH1");
     });
@@ -301,6 +384,23 @@ describe("TODO Preview manifest", () => {
             "superset.todoPreviewThemeDefault",
             "superset.todoPreviewNoWrap",
             "superset.todoPreviewWrap",
+        ]);
+    });
+
+    it("puts filter, fold, and theme toggles in the README.todo preview editor title", () => {
+        const items = contributes.menus["editor/title"].filter(
+            (m: { when: string }) =>
+                m.when.includes("resourceFilename == README.todo") &&
+                m.command.startsWith("superset.todoPreview")
+        );
+        expect(items.map((m: { command: string }) => m.command)).toEqual([
+            "superset.todoPreviewShowAll",
+            "superset.todoPreviewHideDone",
+            "superset.todoPreviewFoldAll",
+            "superset.todoPreviewUnfoldAll",
+            "superset.todoPreviewThemeAlt",
+            "superset.todoPreviewThemeDefault",
+            "superset.todoPreviewArchiveDone",
         ]);
     });
 

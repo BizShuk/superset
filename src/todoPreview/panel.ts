@@ -1,6 +1,6 @@
 // `TODO Preview` — Webview View in the Secondary Side Bar showing one
 // `README.todo` through the same Markdown pipeline as the editor preview.
-// Read-only: mutations stay with the `TODO` Tree View.
+// Supports keyboard updates (`d` toggle done, `p` cycle priority, `t` cycle type, `s` move section).
 
 import { randomBytes } from "crypto";
 import { readFile, writeFile } from "fs/promises";
@@ -9,6 +9,8 @@ import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { resolveTodoLink } from "../todoEngine/linkUtils";
 import { scanWorkspaceTodoDirs } from "../todoEngine/workspaceScanner";
+import { archiveDoneTasksInMarkdown } from "./archiveDone";
+import { setTodoPreviewFilters } from "./index";
 import { expandPlanLinksInHtml } from "./planBrief";
 import {
     buildTodoPanelHtml,
@@ -17,12 +19,15 @@ import {
 } from "./panelHtml";
 import { listH2Sections, moveTaskBlockToH2 } from "./moveTask";
 import { cycleTaskPriorityInMarkdown } from "./priorityCycle";
+import { toggleTaskDoneInMarkdown } from "./taskDone";
 import { TODO_FILE_NAME } from "./toggle";
+import { cycleTaskTypeInMarkdown } from "./typeCycle";
 import { countUnfinishedTasks } from "./unfinishedCount";
 
 export const TODO_PREVIEW_VIEW_ID = "superset.todoPreview";
 export const TODO_PREVIEW_SELECT_COMMAND = "superset.todoPreviewSelect";
 export const TODO_PREVIEW_TOGGLE_COMMAND = "superset.todoPreviewToggle";
+export const TODO_PREVIEW_ARCHIVE_DONE_COMMAND = "superset.todoPreviewArchiveDone";
 /** View Title buttons: each pair swaps on one context key. */
 const FILTER_COMMANDS: Record<string, Partial<TodoPanelFilters>> = {
     "superset.todoPreviewShowAll": { hideDone: false },
@@ -121,6 +126,11 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
 
     public setFilters(change: Partial<TodoPanelFilters>): void {
         this.filters = { ...this.filters, ...change };
+        const affectsMarkdownPreview =
+            "hideDone" in change ||
+            "foldAll" in change ||
+            "themeAlt" in change;
+        setTodoPreviewFilters(this.filters);
         for (const [key, value] of Object.entries(this.filters)) {
             void vscode.commands.executeCommand(
                 "setContext",
@@ -132,6 +142,61 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             type: "filters",
             filters: this.filters,
         });
+        if (affectsMarkdownPreview) {
+            void vscode.commands.executeCommand("markdown.preview.refresh");
+        }
+    }
+
+    public async archiveDone(uri?: vscode.Uri): Promise<void> {
+        let file =
+            uri?.scheme === "file" &&
+            path.basename(uri.path) === TODO_FILE_NAME
+                ? uri.fsPath
+                : this.file;
+        if (!file) {
+            const files = await findTodoFiles(this.ctx.workspaceFolder);
+            file = files[0];
+        }
+        if (!file) {
+            void vscode.window.showInformationMessage(
+                "No README.todo found in this workspace."
+            );
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const result = archiveDoneTasksInMarkdown(markdown);
+            if (!result) {
+                void vscode.window.showInformationMessage(
+                    "No completed tasks to archive."
+                );
+                return;
+            }
+            const openDoc = vscode.workspace.textDocuments.find(
+                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
+            );
+            if (openDoc) {
+                const edit = new vscode.WorkspaceEdit();
+                const fullRange = new vscode.Range(
+                    openDoc.positionAt(0),
+                    openDoc.positionAt(openDoc.getText().length)
+                );
+                edit.replace(openDoc.uri, fullRange, result.updated);
+                await vscode.workspace.applyEdit(edit);
+            } else {
+                await writeFile(file, result.updated, "utf8");
+            }
+            await this.refresh();
+            void vscode.commands.executeCommand("markdown.preview.refresh");
+            void vscode.window.showInformationMessage(
+                `Archived ${result.archivedCount} done task${result.archivedCount === 1 ? "" : "s"}.`
+            );
+        } catch (err) {
+            this.ctx.log(`todoPreview: archiveDone failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to archive done tasks: ${err}`
+            );
+        }
     }
 
     public dispose(): void {
@@ -292,7 +357,103 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             await this.moveTaskPrompt(message);
             return;
         }
+        if (type === "toggleTaskDone") {
+            await this.toggleTaskDone(message);
+            return;
+        }
+        if (type === "cycleTaskType") {
+            await this.cycleTaskType(message);
+            return;
+        }
         await this.openLink(message);
+    }
+
+    private async cycleTaskType(message: unknown): Promise<void> {
+        const { taskIndex, expectedType } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedType?: unknown;
+        };
+        if (typeof taskIndex !== "number" || !this.file) {
+            return;
+        }
+        const file = this.file;
+        try {
+            const markdown = await readTodo(file);
+            const result = cycleTaskTypeInMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedType === "string" ? expectedType : undefined
+            );
+            if (!result) return;
+
+            const openDoc = vscode.workspace.textDocuments.find(
+                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
+            );
+            if (openDoc) {
+                const edit = new vscode.WorkspaceEdit();
+                const range = new vscode.Range(
+                    result.lineIndex,
+                    result.startCol,
+                    result.lineIndex,
+                    result.endCol
+                );
+                edit.replace(openDoc.uri, range, `[${result.nextType}]`);
+                await vscode.workspace.applyEdit(edit);
+            } else {
+                await writeFile(file, result.updated, "utf8");
+            }
+            await this.refresh();
+        } catch (err) {
+            this.ctx.log(`todoPreview: cycleTaskType failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to update task type: ${err}`
+            );
+        }
+    }
+
+    private async toggleTaskDone(message: unknown): Promise<void> {
+        const { taskIndex, expectedChecked } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedChecked?: unknown;
+        };
+        if (typeof taskIndex !== "number" || !this.file) {
+            return;
+        }
+        const file = this.file;
+        try {
+            const markdown = await readTodo(file);
+            const result = toggleTaskDoneInMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined
+            );
+            if (!result) return;
+
+            const openDoc = vscode.workspace.textDocuments.find(
+                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
+            );
+            if (openDoc) {
+                const edit = new vscode.WorkspaceEdit();
+                const range = new vscode.Range(
+                    result.lineIndex,
+                    result.startCol,
+                    result.lineIndex,
+                    result.endCol
+                );
+                edit.replace(openDoc.uri, range, `[${result.nextMarker}]`);
+                await vscode.workspace.applyEdit(edit);
+            } else {
+                await writeFile(file, result.updated, "utf8");
+            }
+            await this.refresh();
+        } catch (err) {
+            this.ctx.log(`todoPreview: toggleTaskDone failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to update task status: ${err}`
+            );
+        }
     }
 
     private async moveTaskPrompt(message: unknown): Promise<void> {
@@ -447,6 +608,12 @@ export function registerTodoPreviewPanel(ctx: PluginContext): void {
     ctx.registerDisposable(
         vscode.commands.registerCommand(TODO_PREVIEW_TOGGLE_COMMAND, () =>
             panel.toggle()
+        )
+    );
+    ctx.registerDisposable(
+        vscode.commands.registerCommand(
+            TODO_PREVIEW_ARCHIVE_DONE_COMMAND,
+            (uri?: vscode.Uri) => panel.archiveDone(uri)
         )
     );
     for (const [command, change] of Object.entries(FILTER_COMMANDS)) {

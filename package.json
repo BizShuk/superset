@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.88.0",
+    "version": "0.89.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -479,6 +479,12 @@
                 "icon": "$(whitespace)"
             },
             {
+                "command": "superset.todoPreviewArchiveDone",
+                "title": "Superset: TODO Preview Archive Done",
+                "shortTitle": "Archive Done",
+                "icon": "$(archive)"
+            },
+            {
                 "command": "superset.todoPreviewSelect",
                 "title": "Superset: Select README.todo for Preview Panel",
                 "icon": "$(list-selection)"
@@ -863,9 +869,14 @@
                     "group": "navigation@4"
                 },
                 {
-                    "command": "superset.todoPreviewSelect",
+                    "command": "superset.todoPreviewArchiveDone",
                     "when": "view == superset.todoPreview",
                     "group": "navigation@5"
+                },
+                {
+                    "command": "superset.todoPreviewSelect",
+                    "when": "view == superset.todoPreview",
+                    "group": "navigation@6"
                 },
                 {
                     "command": "superset.cliLauncherFilter",
@@ -1139,9 +1150,44 @@
             ],
             "editor/title": [
                 {
+                    "command": "superset.todoPreviewShowAll",
+                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && superset.todoPreview.hideDone",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "superset.todoPreviewHideDone",
+                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && !superset.todoPreview.hideDone",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "superset.todoPreviewFoldAll",
+                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && !superset.todoPreview.foldAll",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "superset.todoPreviewUnfoldAll",
+                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && superset.todoPreview.foldAll",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "superset.todoPreviewThemeAlt",
+                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && !superset.todoPreview.themeAlt",
+                    "group": "navigation@3"
+                },
+                {
+                    "command": "superset.todoPreviewThemeDefault",
+                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && superset.todoPreview.themeAlt",
+                    "group": "navigation@3"
+                },
+                {
+                    "command": "superset.todoPreviewArchiveDone",
+                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview)",
+                    "group": "navigation@4"
+                },
+                {
                     "command": "superset.todoTogglePreview",
                     "when": "resourceFilename == README.todo",
-                    "group": "navigation"
+                    "group": "navigation@5"
                 },
                 {
                     "command": "superset.htmlTogglePreview",

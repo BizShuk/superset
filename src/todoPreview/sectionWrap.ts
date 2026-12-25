@@ -25,15 +25,31 @@ export type TokenFactory = (
     nesting: number
 ) => TokenLike;
 
-const FILTER_BAR =
-    '<div class="filter-bar">' +
-    '<input type="checkbox" id="hide-done" class="fbox" checked>' +
-    '<label for="hide-done" class="fbtn hide-done"></label>' +
-    '<input type="checkbox" id="fold-all" class="fbox">' +
-    '<label for="fold-all" class="fbtn fold-all"></label>' +
-    '<input type="checkbox" id="theme-alt" class="fbox">' +
-    '<label for="theme-alt" class="fbtn theme-switch"></label>' +
-    "</div>";
+export interface TodoFilterState {
+    readonly hideDone: boolean;
+    readonly foldAll: boolean;
+    readonly themeAlt: boolean;
+}
+
+export const DEFAULT_TODO_FILTERS: TodoFilterState = {
+    hideDone: true,
+    foldAll: false,
+    themeAlt: false,
+};
+
+function buildFilterBar(filters: TodoFilterState): string {
+    const checked = (on: boolean) => (on ? " checked" : "");
+    return (
+        '<div class="filter-bar">' +
+        `<input type="checkbox" id="hide-done" class="fbox"${checked(filters.hideDone)}>` +
+        '<label for="hide-done" class="fbtn hide-done"></label>' +
+        `<input type="checkbox" id="fold-all" class="fbox"${checked(filters.foldAll)}>` +
+        '<label for="fold-all" class="fbtn fold-all"></label>' +
+        `<input type="checkbox" id="theme-alt" class="fbox"${checked(filters.themeAlt)}>` +
+        '<label for="theme-alt" class="fbtn theme-switch"></label>' +
+        "</div>"
+    );
+}
 
 // Attribute-escape a heading's text for the `data-title` attribute.
 function escAttr(s: string): string {
@@ -66,9 +82,15 @@ export function isTodoDoc(tokens: TokenLike[]): boolean {
 // `<section>` per heading. Non-TODO docs pass through untouched.
 export function wrapSections(
     tokens: TokenLike[],
-    make: TokenFactory
+    make: TokenFactory,
+    filters?: Partial<TodoFilterState>
 ): TokenLike[] {
     if (!isTodoDoc(tokens)) return tokens;
+
+    const resolvedFilters: TodoFilterState = {
+        ...DEFAULT_TODO_FILTERS,
+        ...filters,
+    };
 
     const html = (content: string): TokenLike => {
         const t = make("html_block", "", 0);
@@ -79,7 +101,7 @@ export function wrapSections(
 
     const out: TokenLike[] = [];
     out.push(html('<div class="todo-preview">'));
-    out.push(html(FILTER_BAR));
+    out.push(html(buildFilterBar(resolvedFilters)));
 
     const openLevels: number[] = [];
     let counter = 0;
@@ -105,12 +127,13 @@ export function wrapSections(
             // Use a class (guaranteed to survive VSCode's preview sanitizer —
             // task lists rely on class names) rather than a data-attribute to
             // flag the Archive section for the hide-done filter.
-            const cls =
-                /^archive$/i.test(rawTitle) ? "sec sec--archive" : "sec";
+            const isArchive = /^archive$/i.test(rawTitle);
+            const cls = isArchive ? "sec sec--archive" : "sec";
+            const tglChecked = isArchive ? " checked" : "";
             out.push(
                 html(
                     `<section class="${cls}" data-title="${title}">` +
-                        `<input type="checkbox" class="sec-tgl" id="${id}">` +
+                        `<input type="checkbox" class="sec-tgl" id="${id}"${tglChecked}>` +
                         `<label class="sec-head" for="${id}">`
                 )
             );
