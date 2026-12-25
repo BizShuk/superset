@@ -61,6 +61,7 @@ describe("wrapSections", () => {
         expect(html).toContain('<div class="filter-bar">');
         expect(html).toContain('id="hide-done"');
         expect(html).toContain('id="fold-all"');
+        expect(html).toContain('id="theme-alt"');
         // Opening wrapper is balanced by a closing div at the very end.
         expect(out[out.length - 1].content).toBe("</div>");
     });

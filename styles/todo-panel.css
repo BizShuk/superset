@@ -1,29 +1,74 @@
 /*
- * Base styling for the `TODO Preview` Webview View. The editor preview gets
- * this from VS Code's own markdown.css; a side bar webview does not, and it is
- * narrower. Section / filter styling is shared via todo-preview.css.
+ * Compact overrides for the `TODO Preview` Webview View in the Secondary Side
+ * Bar. Base typography, tables, code blocks, links and section rhythm come from
+ * markdown-preview.css; interactive fold/filter rules come from todo-preview.css.
  */
-.todo-panel {
-    padding: 0 12px 12px;
+
+body.todo-panel {
+    max-width: none;
+    margin: 0;
+    padding: 8px 14px 32px;
     color: var(--vscode-foreground);
     font-family: var(--vscode-font-family);
-    font-size: var(--vscode-font-size);
-    line-height: 1.5;
+    font-size: var(--vscode-font-size, 13px);
+    line-height: 1.62;
     overflow-wrap: anywhere;
 }
+
 /* Its buttons live in the View Title; the checkboxes stay as CSS state. */
-.todo-panel .filter-bar { display: none; }
-.todo-panel h1 { font-size: 1.5em; }
-.todo-panel h2 { font-size: 1.25em; }
-.todo-panel h3 { font-size: 1.1em; }
+.todo-panel .filter-bar {
+    display: none;
+}
+
+.todo-panel .todo-preview .sec + .sec {
+    margin-top: 1.15em;
+    padding-top: 0.85em;
+}
+
+.todo-panel .todo-preview .sec-head > h1 {
+    font-size: 1.45em;
+}
+
+.todo-panel .todo-preview .sec-head > h2 {
+    font-size: 1.18em;
+}
+
+.todo-panel .todo-preview .sec-head > h3 {
+    font-size: 1.05em;
+}
+
+.todo-panel .todo-preview .sec-body {
+    padding: 0.35em 0 0.15em 1.25em;
+}
+
 .todo-panel ul,
-.todo-panel ol { padding-left: 20px; }
-.todo-panel li + li,
+.todo-panel ol {
+    padding-left: 1.35em;
+}
+
+.todo-panel li {
+    margin: 0.42em 0;
+    line-height: 1.58;
+}
+
 .todo-panel li > ul,
-.todo-panel li > ol { margin-top: 10px; }
-.todo-panel li:has(> input[type="checkbox"]),
-.todo-panel li:has(> p > input[type="checkbox"]) { list-style: none; }
-.todo-panel a { color: var(--vscode-textLink-foreground); }
-.todo-panel code { font-family: var(--vscode-editor-font-family); }
-.todo-panel pre { overflow-x: auto; }
-.todo-panel img { max-width: 100%; }
+.todo-panel li > ol {
+    margin-top: 0.38em;
+}
+
+.todo-panel th,
+.todo-panel td {
+    padding: 0.5em 0.7em;
+}
+
+.todo-panel pre {
+    padding: 0.75em 0.9em;
+}
+
+.todo-panel .markdown-alert {
+    padding: 0.7em 0.9em;
+}
+
+.todo-panel article {
+    padding: 0.85em 1em;
+}

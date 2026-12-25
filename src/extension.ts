@@ -5,6 +5,11 @@ import {
     type MarkdownIt,
 } from "./plugin";
 import { treePreviewPlugin } from "./treePreview/plugin";
+import { codeLangLabelPlugin } from "./codeLangLabel/plugin";
+import { tableWrapPlugin } from "./tableWrap/plugin";
+import { githubAlertsPlugin } from "./githubAlerts/plugin";
+import { halfWidthPunctuationPlugin } from "./halfWidthPunctuation/plugin";
+import { nestedListFoldPlugin } from "./nestedListFold/plugin";
 import { todoPreviewPlugin } from "./todoPreview/plugin";
 import { terminalsPlugin } from "./terminals/plugin";
 import { mdnsPlugin } from "./mdns/plugin";
@@ -81,6 +86,11 @@ export async function activate(
     // already-registered feature state.
     const plugins: ExtensionPlugin[] = [
         treePreviewPlugin,
+        codeLangLabelPlugin,
+        tableWrapPlugin,
+        githubAlertsPlugin,
+        halfWidthPunctuationPlugin,
+        nestedListFoldPlugin,
         todoPreviewPlugin,
         terminalsPlugin,
         mdnsPlugin,

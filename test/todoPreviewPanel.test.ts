@@ -125,6 +125,17 @@ describe("TodoPreviewPanel", () => {
         await shows("No README.todo in this workspace");
     });
 
+    it("rewrites relative image src paths for the webview", async () => {
+        await writeFile(
+            path.join(root, "README.todo"),
+            '<img src="sample-diagram.svg">'
+        );
+        resolve();
+        await shows(
+            `src="file://${path.join(root, "sample-diagram.svg")}"`
+        );
+    });
+
     it("resolves relative links against the README.todo folder", async () => {
         resolve();
         await shows("ROOT");

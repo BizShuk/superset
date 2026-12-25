@@ -31,6 +31,8 @@ const FILTER_BAR =
     '<label for="hide-done" class="fbtn hide-done"></label>' +
     '<input type="checkbox" id="fold-all" class="fbox">' +
     '<label for="fold-all" class="fbtn fold-all"></label>' +
+    '<input type="checkbox" id="theme-alt" class="fbox">' +
+    '<label for="theme-alt" class="fbtn theme-switch"></label>' +
     "</div>";
 
 // Attribute-escape a heading's text for the `data-title` attribute.

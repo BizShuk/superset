@@ -65,6 +65,22 @@ function escapeAttribute(value: string): string {
         .replace(/>/g, "&gt;");
 }
 
+/** Rewrite relative `<img src="...">` paths so sibling images render inside the webview. */
+export function rewriteImageSrcs(
+    html: string,
+    resolveSrc: (src: string) => string
+): string {
+    return html.replace(
+        /(<img\b[^>]*?\bsrc=["'])([^"']+)(["'])/gi,
+        (full, prefix: string, src: string, suffix: string) => {
+            if (/^(?:https?:|data:|vscode-webview-resource:|vscode-resource:|#|\/)/i.test(src)) {
+                return full;
+            }
+            return `${prefix}${escapeAttribute(resolveSrc(src))}${suffix}`;
+        }
+    );
+}
+
 export function buildTodoPanelHtml(options: TodoPanelHtmlOptions): string {
     const { body, cspSource, nonce, styleUris, file, filters } = options;
     const styles = styleUris

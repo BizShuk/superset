@@ -1,7 +1,7 @@
 {
   "name": "superset",
-  "description": "Superset extension and workspace toolkit — bundles the `todo-review` skill for reviewing, prioritizing, domain re-grouping, and archiving `.todo` files and completed plans.",
-  "version": "0.48.0",
+  "description": "Superset extension and workspace toolkit — bundles `todo-review` (triage, prioritize, group, archive `.todo` files) and `todo-style` (formatting and preview styling guide when modifying `README.todo`).",
+  "version": "0.49.0",
   "author": {
     "name": "shuk",
     "url": "https://github.com/bizshuk"
@@ -13,8 +13,10 @@
     "superset",
     "todo",
     "todo-review",
+    "todo-style",
     "triage",
     "prioritize",
+    "formatting",
     "terminal",
     "vscode"
   ],

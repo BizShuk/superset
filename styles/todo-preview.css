@@ -5,17 +5,25 @@
  * pure CSS (`:has()` + the checkbox hack), so no preview JS is needed.
  */
 
+/* Offset fragment anchor jumps so headings clear the sticky filter bar. */
+html:has(.todo-preview) {
+    scroll-padding-top: 56px;
+}
+
 /* ── Filter bar ─────────────────────────────────────────────── */
 .todo-preview .filter-bar {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: 2;
     display: flex;
-    gap: 8px;
-    padding: 6px 0;
-    margin-bottom: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 0 12px;
+    margin-bottom: 14px;
+    /* Keep editor background verbatim so scrolled content never bleeds through. */
     background: var(--vscode-editor-background);
-    border-bottom: 1px solid var(--vscode-panel-border);
+    border-bottom: 1px solid var(--md-rule, var(--vscode-panel-border));
 }
 
 .todo-preview .fbox {
@@ -25,17 +33,28 @@
 .todo-preview .fbtn {
     cursor: pointer;
     user-select: none;
-    padding: 2px 10px;
-    border: 1px solid var(--vscode-button-border, transparent);
-    border-radius: 4px;
-    background: var(--vscode-button-secondaryBackground);
-    color: var(--vscode-button-secondaryForeground);
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border: 1px solid var(--md-rule, var(--vscode-button-border, transparent));
+    border-radius: 6px;
+    background: transparent;
+    color: var(--md-fg-muted, var(--vscode-foreground));
     font-size: 12px;
-    line-height: 18px;
+    font-weight: 500;
+    line-height: 1.45;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.todo-preview .fbtn:hover {
+    background: var(--md-surface-hover, rgba(128, 128, 128, 0.08));
+    border-color: var(--md-rule-strong, var(--vscode-panel-border));
+    color: var(--md-fg, var(--vscode-foreground));
 }
 
 .todo-preview .fbox:checked + .fbtn {
     background: var(--vscode-button-background);
+    border-color: var(--vscode-button-background);
     color: var(--vscode-button-foreground);
 }
 
@@ -52,40 +71,272 @@
 .todo-preview .fbox:checked + .fold-all::before {
     content: "\229E  Unfold all";
 }
+.todo-preview .theme-switch {
+    margin-left: auto;
+}
+.todo-preview .theme-switch::before {
+    content: "\2600  Light";
+}
+.todo-preview .fbox:checked + .theme-switch::before {
+    content: "\263E  Dark";
+}
+body.vscode-light .todo-preview .theme-switch::before {
+    content: "\263E  Dark";
+}
+body.vscode-light .todo-preview .fbox:checked + .theme-switch::before {
+    content: "\2600  Light";
+}
 
-/* ── Section head + fold caret ──────────────────────────────── */
+/* ── Alternate theme toggle (pure CSS, only when checked) ───── */
+.todo-preview:has(#theme-alt:checked) {
+    --alt-bg: #ffffff;
+    --md-fg: #1f2328;
+    --md-fg-muted: color-mix(in srgb, var(--md-fg) 72%, transparent);
+    --md-fg-subtle: color-mix(in srgb, var(--md-fg) 50%, transparent);
+    --md-rule-soft: color-mix(in srgb, var(--md-fg) 8%, transparent);
+    --md-rule: color-mix(in srgb, var(--md-fg) 13%, transparent);
+    --md-rule-strong: color-mix(in srgb, var(--md-fg) 24%, transparent);
+    --md-surface-hover: color-mix(in srgb, var(--md-fg) 4%, transparent);
+    --md-surface-subtle: color-mix(in srgb, var(--md-fg) 4%, transparent);
+    --md-code-inline-bg: color-mix(in srgb, var(--md-fg) 7%, transparent);
+    --md-link: #0969da;
+    --md-link-active: #0550ae;
+    --md-link-underline: color-mix(in srgb, #0969da 38%, transparent);
+    --vscode-editor-background: #ffffff;
+    --vscode-textCodeBlock-background: rgba(15, 23, 42, 0.04);
+    --vscode-button-background: #0969da;
+    --vscode-button-foreground: #ffffff;
+    --md-h1-bg: color-mix(in srgb, #0969da 10%, transparent);
+    --md-h2-bg: color-mix(in srgb, #0f766e 9%, transparent);
+    --md-h3-bg: color-mix(in srgb, #b45309 11%, transparent);
+    --md-h3-fg: #9a4a06;
+    --md-h4-fg: #4338ca;
+    --md-h5-fg: #6d28d9;
+    --md-h6-fg: #57606a;
+    --md-alert-note: #0969da;
+    --md-alert-tip: #1a7f37;
+    --md-alert-important: #8250df;
+    --md-alert-warning: #9a6700;
+    --md-alert-caution: #cf222e;
+    --md-prio-p0-fg: #cf222e;
+    --md-prio-p0-bg: color-mix(in srgb, #cf222e 11%, transparent);
+    --md-prio-p1-fg: #9a6700;
+    --md-prio-p1-bg: color-mix(in srgb, #9a6700 12%, transparent);
+    --md-prio-p2-fg: #0969da;
+    --md-prio-p2-bg: color-mix(in srgb, #0969da 10%, transparent);
+
+    color-scheme: light;
+    background: var(--alt-bg);
+    color: var(--md-fg);
+    padding: 0 20px 24px;
+    border-radius: 8px;
+}
+
+body.vscode-light .todo-preview:has(#theme-alt:checked) {
+    --alt-bg: #1e1e1e;
+    --md-fg: #d4d4d4;
+    --md-link: #58a6ff;
+    --md-link-active: #79b8ff;
+    --md-link-underline: color-mix(in srgb, #58a6ff 38%, transparent);
+    --vscode-editor-background: #1e1e1e;
+    --vscode-textCodeBlock-background: rgba(255, 255, 255, 0.04);
+    --vscode-button-background: #0e639c;
+    --vscode-button-foreground: #ffffff;
+    --md-h1-bg: color-mix(in srgb, #58a6ff 14%, transparent);
+    --md-h2-bg: color-mix(in srgb, #3fb9a0 12%, transparent);
+    --md-h3-bg: color-mix(in srgb, #d29922 15%, transparent);
+    --md-h3-fg: #e3b341;
+    --md-h4-fg: #a5b4fc;
+    --md-h5-fg: #c09ee8;
+    --md-h6-fg: #9ca3af;
+    --md-alert-note: #4493f8;
+    --md-alert-tip: #3fb950;
+    --md-alert-important: #a371f7;
+    --md-alert-warning: #e3b341;
+    --md-alert-caution: #f85149;
+    --md-prio-p0-fg: #ff7b72;
+    --md-prio-p0-bg: color-mix(in srgb, #f85149 16%, transparent);
+    --md-prio-p1-fg: #e3b341;
+    --md-prio-p1-bg: color-mix(in srgb, #d29922 18%, transparent);
+    --md-prio-p2-fg: #79c0ff;
+    --md-prio-p2-bg: color-mix(in srgb, #58a6ff 16%, transparent);
+
+    color-scheme: dark;
+}
+
+.todo-preview:has(#theme-alt:checked) .filter-bar {
+    background: var(--alt-bg);
+}
+
+.todo-preview:has(#theme-alt:checked) .tree-block {
+    --tree-accent: #0f766e;
+    --tree-comment: #3d7a37;
+}
+
+body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
+    --tree-accent: #4ec9b0;
+    --tree-comment: #6a9955;
+}
+
+/* ── Collapsible sections ───────────────────────────────────── */
+.todo-preview .sec {
+    margin: 0;
+    padding: 0;
+}
+
+.todo-preview .sec + .sec {
+    margin-top: 1.55em;
+    padding-top: 1.1em;
+    border-top: 1px solid var(--md-rule, color-mix(in srgb, currentColor 13%, transparent));
+}
+
 .todo-preview .sec-tgl {
     display: none;
 }
 
 .todo-preview .sec-head {
+    position: relative;
     display: grid;
-    grid-template-columns: 1.4em 1fr;
-    align-items: baseline;
+    grid-template-columns: 1.35em 1fr;
+    align-items: center;
     cursor: pointer;
-    border-radius: 4px;
-    padding: 2px 4px 2px 0;
+    border-radius: 6px;
+    padding: 4px 0;
+    margin-left: 0;
+    transition: background-color 120ms ease;
 }
+
 .todo-preview .sec-head:hover {
-    background: var(--vscode-list-hoverBackground, rgba(128,128,128,0.1));
+    background: var(--md-surface-hover, rgba(128, 128, 128, 0.08));
 }
-/* Caret column — never gets the hover background, sits outside the indent. */
+
+/* Pure-CSS geometric chevron — avoids font-dependent ▼/▶ baseline shifts. */
 .todo-preview .sec-head::before {
-    content: "\25BC"; /* ▼ expanded */
-    opacity: 0.6;
-    font-size: 0.6em;
-    text-align: center;
+    content: "";
+    width: 6.5px;
+    height: 6.5px;
     justify-self: center;
-    padding-top: 0.15em;
+    align-self: center;
+    border-right: 1.6px solid currentColor;
+    border-bottom: 1.6px solid currentColor;
+    opacity: 0.58;
+    transform: translateY(-1.5px) rotate(45deg);
+    transition: transform 140ms ease, opacity 140ms ease;
 }
+
+.todo-preview .sec-head:hover::before {
+    opacity: 0.95;
+}
+
 .todo-preview .sec:has(.sec-tgl:checked) .sec-head::before,
 .todo-preview:has(#fold-all:checked) .sec-head::before {
-    content: "\25B6"; /* ▶ collapsed */
+    transform: translateX(-1.5px) rotate(-45deg);
 }
-/* Keep the real <hN> inline so it flows inside its grid cell. */
+
+/* Keep headings cleanly scoped to the 4 headline highlight modes:
+ *   h1: whole row tinted (including chevron column)
+ *   h2: full width starting where the heading text begins
+ *   h3: highlight tightly around the text only
+ *   h4–h6: text color only, no background fill */
+.todo-preview .sec-head:has(> h1) {
+    grid-template-columns: 1.6em 1fr;
+    background: var(--md-h1-bg, color-mix(in srgb, #58a6ff 14%, transparent));
+    border-radius: 6px;
+    padding: 0.34em 0.6em 0.34em 0.3em;
+}
+
+.todo-preview .sec-head:has(> h1):hover {
+    filter: brightness(1.06);
+}
+
 .todo-preview .sec-head > :first-child {
-    display: inline;
     margin: 0;
+    border-top: none;
+    border-bottom: none;
+}
+
+.todo-preview .sec-head > h1 {
+    display: inline;
+    width: auto;
+    padding: 0;
+    background: transparent;
+    font-size: 1.9em;
+    line-height: 1.2;
+}
+
+.todo-preview .sec-head > h2 {
+    display: block;
+    width: 100%;
+    padding: 0.24em 0.56em;
+    border-radius: 5px;
+    background: var(--md-h2-bg, color-mix(in srgb, #3fb9a0 12%, transparent));
+    font-size: 1.32em;
+    line-height: 1.26;
+}
+
+.todo-preview .sec-head > h3 {
+    display: inline-block;
+    justify-self: start;
+    width: fit-content;
+    padding: 0.14em 0.45em;
+    border-radius: 4px;
+    background: var(--md-h3-bg, color-mix(in srgb, #d29922 15%, transparent));
+    font-size: 1.12em;
+    line-height: 1.3;
+}
+
+.todo-preview .sec-head > h4,
+.todo-preview .sec-head > h5,
+.todo-preview .sec-head > h6 {
+    display: inline;
+    padding: 0;
+    background: none;
+}
+
+.todo-preview .sec-body {
+    padding: 0.45em 0 0.25em 1.35em;
+}
+
+.todo-preview .sec-body > :first-child {
+    margin-top: 0;
+}
+
+.todo-preview .sec-body > :last-child {
+    margin-bottom: 0;
+}
+
+/* ── Priority badges ([P0] / [P1] / [P2]) ───────────────────── */
+.todo-preview .todo-prio {
+    display: inline-block;
+    padding: 0.06em 0.42em;
+    margin: 0 0.25em 0 0;
+    border-radius: 4px;
+    font-family: var(--md-font-mono, monospace);
+    font-size: 0.78em;
+    font-weight: 650;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    vertical-align: 0.04em;
+}
+
+.todo-preview .todo-prio-p0 {
+    color: var(--md-prio-p0-fg, #ff7b72);
+    background: var(--md-prio-p0-bg, color-mix(in srgb, #f85149 16%, transparent));
+}
+
+.todo-preview .todo-prio-p1 {
+    color: var(--md-prio-p1-fg, #e3b341);
+    background: var(--md-prio-p1-bg, color-mix(in srgb, #d29922 18%, transparent));
+}
+
+.todo-preview .todo-prio-p2 {
+    color: var(--md-prio-p2-fg, #79c0ff);
+    background: var(--md-prio-p2-bg, color-mix(in srgb, #58a6ff 16%, transparent));
+}
+
+/* Subtle bottom cadence on the first `# TODO` section when it has items. */
+.todo-preview .sec:first-of-type .sec-head > h1 {
+    letter-spacing: -0.028em;
 }
 
 /* ── Folding ────────────────────────────────────────────────── */
@@ -109,12 +360,12 @@
  *   - all child checkboxes checked + parent checked → hide
  *   - children are plain items (no checkbox) + parent checked → hide
  * The item's own marker is checked, so it never trips the unchecked guard. */
-.todo-preview:has(#hide-done:checked) li:has(> input[type="checkbox"]:checked):not(:has(input[type="checkbox"]:not(:checked))),
-.todo-preview:has(#hide-done:checked) li:has(> p > input[type="checkbox"]:checked):not(:has(input[type="checkbox"]:not(:checked))),
-.todo-preview:has(#hide-done:checked) li:has(> s):not(:has(input[type="checkbox"]:not(:checked))),
-.todo-preview:has(#hide-done:checked) li:has(> del):not(:has(input[type="checkbox"]:not(:checked))),
-.todo-preview:has(#hide-done:checked) li:has(> p > s):not(:has(input[type="checkbox"]:not(:checked))),
-.todo-preview:has(#hide-done:checked) li:has(> p > del):not(:has(input[type="checkbox"]:not(:checked))),
+.todo-preview:has(#hide-done:checked) li:has(> input[type="checkbox"]:checked):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+.todo-preview:has(#hide-done:checked) li:has(> p > input[type="checkbox"]:checked):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+.todo-preview:has(#hide-done:checked) li:has(> s):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+.todo-preview:has(#hide-done:checked) li:has(> del):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+.todo-preview:has(#hide-done:checked) li:has(> p > s):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+.todo-preview:has(#hide-done:checked) li:has(> p > del):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
 .todo-preview:has(#hide-done:checked) .sec--archive {
     display: none;
 }

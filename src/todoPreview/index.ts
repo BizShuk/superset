@@ -1,10 +1,17 @@
 import type { MarkdownItExtension } from "../treePreview";
-import { wrapSections, type TokenLike, type TokenFactory } from "./sectionWrap";
+import { highlightPriorityTokens } from "./priorityBadge";
+import {
+    isTodoDoc,
+    wrapSections,
+    type TokenFactory,
+    type TokenLike,
+} from "./sectionWrap";
 
 /**
  * Build the markdown-it extension that restructures a `README.todo`-style
  * document (first heading `# TODO`) for the built-in Markdown preview:
- * collapsible sections + a sticky filter bar to hide completed/archived items.
+ * collapsible sections, priority badges (`[P0]`/`[P1]`/`[P2]`), and a sticky
+ * filter bar to hide completed/archived items.
  *
  * Like `treePreview` this contributes nothing but a `extendMarkdownIt` hook —
  * no TreeView, no command, no disposable. The behaviour lives entirely in
@@ -16,10 +23,12 @@ export function createTodoPreviewExtension(): MarkdownItExtension {
             md.core.ruler.push("todo_section_wrap", (state: any) => {
                 const make: TokenFactory = (type, tag, nesting) =>
                     new state.Token(type, tag, nesting) as TokenLike;
-                state.tokens = wrapSections(
-                    state.tokens as TokenLike[],
-                    make
-                );
+                const tokens = state.tokens as TokenLike[];
+                if (!isTodoDoc(tokens)) {
+                    return true;
+                }
+                highlightPriorityTokens(tokens, make);
+                state.tokens = wrapSections(tokens, make);
                 return true;
             });
             return md;

@@ -1,0 +1,932 @@
+/*
+ * Superset editorial Markdown preview stylesheet.
+ *
+ * Contributes refined typography, section cadence, heading hierarchy,
+ * borderless tables, code blocks, blockquotes, lists and task styling to
+ * VS Code's built-in Markdown preview (and the TODO Preview side bar webview).
+ *
+ * Contract: intentionally leaves page `background` / `background-color` unset
+ * so every VS Code theme (dark, light, high-contrast, custom) keeps its exact
+ * editor or sidebar background color.
+ */
+
+body {
+    --md-fg: var(--vscode-editor-foreground, var(--vscode-foreground));
+    --md-fg-muted: color-mix(in srgb, var(--md-fg) 72%, transparent);
+    --md-fg-subtle: color-mix(in srgb, var(--md-fg) 50%, transparent);
+
+    --md-rule-soft: color-mix(in srgb, var(--md-fg) 8%, transparent);
+    --md-rule: color-mix(in srgb, var(--md-fg) 13%, transparent);
+    --md-rule-strong: color-mix(in srgb, var(--md-fg) 24%, transparent);
+    --md-rule-accent: color-mix(in srgb, var(--vscode-textLink-foreground, var(--md-fg)) 55%, var(--md-rule-strong));
+
+    --md-surface-hover: color-mix(in srgb, var(--md-fg) 3.5%, transparent);
+    --md-surface-subtle: color-mix(in srgb, var(--md-fg) 4%, transparent);
+    --md-code-inline-bg: color-mix(in srgb, var(--md-fg) 7.5%, transparent);
+
+    --md-link: var(--vscode-textLink-foreground);
+    --md-link-active: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+    --md-link-underline: color-mix(in srgb, var(--vscode-textLink-foreground) 38%, transparent);
+
+    --md-font-sans: var(--markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, "PingFang TC", "Noto Sans TC", "Hiragino Sans", sans-serif);
+    --md-font-mono: var(--vscode-editor-font-family, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
+
+    --md-alert-note: #4493f8;
+    --md-alert-tip: #3fb950;
+    --md-alert-important: #a371f7;
+    --md-alert-warning: #e3b341;
+    --md-alert-caution: #f85149;
+
+    --md-h1-bg: color-mix(in srgb, #58a6ff 14%, transparent);
+    --md-h1-accent: #58a6ff;
+    --md-h2-bg: color-mix(in srgb, #3fb9a0 12%, transparent);
+    --md-h2-accent: #3fb9a0;
+    --md-h3-bg: color-mix(in srgb, #d29922 15%, transparent);
+    --md-h3-fg: #e3b341;
+    --md-h4-fg: #a5b4fc;
+    --md-h5-fg: #c09ee8;
+    --md-h6-fg: #9ca3af;
+
+    --md-prio-p0-fg: #ff7b72;
+    --md-prio-p0-bg: color-mix(in srgb, #f85149 16%, transparent);
+    --md-prio-p1-fg: #e3b341;
+    --md-prio-p1-bg: color-mix(in srgb, #d29922 18%, transparent);
+    --md-prio-p2-fg: #79c0ff;
+    --md-prio-p2-bg: color-mix(in srgb, #58a6ff 16%, transparent);
+
+    --md-measure: min(860px, 72ch);
+    --md-radius-sm: 4px;
+    --md-radius-md: 8px;
+}
+
+body.vscode-dark,
+body.vscode-high-contrast {
+    color-scheme: dark;
+}
+
+body.vscode-light,
+body.vscode-high-contrast-light {
+    color-scheme: light;
+}
+
+body.vscode-light {
+    --md-alert-note: #0969da;
+    --md-alert-tip: #1a7f37;
+    --md-alert-important: #8250df;
+    --md-alert-warning: #9a6700;
+    --md-alert-caution: #cf222e;
+
+    --md-h1-bg: color-mix(in srgb, #0969da 10%, transparent);
+    --md-h1-accent: #0969da;
+    --md-h2-bg: color-mix(in srgb, #0f766e 9%, transparent);
+    --md-h2-accent: #0f766e;
+    --md-h3-bg: color-mix(in srgb, #b45309 11%, transparent);
+    --md-h3-fg: #9a4a06;
+    --md-h4-fg: #4338ca;
+    --md-h5-fg: #6d28d9;
+    --md-h6-fg: #57606a;
+
+    --md-prio-p0-fg: #cf222e;
+    --md-prio-p0-bg: color-mix(in srgb, #cf222e 11%, transparent);
+    --md-prio-p1-fg: #9a6700;
+    --md-prio-p1-bg: color-mix(in srgb, #9a6700 12%, transparent);
+    --md-prio-p2-fg: #0969da;
+    --md-prio-p2-bg: color-mix(in srgb, #0969da 10%, transparent);
+}
+
+/* High-contrast themes preserve explicit crisp rules. */
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+    --md-rule-soft: var(--vscode-contrastBorder, currentColor);
+    --md-rule: var(--vscode-contrastBorder, currentColor);
+    --md-rule-strong: var(--vscode-contrastBorder, currentColor);
+    --md-fg-muted: var(--md-fg);
+    --md-fg-subtle: var(--md-fg);
+}
+
+/* ── Base canvas & reading measure ──────────────────────────── */
+/* Clear redundant outer padding from VS Code's built-in markdown.css so
+ * centered max-width measure owns the horizontal margins cleanly. */
+html {
+    padding: 0;
+    margin: 0;
+}
+
+body {
+    box-sizing: border-box;
+    max-width: var(--md-measure);
+    margin: 0 auto;
+    padding: clamp(28px, 4vw, 48px) clamp(20px, 5vw, 44px) 84px;
+    color: var(--md-fg);
+    font-family: var(--md-font-sans);
+    font-size: var(--markdown-font-size, 14.5px);
+    line-height: 1.72;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    line-break: strict;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+body *,
+body *::before,
+body *::after {
+    box-sizing: border-box;
+}
+
+/* Keep VS Code scroll-sync highlight markers clear of the reading edge. */
+body.showEditorSelection :not(tr, ul, ol).code-active-line:before,
+body.showEditorSelection :not(tr, ul, ol).code-line:hover:before {
+    left: -14px;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+    left: -32px;
+}
+
+/* ── Headings & section cadence ─────────────────────────────── */
+h1, h2, h3, h4, h5, h6 {
+    color: var(--md-fg);
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    font-synthesis: none;
+    scroll-margin-top: 24px;
+}
+
+/* h1: full-width tinted heading band. */
+h1 {
+    display: block;
+    width: 100%;
+    font-size: 2.05em;
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.03em;
+    margin: 0 0 0.78em;
+    padding: 0.36em 0.62em;
+    background: var(--md-h1-bg);
+    border-bottom: none;
+    border-radius: 6px;
+}
+
+/* h2: full-width tinted band starting at the heading text edge. */
+h2 {
+    display: block;
+    width: 100%;
+    font-size: 1.48em;
+    font-weight: 650;
+    line-height: 1.24;
+    letter-spacing: -0.022em;
+    margin: 2.15em 0 0.72em;
+    padding: 0.28em 0.58em;
+    background: var(--md-h2-bg);
+    border-top: none;
+    border-bottom: none;
+    border-radius: 5px;
+}
+
+h2:first-child,
+h1 + h2,
+hr + h2 {
+    margin-top: 1.35em;
+}
+
+h2:first-child {
+    margin-top: 0;
+}
+
+/* h3: background highlight tightly wrapping the text only. */
+h3 {
+    width: fit-content;
+    max-width: 100%;
+    font-size: 1.18em;
+    font-weight: 630;
+    line-height: 1.32;
+    letter-spacing: -0.014em;
+    margin: 1.65em 0 0.55em;
+    padding: 0.14em 0.45em;
+    background: var(--md-h3-bg);
+    color: var(--md-h3-fg);
+    border-radius: var(--md-radius-sm);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+h2 + h3 {
+    margin-top: 0.9em;
+}
+
+/* h4–h6: foreground color only, no background fill. */
+h4 {
+    font-size: 1.02em;
+    font-weight: 620;
+    line-height: 1.35;
+    letter-spacing: -0.008em;
+    margin: 1.45em 0 0.4em;
+    background: none;
+    color: var(--md-h4-fg);
+}
+
+h3 + h4 {
+    margin-top: 0.75em;
+}
+
+h5 {
+    font-size: 0.92em;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0;
+    background: none;
+    color: var(--md-h5-fg);
+    margin: 1.25em 0 0.35em;
+}
+
+h6 {
+    font-size: 0.85em;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+    background: none;
+    color: var(--md-h6-fg);
+    margin: 1.15em 0 0.3em;
+}
+
+/* Clear VS Code's theme-scoped heading borders so bands stay crisp. */
+body.vscode-light h1,
+body.vscode-dark h1,
+body.vscode-light h2,
+body.vscode-dark h2 {
+    border: none;
+}
+
+body.vscode-high-contrast h1,
+body.vscode-high-contrast-light h1,
+body.vscode-high-contrast h2,
+body.vscode-high-contrast-light h2,
+body.vscode-high-contrast h3,
+body.vscode-high-contrast-light h3 {
+    outline: 1px solid var(--vscode-contrastBorder, currentColor);
+}
+
+/* ── Prose, emphasis & inline links ─────────────────────────── */
+p {
+    margin: 0 0 1.05em;
+    line-height: 1.72;
+}
+
+p:last-child {
+    margin-bottom: 0;
+}
+
+strong, b {
+    font-weight: 640;
+}
+
+a {
+    color: var(--md-link);
+    text-decoration: underline;
+    text-decoration-color: var(--md-link-underline);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    transition: text-decoration-color 120ms ease, color 120ms ease;
+}
+
+a:hover {
+    color: var(--md-link-active);
+    text-decoration-color: currentColor;
+}
+
+/* External link hint (skip image-only links). */
+a[href^="http://"]:not(:has(> img:only-child))::after,
+a[href^="https://"]:not(:has(> img:only-child))::after {
+    content: "\2197";
+    display: inline-block;
+    margin-left: 0.16em;
+    font-size: 0.78em;
+    line-height: 1;
+    opacity: 0.55;
+    text-decoration: none;
+    vertical-align: 0.12em;
+}
+
+a[href^="http://"]:hover::after,
+a[href^="https://"]:hover::after {
+    opacity: 0.9;
+}
+
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+    outline: 1.5px solid var(--vscode-focusBorder, var(--md-link));
+    outline-offset: 2px;
+    border-radius: 3px;
+}
+
+sub, sup {
+    line-height: 0;
+}
+
+mark {
+    padding: 0.08em 0.28em;
+    border-radius: 3px;
+    background: color-mix(in srgb, #f5b942 28%, transparent);
+    color: inherit;
+}
+
+del, s {
+    color: var(--md-fg-muted);
+    text-decoration-color: var(--md-fg-subtle);
+}
+
+/* ── GitHub Alerts ──────────────────────────────────────────── */
+/* Match both Superset/GitHub `.markdown-alert-<type>` and competing VS Code
+ * alert extension `.markdown-alert.<type>` / `> span` markup so colors, bold
+ * titles, and icons stay accurate even when other alert plugins run first. */
+body .markdown-alert {
+    --alert-color: var(--md-alert-note);
+    --border-color: var(--alert-color);
+    margin: 1.4em 0 1.55em;
+    padding: 0.85em 1.15em;
+    border-left: 3px solid var(--alert-color);
+    border-radius: 0 6px 6px 0;
+    background: color-mix(in srgb, var(--alert-color) 7%, transparent);
+    color: var(--md-fg);
+}
+
+body .markdown-alert.markdown-alert-note,
+body .markdown-alert.note {
+    --alert-color: var(--md-alert-note);
+    --border-color: var(--md-alert-note);
+}
+
+body .markdown-alert.markdown-alert-tip,
+body .markdown-alert.tip {
+    --alert-color: var(--md-alert-tip);
+    --border-color: var(--md-alert-tip);
+}
+
+body .markdown-alert.markdown-alert-important,
+body .markdown-alert.important {
+    --alert-color: var(--md-alert-important);
+    --border-color: var(--md-alert-important);
+}
+
+body .markdown-alert.markdown-alert-warning,
+body .markdown-alert.warning {
+    --alert-color: var(--md-alert-warning);
+    --border-color: var(--md-alert-warning);
+}
+
+body .markdown-alert.markdown-alert-caution,
+body .markdown-alert.caution {
+    --alert-color: var(--md-alert-caution);
+    --border-color: var(--md-alert-caution);
+}
+
+body .markdown-alert > .markdown-alert-title,
+body .markdown-alert > span {
+    display: flex;
+    align-items: center;
+    gap: 0.48em;
+    margin: 0 0 0.4em;
+    font-size: 0.92em;
+    font-weight: 720;
+    line-height: 1.4;
+    color: var(--alert-color);
+}
+
+body .markdown-alert .markdown-alert-icon,
+body .markdown-alert .markdown-alert-icon path {
+    flex-shrink: 0;
+    color: var(--alert-color);
+    fill: var(--alert-color);
+}
+
+/* Hide any inline <svg> emitted by older bundles or competing alert plugins
+ * inside `.markdown-alert-title`, since `::before` already paints the icon. */
+body .markdown-alert > .markdown-alert-title > svg,
+body .markdown-alert > .markdown-alert-title .octicon {
+    display: none;
+}
+
+.markdown-alert > .markdown-alert-title::before {
+    content: "";
+    flex-shrink: 0;
+    width: 1.08em;
+    height: 1.08em;
+    background-color: var(--alert-color);
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    -webkit-mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
+.markdown-alert-note > .markdown-alert-title::before {
+    background-color: var(--md-alert-note);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z'/%3E%3C/svg%3E");
+}
+
+.markdown-alert-tip > .markdown-alert-title::before {
+    background-color: var(--md-alert-tip);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5c-2.363 0-4 1.69-4 3.75 0 .984.424 1.625.984 2.304l.214.253c.223.264.47.556.673.848.284.411.537.896.621 1.49a.75.75 0 0 1-1.484.211c-.04-.282-.163-.547-.37-.847a8.456 8.456 0 0 0-.542-.68c-.084-.1-.173-.205-.268-.32C3.201 7.75 2.5 6.766 2.5 5.25 2.5 2.31 4.863 0 8 0s5.5 2.31 5.5 5.25c0 1.516-.701 2.5-1.328 3.259-.095.115-.184.22-.268.319-.207.245-.383.453-.541.681-.208.3-.33.565-.37.847a.751.751 0 0 1-1.485-.212c.084-.593.337-1.078.621-1.489.203-.292.45-.584.673-.848.075-.088.147-.173.213-.253.561-.679.985-1.32.985-2.304 0-2.06-1.637-3.75-4-3.75ZM5.75 12h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5ZM6 15.25a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5a.75.75 0 0 1-.75-.75Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5c-2.363 0-4 1.69-4 3.75 0 .984.424 1.625.984 2.304l.214.253c.223.264.47.556.673.848.284.411.537.896.621 1.49a.75.75 0 0 1-1.484.211c-.04-.282-.163-.547-.37-.847a8.456 8.456 0 0 0-.542-.68c-.084-.1-.173-.205-.268-.32C3.201 7.75 2.5 6.766 2.5 5.25 2.5 2.31 4.863 0 8 0s5.5 2.31 5.5 5.25c0 1.516-.701 2.5-1.328 3.259-.095.115-.184.22-.268.319-.207.245-.383.453-.541.681-.208.3-.33.565-.37.847a.751.751 0 0 1-1.485-.212c.084-.593.337-1.078.621-1.489.203-.292.45-.584.673-.848.075-.088.147-.173.213-.253.561-.679.985-1.32.985-2.304 0-2.06-1.637-3.75-4-3.75ZM5.75 12h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5ZM6 15.25a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 0 1.5h-2.5a.75.75 0 0 1-.75-.75Z'/%3E%3C/svg%3E");
+}
+
+.markdown-alert-important > .markdown-alert-title::before {
+    background-color: var(--md-alert-important);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v9.5A1.75 1.75 0 0 1 14.25 13H8.06l-2.573 2.573A1.458 1.458 0 0 1 3 14.543V13H1.75A1.75 1.75 0 0 1 0 11.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h6.5a.25.25 0 0 0 .25-.25v-9.5a.25.25 0 0 0-.25-.25Zm7 2.25v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 9a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v9.5A1.75 1.75 0 0 1 14.25 13H8.06l-2.573 2.573A1.458 1.458 0 0 1 3 14.543V13H1.75A1.75 1.75 0 0 1 0 11.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h6.5a.25.25 0 0 0 .25-.25v-9.5a.25.25 0 0 0-.25-.25Zm7 2.25v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 9a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z'/%3E%3C/svg%3E");
+}
+
+.markdown-alert-warning > .markdown-alert-title::before {
+    background-color: var(--md-alert-warning);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z'/%3E%3C/svg%3E");
+}
+
+.markdown-alert-caution > .markdown-alert-title::before {
+    background-color: var(--md-alert-caution);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.47.22A.749.749 0 0 1 5 0h6c.199 0 .389.079.53.22l4.25 4.25c.141.14.22.331.22.53v6a.749.749 0 0 1-.22.53l-4.25 4.25A.749.749 0 0 1 11 16H5a.749.749 0 0 1-.53-.22L.22 11.53A.749.749 0 0 1 0 11V5c0-.199.079-.389.22-.53Zm.84 1.28L1.5 5.31v5.38l3.81 3.81h5.38l3.81-3.81V5.31L10.69 1.5ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Zm0 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.47.22A.749.749 0 0 1 5 0h6c.199 0 .389.079.53.22l4.25 4.25c.141.14.22.331.22.53v6a.749.749 0 0 1-.22.53l-4.25 4.25A.749.749 0 0 1 11 16H5a.749.749 0 0 1-.53-.22L.22 11.53A.749.749 0 0 1 0 11V5c0-.199.079-.389.22-.53Zm.84 1.28L1.5 5.31v5.38l3.81 3.81h5.38l3.81-3.81V5.31L10.69 1.5ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Zm0 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z'/%3E%3C/svg%3E");
+}
+
+.markdown-alert > .markdown-alert-title:last-child,
+.markdown-alert > span:last-child {
+    margin-bottom: 0;
+}
+
+.markdown-alert > :last-child {
+    margin-bottom: 0;
+}
+
+/* ── Section divider ────────────────────────────────────────── */
+hr,
+body.vscode-light hr,
+body.vscode-dark hr {
+    border: 0;
+    border-bottom: none;
+    height: 1px;
+    background: var(--md-rule);
+    margin: 2.5em 0;
+}
+
+/* ── Lists & task lists ─────────────────────────────────────── */
+ul, ol {
+    margin: 0 0 1.15em;
+    padding-left: 1.5em;
+}
+
+ul ul,
+ul ol,
+ol ul,
+ol ol {
+    margin: 0.34em 0 0.42em;
+    margin-left: -0.92em;
+    padding-left: 2.05em;
+    border-left: 1px solid var(--md-rule);
+}
+
+li {
+    margin: 0.36em 0;
+    line-height: 1.66;
+}
+
+li::marker {
+    color: var(--md-fg-subtle);
+}
+
+li > p {
+    margin-bottom: 0.45em;
+}
+
+li > p:last-child {
+    margin-bottom: 0;
+}
+
+/* Task list items */
+li.task-list-item,
+li:has(> input[type="checkbox"]),
+li:has(> p > input[type="checkbox"]) {
+    list-style: none;
+    position: relative;
+}
+
+li.task-list-item > input[type="checkbox"],
+li > input[type="checkbox"],
+li > p > input[type="checkbox"] {
+    width: 1em;
+    height: 1em;
+    margin: 0 0.5em 0 -1.35em;
+    vertical-align: -0.14em;
+    accent-color: var(--md-link);
+    cursor: pointer;
+}
+
+/* Softly dim completed tasks without hurting readability. */
+li:has(> input[type="checkbox"]:checked) > :not(ul, ol, input),
+li:has(> p > input[type="checkbox"]:checked) > p {
+    color: var(--md-fg-muted);
+}
+
+/* Visually sink fully completed task items to the bottom of their list while
+ * keeping relative order within open and done groups (works live on toggle). */
+ul:has(> li > input[type="checkbox"]),
+ul:has(> li > p > input[type="checkbox"]) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.42em;
+}
+
+ul:has(> li > input[type="checkbox"]) > li,
+ul:has(> li > p > input[type="checkbox"]) > li {
+    margin: 0;
+}
+
+ul:has(> li > input[type="checkbox"]) > li:has(> input[type="checkbox"]:checked):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+ul:has(> li > p > input[type="checkbox"]) > li:has(> p > input[type="checkbox"]:checked):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+ul:has(> li > input[type="checkbox"]) > li:has(> s):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+ul:has(> li > input[type="checkbox"]) > li:has(> del):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+ul:has(> li > p > input[type="checkbox"]) > li:has(> p > s):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))),
+ul:has(> li > p > input[type="checkbox"]) > li:has(> p > del):not(:has(input[type="checkbox"]:not(.fold-tgl):not(:checked))) {
+    order: 1;
+}
+
+/* ── Nested list folding (pure CSS, zero JS) ────────────────── */
+li:has(> .fold-ctl) {
+    position: relative;
+}
+
+.fold-ctl {
+    position: absolute;
+    left: -2.42em;
+    top: 0.28em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.05em;
+    height: 1.05em;
+    z-index: 1;
+}
+
+li:not(.task-list-item):not(:has(> input[type="checkbox"])):not(:has(> p > input[type="checkbox"])) > .fold-ctl {
+    left: -2.05em;
+}
+
+.fold-tgl {
+    display: none;
+}
+
+.fold-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    border-radius: 3px;
+    user-select: none;
+    transition: background-color 120ms ease;
+}
+
+.fold-btn:hover {
+    background: var(--md-surface-hover);
+}
+
+.fold-btn::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    opacity: 0.5;
+    transform: translateY(-1px) rotate(45deg);
+    transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.fold-btn:hover::before {
+    opacity: 0.95;
+}
+
+li:has(> .fold-ctl > .fold-tgl:checked) > .fold-ctl > .fold-btn::before {
+    transform: translateX(-1px) rotate(-45deg);
+}
+
+li:has(> .fold-ctl > .fold-tgl:checked) > ul,
+li:has(> .fold-ctl > .fold-tgl:checked) > ol {
+    display: none;
+}
+
+/* ── Blockquotes (pure `>` only — does not affect GitHub Alerts) ── */
+blockquote {
+    margin: 1.4em 0 1.55em;
+    padding: 0.72em 1.1em 0.72em 1.2em;
+    border-left: 2.5px solid var(--md-rule-accent);
+    border-radius: 0 6px 6px 0;
+    color: var(--md-fg-muted);
+    background: color-mix(in srgb, var(--md-fg) 6%, transparent);
+}
+
+blockquote > :first-child {
+    margin-top: 0;
+}
+
+blockquote > :last-child {
+    margin-bottom: 0;
+}
+
+blockquote blockquote {
+    margin: 0.8em 0 0;
+    padding: 0.55em 0.95em 0.55em 1.05em;
+    border-left-color: var(--md-rule-strong);
+    background: color-mix(in srgb, var(--md-fg) 4%, transparent);
+}
+
+/* ── Tables (full-width rounded hairline frame, no zebra fills) ── */
+.md-table-wrap {
+    margin: 1.45em 0 1.7em;
+    overflow-x: auto;
+    border: 1px solid var(--md-rule);
+    border-radius: 8px;
+    -webkit-overflow-scrolling: touch;
+}
+
+table {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+    margin: 1.45em 0 1.7em;
+    font-size: 0.92em;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums lining-nums;
+    border: 1px solid var(--md-rule);
+}
+
+.md-table-wrap > table {
+    margin: 0;
+    border: 0;
+}
+
+thead {
+    background: color-mix(in srgb, var(--md-fg) 4.5%, transparent);
+}
+
+th, td {
+    padding: 0.66em 1em;
+    border: 0;
+    text-align: left;
+    vertical-align: middle;
+    word-break: normal;
+    overflow-wrap: normal;
+}
+
+/* Prevent short identifiers and keyboard hints from shattering mid-word inside
+ * table cells; wide tables scroll smoothly inside `.md-table-wrap`. */
+td code,
+th code,
+td:has(> kbd) {
+    white-space: nowrap;
+}
+
+td :not(pre) > code {
+    padding: 0.14em 0.42em;
+    background: var(--md-code-inline-bg);
+    border-color: transparent;
+}
+
+th,
+body.vscode-light th,
+body.vscode-dark th {
+    padding-top: 0.6em;
+    padding-bottom: 0.6em;
+    font-size: 0.88em;
+    font-weight: 650;
+    letter-spacing: 0.015em;
+    color: var(--md-fg);
+    border-bottom: 1px solid var(--md-rule-strong);
+    white-space: nowrap;
+}
+
+table > tbody > tr + tr > td,
+body.vscode-light table > tbody > tr + tr > td,
+body.vscode-dark table > tbody > tr + tr > td {
+    border-top: 1px solid var(--md-rule);
+}
+
+tbody > tr {
+    transition: background-color 100ms ease;
+}
+
+tbody > tr:hover > td {
+    background: var(--md-surface-hover);
+}
+
+/* Keep aligned numeric columns crisp. */
+td[align="right"],
+th[align="right"] {
+    text-align: right;
+}
+
+td[align="center"],
+th[align="center"] {
+    text-align: center;
+}
+
+/* ── Inline code & fenced code blocks ───────────────────────── */
+code {
+    font-family: var(--md-font-mono);
+    font-variant-ligatures: none;
+}
+
+:not(pre) > code {
+    font-size: 0.86em;
+    line-height: 1.35;
+    padding: 0.14em 0.4em;
+    border-radius: var(--md-radius-sm);
+    background: var(--md-code-inline-bg);
+    border: 1px solid var(--md-rule-soft);
+    overflow-wrap: break-word;
+}
+
+pre {
+    margin: 1.35em 0 1.6em;
+    padding: 1em 1.2em;
+    border-radius: var(--md-radius-md);
+    background-color: var(--vscode-textCodeBlock-background, var(--md-surface-subtle));
+    border: 1px solid var(--md-rule);
+    line-height: 1.58;
+    overflow-x: auto;
+    tab-size: 4;
+}
+
+pre:not(.hljs) {
+    padding: 1em 1.2em;
+    border-radius: var(--md-radius-md);
+}
+
+pre[data-lang] {
+    position: relative;
+    padding-top: 2.15em;
+}
+
+pre[data-lang]::before {
+    content: attr(data-lang);
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 0.34em 0.72em;
+    border-radius: 0 calc(var(--md-radius-md) - 1px) 0 6px;
+    background: color-mix(in srgb, var(--md-h1-accent) 20%, transparent);
+    border: 0;
+    border-left: 1px solid color-mix(in srgb, var(--md-h1-accent) 42%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--md-h1-accent) 42%, transparent);
+    font-family: var(--md-font-mono);
+    font-size: 0.73em;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.05em;
+    color: var(--md-h1-accent);
+    pointer-events: none;
+    user-select: none;
+}
+
+pre.hljs code > div {
+    padding: 0;
+    background: none;
+}
+
+pre code {
+    display: block;
+    font-size: 0.875em;
+    line-height: 1.58;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--md-fg);
+    word-break: normal;
+}
+
+body.wordWrap pre code {
+    white-space: pre-wrap;
+}
+
+/* ── Keyboard shortcuts, media & disclosures ────────────────── */
+kbd {
+    display: inline-block;
+    white-space: nowrap;
+    font-family: var(--md-font-mono);
+    font-size: 0.78em;
+    line-height: 1.2;
+    padding: 0.18em 0.46em;
+    border-radius: var(--md-radius-sm);
+    border: 1px solid var(--md-rule-strong);
+    border-bottom-width: 2px;
+    background: var(--md-surface-subtle);
+    color: var(--md-fg);
+    vertical-align: 0.05em;
+}
+
+img, video {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.1em 0;
+    border-radius: 6px;
+}
+
+p > img:only-child {
+    margin: 0.5em 0;
+}
+
+/* Treat an italicized line directly following an image as a quiet caption. */
+p:has(> img:only-child) + p:has(> em:only-child),
+p > img + em,
+p > img + br + em {
+    margin-top: -0.35em;
+    font-size: 0.85em;
+    font-style: normal;
+    line-height: 1.48;
+    color: var(--md-fg-muted);
+}
+
+p:has(> img:only-child) + p > em:only-child {
+    font-style: normal;
+}
+
+details {
+    margin: 1.1em 0;
+    padding: 0.75em 0;
+    border-top: 1px solid var(--md-rule);
+    border-bottom: 1px solid var(--md-rule);
+}
+
+details + details,
+hr + details {
+    margin-top: 0;
+    border-top: none;
+}
+
+hr + details {
+    margin-top: -2.5em;
+}
+
+summary {
+    cursor: pointer;
+    font-weight: 600;
+    line-height: 1.45;
+    padding: 0.15em 0;
+    user-select: none;
+}
+
+details[open] > summary {
+    margin-bottom: 0.65em;
+}
+
+/* ── Article blocks ─────────────────────────────────────────── */
+article {
+    margin: 1.5em 0 1.75em;
+    padding: 1.15em 1.35em;
+    border: 1px solid var(--md-rule);
+    border-radius: var(--md-radius-md);
+    background: color-mix(in srgb, var(--md-fg) 2.5%, transparent);
+}
+
+article + article {
+    margin-top: 1.2em;
+}
+
+article > :first-child {
+    margin-top: 0;
+}
+
+article > :last-child {
+    margin-bottom: 0;
+}
+
+article > header {
+    margin: 0 0 0.85em;
+    padding-bottom: 0.6em;
+    border-bottom: 1px solid var(--md-rule-soft);
+}
+
+article > header > :last-child {
+    margin-bottom: 0;
+}
+
+article > footer {
+    margin: 0.95em 0 0;
+    padding-top: 0.6em;
+    border-top: 1px solid var(--md-rule-soft);
+    font-size: 0.88em;
+    color: var(--md-fg-muted);
+}
+
+article > footer > :last-child {
+    margin-bottom: 0;
+}

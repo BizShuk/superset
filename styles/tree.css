@@ -1,26 +1,46 @@
+/*
+ * Directory tree fenced block (` ```tree `) styling.
+ * Harmonized with markdown-preview.css and adapts cleanly across dark and
+ * light VS Code themes without changing the page background.
+ */
+
 .tree-block {
-    border-left: 3px solid #4ec9b0;
-    background: var(--vscode-textCodeBlock-background, #1e1e1e);
-    border-radius: 6px;
-    padding: 12px 14px;
-    line-height: 1.5;
-    font-family: var(--vscode-editor-font-family, "Fira Code", monospace);
+    --tree-accent: #4ec9b0;
+    --tree-connector: color-mix(in srgb, var(--md-fg, var(--vscode-editor-foreground, #d4d4d4)) 38%, transparent);
+    --tree-file: color-mix(in srgb, var(--md-fg, var(--vscode-editor-foreground, #d4d4d4)) 90%, transparent);
+    --tree-comment: #6a9955;
+
+    margin: 1.35em 0 1.6em;
+    padding: 1em 1.2em;
+    border: 1px solid var(--md-rule, color-mix(in srgb, currentColor 13%, transparent));
+    border-left: 2.5px solid var(--tree-accent);
+    border-radius: var(--md-radius-md, 8px);
+    background: var(--vscode-textCodeBlock-background, color-mix(in srgb, currentColor 4%, transparent));
+    line-height: 1.62;
+    font-size: 0.88em;
+    font-family: var(--md-font-mono, var(--vscode-editor-font-family, "SF Mono", Menlo, monospace));
+    overflow-x: auto;
+}
+
+body.vscode-light .tree-block {
+    --tree-accent: #0f766e;
+    --tree-comment: #3d7a37;
 }
 
 .tree-block .tree-connector {
-    color: #6a737d;
+    color: var(--tree-connector);
 }
 
 .tree-block .tree-dir {
-    color: #4ec9b0;
+    color: var(--tree-accent);
     font-weight: 600;
 }
 
 .tree-block .tree-file {
-    color: #d4d4d4;
+    color: var(--tree-file);
 }
 
 .tree-block .tree-comment {
-    color: #6a9955;
+    color: var(--tree-comment);
     font-style: italic;
 }

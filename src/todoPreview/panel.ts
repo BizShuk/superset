@@ -9,7 +9,11 @@ import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { resolveTodoLink } from "../todoEngine/linkUtils";
 import { scanWorkspaceTodoDirs } from "../todoEngine/workspaceScanner";
-import { buildTodoPanelHtml, type TodoPanelFilters } from "./panelHtml";
+import {
+    buildTodoPanelHtml,
+    rewriteImageSrcs,
+    type TodoPanelFilters,
+} from "./panelHtml";
 import { TODO_FILE_NAME } from "./toggle";
 
 export const TODO_PREVIEW_VIEW_ID = "superset.todoPreview";
@@ -178,12 +182,39 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             return;
         }
         this.file = file;
+        const stylesUri = vscode.Uri.joinPath(this.ctx.extensionUri, "styles");
+        view.webview.options = {
+            enableScripts: true,
+            localResourceRoots: file
+                ? [stylesUri, vscode.Uri.file(path.dirname(file))]
+                : [stylesUri],
+        };
+        const renderedBody = file
+            ? rewriteImageSrcs(body, (src) => {
+                  const target = src.replace(/#.*$/, "");
+                  return view.webview
+                      .asWebviewUri(
+                          vscode.Uri.file(
+                              path.resolve(
+                                  path.dirname(file),
+                                  decodeURIComponent(target)
+                              )
+                          )
+                      )
+                      .toString();
+              })
+            : body;
         view.description = file ? this.relative(file) : undefined;
         view.webview.html = buildTodoPanelHtml({
-            body,
+            body: renderedBody,
             cspSource: view.webview.cspSource,
             nonce: randomBytes(16).toString("hex"),
-            styleUris: ["tree.css", "todo-preview.css", "todo-panel.css"].map(
+            styleUris: [
+                "markdown-preview.css",
+                "tree.css",
+                "todo-preview.css",
+                "todo-panel.css",
+            ].map(
                 (name) =>
                     view.webview
                         .asWebviewUri(
