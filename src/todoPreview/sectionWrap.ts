@@ -81,13 +81,22 @@ export function wrapSections(
     out.push(html('<div class="todo-preview">'));
     out.push(html(FILTER_BAR));
 
-    let inSection = false;
+    const openLevels: number[] = [];
     let counter = 0;
 
     for (let i = 0; i < tokens.length; i++) {
         const tok = tokens[i];
         if (tok.type === "heading_open") {
-            if (inSection) out.push(html("</div></section>"));
+            const level = Number(tok.tag.slice(1)) || 1;
+            // Close every open section at the same or deeper level so sub-headings
+            // stay nested inside their parent's `.sec-body` and fold together.
+            while (
+                openLevels.length > 0 &&
+                openLevels[openLevels.length - 1]! >= level
+            ) {
+                openLevels.pop();
+                out.push(html("</div></section>"));
+            }
             counter++;
             const id = `sec-${counter}`;
             const inline = tokens[i + 1];
@@ -115,14 +124,17 @@ export function wrapSections(
             }
             if (j < tokens.length) out.push(tokens[j]); // heading_close
             out.push(html('</label><div class="sec-body">'));
-            inSection = true;
+            openLevels.push(level);
             i = j;
             continue;
         }
         out.push(tok);
     }
 
-    if (inSection) out.push(html("</div></section>"));
+    while (openLevels.length > 0) {
+        openLevels.pop();
+        out.push(html("</div></section>"));
+    }
     out.push(html("</div>"));
     return out;
 }

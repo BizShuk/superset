@@ -14,17 +14,14 @@ describe("renderDiagnosticsMarkdown", () => {
             terminalCount: 5,
             unseenTerminalCount: 2,
             mDNSServiceCount: 12,
-            todoItemCount: 30,
-            activePluginIds: ["terminals", "mdns", "todo"],
+            activePluginIds: ["terminals", "mdns"],
         };
         const md = renderDiagnosticsMarkdown(snap);
         expect(md).toContain("# Superset Diagnostics");
         expect(md).toContain("| Tracked terminals | 5 |");
         expect(md).toContain("| mDNS services | 12 |");
-        expect(md).toContain("| TODO tasks (active workspace) | 30 |");
         expect(md).toContain("- terminals");
         expect(md).toContain("- mdns");
-        expect(md).toContain("- todo");
     });
 
     it("reports zero active plugins gracefully", () => {
@@ -33,7 +30,6 @@ describe("renderDiagnosticsMarkdown", () => {
             terminalCount: 0,
             unseenTerminalCount: 0,
             mDNSServiceCount: 0,
-            todoItemCount: 0,
             activePluginIds: [],
         });
         expect(md).toContain("No plugins currently active");
@@ -45,7 +41,6 @@ describe("renderDiagnosticsMarkdown", () => {
             terminalCount: undefined,
             unseenTerminalCount: 0,
             mDNSServiceCount: undefined,
-            todoItemCount: 0,
             activePluginIds: [],
         });
 

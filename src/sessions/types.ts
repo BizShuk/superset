@@ -1,42 +1,28 @@
-// Domain types for the Sessions panel — the read-only mirror of the
-// `sessiond` on-disk contract (`sessiond/internal/model/session.go`).
-//
-// One session = one append-only JSONL file:
-//   <dataDir>/sessions/<%2F-encoded-workspace>/<session_id>.jsonl
-// line 1 = `meta`, every later line = `turn`.
-//
-// The extension only ever READS this. Parsing is defensive: an unknown
-// `type`, a truncated tail line, or a future `schema_version` must
-// degrade to "show what we can", never throw.
-
-export const SESSIONS_SCHEMA_VERSION = 1;
+// Domain types for the Sessions panel — unified read-only model parsed
+// directly from each local agent CLI's native session folder (filtered by
+// the active project's cwd).
 
 export type SessionAgent = "claude" | "codex" | "grok" | "antigravity";
 
-/** How to bring a session back to life. */
+/** How to resume a session in a terminal. */
 export interface SessionResume {
     readonly kind: string; // "terminal"
     readonly command: string;
     readonly cwd: string;
 }
 
-/** First JSONL line. Written once by the Go ingestor. */
+/** Unified metadata shared by every supported agent session. */
 export interface SessionMeta {
     readonly type: "meta";
-    readonly agent: string;
+    readonly agent: SessionAgent;
     readonly session_id: string;
     readonly workspace_path: string;
     readonly title: string;
     readonly resume?: SessionResume;
     readonly created_at: string;
-    readonly schema_version: number;
 }
 
-/**
- * Optional per-turn tool record. Additive to schema v1 — the Go side
- * writes it with `omitempty`, so older files simply have no `tools`
- * key and render as a turn without H3 sections.
- */
+/** Optional per-turn tool invocation shown under a round in Markdown preview. */
 export interface SessionToolCall {
     readonly name: string;
     readonly input?: string;
@@ -45,60 +31,48 @@ export interface SessionToolCall {
     readonly duration_ms?: number;
 }
 
-/** Every JSONL line after the first. */
+/** One user prompt / assistant response round. */
 export interface SessionTurn {
     readonly type: "turn";
     readonly index: number;
-    readonly turn_id?: string;
     readonly event: string;
     readonly user: string;
     readonly summary: string;
-    readonly source: string; // heuristic | llm | native
+    readonly source: string; // native
     readonly status: string; // ok | error
     readonly at: string;
     readonly tools?: readonly SessionToolCall[];
 }
 
-export interface SessionProject {
-    /** Canonical workspace path decoded from the store bucket name. */
-    readonly projectPath: string;
+/** Sessions grouped under one local calendar date (`YYYY-MM-DD`). */
+export interface SessionDateGroup {
+    /** Local calendar date key, e.g. `2026-12-25`. */
+    readonly dateKey: string;
+    /** Sessions active on that date, newest first. */
     readonly sessions: readonly SessionSummary[];
 }
 
 /**
- * What a session row needs, and nothing else.
- *
- * The panel shows a title, an agent icon, a size, a turn count and an age —
- * none of which require the turns themselves. Keeping only this in the store's
- * cache is the difference between a footprint set by the number of sessions on
- * disk and one set by their total transcript bytes: every turn carries the
- * user text, the summary and each tool call's input and result, so a retained
- * {@link SessionRecord} per file grows without bound as agents keep writing.
- * Turn content is read on demand by the Markdown renderer and dropped again.
+ * Lightweight summary retained in cache for Tree View rows. Full turns are
+ * parsed on demand by the Markdown preview renderer and never cached.
  */
 export interface SessionSummary {
     readonly meta: SessionMeta;
-    /** Number of turns, in place of the turns. */
     readonly turnCount: number;
-    /** Absolute path of the backing `.jsonl`. */
+    /** Backing file path on disk (opened by Open Source and preview URI). */
     readonly filePath: string;
-    /** Byte size on disk — surfaced as the dim row description. */
     readonly sizeBytes: number;
-    /** Newest of (last turn `at`, file mtime) as epoch millis. */
+    /** Last known session activity timestamp in epoch milliseconds. */
     readonly lastActiveMs: number;
-    /** Lines that failed to parse. Non-zero means drift worth showing. */
+    /** Lines skipped due to parse failure. */
     readonly malformedLines: number;
 }
 
 export interface SessionRecord {
     readonly meta: SessionMeta;
     readonly turns: readonly SessionTurn[];
-    /** Absolute path of the backing `.jsonl`. */
     readonly filePath: string;
-    /** Byte size on disk — surfaced as the dim row description. */
     readonly sizeBytes: number;
-    /** Newest of (last turn `at`, file mtime) as epoch millis. */
     readonly lastActiveMs: number;
-    /** Lines that failed to parse. Non-zero means drift worth showing. */
     readonly malformedLines: number;
 }

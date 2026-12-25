@@ -1,13 +1,13 @@
 // vscode-bound TreeDataProvider for the Sessions panel.
 //
-// Two-level tree: session-bearing projects under the current workspace, then
-// each project's sessions. Clicking a session opens its rendered Markdown.
+// Two-level tree: local date groups (`YYYY-MM-DD`, collapsed by default),
+// then each date's agent sessions for the active workspace `cwd`.
 
-import * as path from "path";
 import * as vscode from "vscode";
+import { DEFAULT_MAX_AGE_DAYS } from "./agentSources";
 import { SessionStore } from "./store";
 import { buildSessionRow } from "./treeSpec";
-import type { SessionProject, SessionSummary } from "./types";
+import type { SessionDateGroup, SessionSummary } from "./types";
 
 export const SESSION_CONTEXT_VALUE = "supersetSession";
 
@@ -17,9 +17,8 @@ export {
     sessionPathFromDocUri,
 } from "./docUri";
 
-/** A project group, session row, or the placeholder shown on an empty store. */
 export type SessionsElement =
-    | { readonly kind: "project"; readonly project: SessionProject }
+    | { readonly kind: "date"; readonly group: SessionDateGroup }
     | { readonly kind: "session"; readonly record: SessionSummary }
     | { readonly kind: "empty" };
 
@@ -32,19 +31,19 @@ export class SessionsTreeProvider
     readonly onDidChangeTreeData = this.emitter.event;
 
     private watcher?: { dispose(): void };
-    private projects: SessionProject[] = [];
+    private groups: SessionDateGroup[] = [];
 
     constructor(
         private readonly workspaceFolder: string,
-        private readonly store: SessionStore
+        private readonly store: SessionStore,
+        private readonly getMaxAgeDays: () => number = () => DEFAULT_MAX_AGE_DAYS
     ) {}
 
     start(): void {
         if (this.watcher) return;
         this.reload();
-        this.watcher = this.store.watch(
-            this.workspaceFolder,
-            () => this.refresh()
+        this.watcher = this.store.watch(this.workspaceFolder, () =>
+            this.refresh()
         );
     }
 
@@ -72,37 +71,34 @@ export class SessionsTreeProvider
     }
 
     private reload(): void {
-        this.projects = this.store.listSessionProjects(this.workspaceFolder);
+        this.groups = this.store.listSessionsByDate(
+            this.workspaceFolder,
+            this.getMaxAgeDays()
+        );
     }
 
     getTreeItem(element: SessionsElement): vscode.TreeItem {
         if (element.kind === "empty") {
+            const days = this.getMaxAgeDays();
             const item = new vscode.TreeItem(
-                "尚無 session 記錄",
+                `尚無最近 ${days} 天的 session 記錄`,
                 vscode.TreeItemCollapsibleState.None
             );
-            item.description = "點擊產生 sample 資料";
-            item.iconPath = new vscode.ThemeIcon("beaker");
-            item.command = {
-                command: "superset.sessionsSeedSample",
-                title: "Seed sample sessions",
-            };
+            item.description = this.workspaceFolder;
+            item.iconPath = new vscode.ThemeIcon("calendar");
             return item;
         }
 
-        if (element.kind === "project") {
-            const { projectPath, sessions } = element.project;
-            const relative = path.relative(this.workspaceFolder, projectPath);
-            const label = relative || path.basename(projectPath);
+        if (element.kind === "date") {
+            const { dateKey, sessions } = element.group;
             const item = new vscode.TreeItem(
-                label,
+                dateKey,
                 vscode.TreeItemCollapsibleState.Collapsed
             );
             item.description = `${sessions.length} session${
                 sessions.length === 1 ? "" : "s"
             }`;
-            item.tooltip = projectPath;
-            item.iconPath = new vscode.ThemeIcon("folder");
+            item.iconPath = new vscode.ThemeIcon("calendar");
             return item;
         }
 
@@ -124,17 +120,17 @@ export class SessionsTreeProvider
     }
 
     getChildren(element?: SessionsElement): SessionsElement[] {
-        if (element?.kind === "project") {
-            return element.project.sessions.map((record) => ({
+        if (element?.kind === "date") {
+            return element.group.sessions.map((record) => ({
                 kind: "session" as const,
                 record,
             }));
         }
         if (element) return [];
-        if (this.projects.length === 0) return [{ kind: "empty" }];
-        return this.projects.map((project) => ({
-            kind: "project" as const,
-            project,
+        if (this.groups.length === 0) return [{ kind: "empty" }];
+        return this.groups.map((group) => ({
+            kind: "date" as const,
+            group,
         }));
     }
 }

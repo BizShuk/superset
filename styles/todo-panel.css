@@ -38,7 +38,11 @@ body.todo-panel {
 }
 
 .todo-panel .todo-preview .sec-body {
-    padding: 0.35em 0 0.15em 1.25em;
+    padding: 0.35em 0 0.15em 0;
+}
+
+.todo-panel .todo-preview .sec-body > :not(.sec) {
+    margin-left: 1.25em;
 }
 
 .todo-panel ul,
@@ -71,4 +75,50 @@ body.todo-panel {
 
 .todo-panel article {
     padding: 0.85em 1em;
+}
+
+body.todo-panel .todo-preview:has(#theme-alt:checked) {
+    padding: 0;
+    border-radius: 0;
+}
+
+body.todo-panel:has(#theme-alt:checked) {
+    background: #fbf6e6;
+}
+
+body.vscode-light.todo-panel:has(#theme-alt:checked) {
+    background: #1e1e1e;
+}
+
+/* Optional no-wrap mode toggled from the View Title button. */
+body.todo-panel.no-wrap {
+    overflow-x: auto;
+    overflow-wrap: normal;
+}
+
+body.todo-panel.no-wrap .todo-preview p,
+body.todo-panel.no-wrap .todo-preview li,
+body.todo-panel.no-wrap .todo-preview .sec-head > h1,
+body.todo-panel.no-wrap .todo-preview .sec-head > h2,
+body.todo-panel.no-wrap .todo-preview .sec-head > h3,
+body.todo-panel.no-wrap .todo-preview .sec-head > h4,
+body.todo-panel.no-wrap .todo-preview .sec-head > h5,
+body.todo-panel.no-wrap .todo-preview .sec-head > h6 {
+    white-space: nowrap;
+}
+
+body.todo-panel.no-wrap .todo-preview .plan-brief-body {
+    white-space: normal;
+}
+
+/* Keyboard navigation cursor inside the TODO Preview webview. */
+body.todo-panel:focus {
+    outline: none;
+}
+
+.todo-panel .todo-preview .kb-focus {
+    outline: 1px solid color-mix(in srgb, var(--md-link, #58a6ff) 45%, transparent);
+    outline-offset: 2px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--md-link, #58a6ff) 5%, transparent);
 }

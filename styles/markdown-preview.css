@@ -53,6 +53,10 @@ body {
     --md-prio-p1-bg: color-mix(in srgb, #d29922 18%, transparent);
     --md-prio-p2-fg: #79c0ff;
     --md-prio-p2-bg: color-mix(in srgb, #58a6ff 16%, transparent);
+    --md-prio-p3-fg: #39c5cf;
+    --md-prio-p3-bg: color-mix(in srgb, #39c5cf 15%, transparent);
+    --md-prio-p4-fg: #9ca3af;
+    --md-prio-p4-bg: color-mix(in srgb, #9ca3af 16%, transparent);
 
     --md-measure: min(860px, 72ch);
     --md-radius-sm: 4px;
@@ -92,6 +96,10 @@ body.vscode-light {
     --md-prio-p1-bg: color-mix(in srgb, #9a6700 12%, transparent);
     --md-prio-p2-fg: #0969da;
     --md-prio-p2-bg: color-mix(in srgb, #0969da 10%, transparent);
+    --md-prio-p3-fg: #0f766e;
+    --md-prio-p3-bg: color-mix(in srgb, #0f766e 10%, transparent);
+    --md-prio-p4-fg: #57606a;
+    --md-prio-p4-bg: color-mix(in srgb, #57606a 11%, transparent);
 }
 
 /* High-contrast themes preserve explicit crisp rules. */

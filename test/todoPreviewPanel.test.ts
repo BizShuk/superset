@@ -49,6 +49,7 @@ function fakeView() {
     return {
         visible: true,
         description: undefined as string | undefined,
+        badge: undefined as { value: number; tooltip: string } | undefined,
         webview: {
             html: "",
             postMessage: vi.fn(),
@@ -99,6 +100,21 @@ describe("TodoPreviewPanel", () => {
         resolve();
         await shows("<main>ROOT</main>");
         expect(view.description).toBe("README.todo");
+        expect(view.badge).toBeUndefined();
+    });
+
+    it("shows the unfinished P0–P2 task count on the view icon badge", async () => {
+        await writeFile(
+            path.join(root, "README.todo"),
+            "# TODO\n- [ ] [P0] [bug] one\n- [x] [P2] [chore] done\n- [ ] [P1] [feature] two\n- [ ] [P3] [docs] low\n- [ ] [P4] [chore] backlog\n"
+        );
+        resolve();
+        await vi.waitFor(() =>
+            expect(view.badge).toEqual({
+                value: 2,
+                tooltip: "2 unfinished P0–P2 tasks",
+            })
+        );
     });
 
     it("prefers the unsaved text of an open document", async () => {
@@ -136,6 +152,53 @@ describe("TodoPreviewPanel", () => {
         );
     });
 
+    it("cycles the focused task priority on cyclePriority message and updates badge", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n- [ ] [P2] [feature] upgrade me\n"
+        );
+        resolve();
+        await vi.waitFor(() => expect(view.badge?.value).toBe(1));
+
+        await view.send({
+            type: "cyclePriority",
+            taskIndex: 0,
+            expectedPriority: "P2",
+        });
+
+        expect(readFileSync(todoPath, "utf8")).toContain(
+            "- [ ] [P3] [feature] upgrade me"
+        );
+        await vi.waitFor(() => expect(view.badge).toBeUndefined());
+    });
+
+    it("prompts with h2 sections and moves the focused task on moveTaskPrompt", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(
+            todoPath,
+            "# TODO\n\n## Alpha\n\n- [ ] [P1] [feature] move me\n\n## Archive\n\n"
+        );
+        resolve();
+        await vi.waitFor(() => expect(view.badge?.value).toBe(1));
+
+        showQuickPick.mockResolvedValueOnce({ label: "Archive" });
+        await view.send({
+            type: "moveTaskPrompt",
+            taskIndex: 0,
+            expectedPriority: "P1",
+        });
+
+        expect(showQuickPick).toHaveBeenCalledWith(
+            [{ label: "Alpha" }, { label: "Archive" }],
+            { placeHolder: "Move task to section (## ...)" }
+        );
+        expect(readFileSync(todoPath, "utf8")).toContain(
+            "## Archive\n\n- [ ] [P1] [feature] move me"
+        );
+        await vi.waitFor(() => expect(view.badge).toBeUndefined());
+    });
+
     it("resolves relative links against the README.todo folder", async () => {
         resolve();
         await shows("ROOT");
@@ -152,15 +215,31 @@ describe("TodoPreviewPanel", () => {
         panel.setFilters({ hideDone: false });
         expect(view.webview.postMessage).toHaveBeenCalledWith({
             type: "filters",
-            filters: { hideDone: false, foldAll: false },
+            filters: { hideDone: false, foldAll: false, themeAlt: false, wrap: true },
         });
         expect(executeCommand).toHaveBeenCalledWith(
             "setContext",
             "superset.todoPreview.hideDone",
             false
         );
+        panel.setFilters({ themeAlt: true, wrap: false });
+        expect(executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.todoPreview.themeAlt",
+            true
+        );
+        expect(executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.todoPreview.wrap",
+            false
+        );
         view.setVisible(true);
         await shows("&quot;hideDone&quot;:false");
+        await shows("&quot;themeAlt&quot;:true,&quot;wrap&quot;:false");
+        expect(view.webview.html).toContain('tabindex="-1"');
+        expect(view.webview.html).toContain("ArrowDown");
+        expect(view.webview.html).toContain(".fold-tgl");
+        expect(view.webview.html).toContain("focusFirstH1");
     });
 
     it("toggles between focusing the view and closing the side bar", async () => {
@@ -218,6 +297,10 @@ describe("TODO Preview manifest", () => {
             "superset.todoPreviewHideDone",
             "superset.todoPreviewFoldAll",
             "superset.todoPreviewUnfoldAll",
+            "superset.todoPreviewThemeAlt",
+            "superset.todoPreviewThemeDefault",
+            "superset.todoPreviewNoWrap",
+            "superset.todoPreviewWrap",
         ]);
     });
 

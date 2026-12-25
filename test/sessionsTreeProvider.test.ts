@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,8 +30,9 @@ vi.mock("vscode", () => {
     };
 });
 
+import { encodeClaudeProject } from "../src/sessions/agentSources";
 import { SessionsTreeProvider } from "../src/sessions/sessionsTreeProvider";
-import { SessionStore, workspaceSessionsDir } from "../src/sessions/store";
+import { SessionStore } from "../src/sessions/store";
 
 const roots: string[] = [];
 
@@ -41,96 +42,95 @@ afterEach(() => {
     }
 });
 
-function writeSession(dataRoot: string, projectPath: string, id: string): void {
-    const dir = workspaceSessionsDir(projectPath, dataRoot);
+function writeClaudeSession(
+    home: string,
+    cwd: string,
+    id: string,
+    iso: string
+): void {
+    const dir = path.join(home, ".claude", "projects", encodeClaudeProject(cwd));
     mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${id}.jsonl`);
     writeFileSync(
-        path.join(dir, `${id}.jsonl`),
-        [
-            JSON.stringify({
-                type: "meta",
-                agent: "claude",
-                session_id: id,
-                workspace_path: projectPath,
-                title: id,
-                created_at: "2026-07-20T10:00:00.000Z",
-                schema_version: 1,
-            }),
-            JSON.stringify({
-                type: "turn",
-                index: 1,
-                event: "Stop",
-                user: "prompt",
-                summary: "summary",
-                source: "llm",
-                status: "ok",
-                at: "2026-07-20T10:01:00.000Z",
-            }),
-        ].join("\n") + "\n"
+        file,
+        JSON.stringify({
+            type: "user",
+            sessionId: id,
+            cwd,
+            timestamp: iso,
+            message: { role: "user", content: `Prompt ${id}` },
+        }) + "\n"
     );
+    const t = new Date(iso);
+    utimesSync(file, t, t);
 }
 
-describe("SessionsTreeProvider project grouping", () => {
-    it("renders project groups with session children", () => {
-        const dataRoot = mkdtempSync(path.join(tmpdir(), "sessions-tree-"));
-        roots.push(dataRoot);
-        const workspace = "/workspace/utils";
-        writeSession(dataRoot, workspace, "root-session");
-        writeSession(dataRoot, path.join(workspace, "apps", "api"), "api-session");
-        writeSession(dataRoot, path.join(workspace, "packages", "api"), "pkg-session");
+describe("SessionsTreeProvider date grouping", () => {
+    it("groups sessions by local date with every date collapsed by default", () => {
+        const home = mkdtempSync(path.join(tmpdir(), "sessions-tree-"));
+        roots.push(home);
+        const workspace = "/workspace/demo";
+        const now = new Date();
+        const today = new Date(now.getTime() - 3_600_000).toISOString();
+        const lastWeek = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+
+        writeClaudeSession(home, workspace, "s1", today);
+        writeClaudeSession(home, workspace, "s2", today);
+        writeClaudeSession(home, workspace, "s3", lastWeek);
 
         const provider = new SessionsTreeProvider(
             workspace,
-            new SessionStore(() => dataRoot)
+            new SessionStore(() => home),
+            () => 90
         );
         provider.refresh();
-        const projects = provider.getChildren();
+        const groups = provider.getChildren();
 
-        expect(projects.map((element) => element.kind)).toEqual([
-            "project",
-            "project",
-            "project",
-        ]);
-        expect(projects.map((element) => provider.getTreeItem(element).label)).toEqual([
-            "utils",
-            "apps/api",
-            "packages/api",
-        ]);
-        expect(provider.getChildren(projects[1])).toHaveLength(1);
-        expect(provider.getChildren(projects[1])[0].kind).toBe("session");
-        expect(provider.getTreeItem(projects[1]).description).toBe("1 session");
+        expect(groups.map((e) => e.kind)).toEqual(["date", "date"]);
+        for (const group of groups) {
+            const item = provider.getTreeItem(group);
+            expect(item.collapsibleState).toBe(1); // Collapsed
+        }
+        expect(provider.getTreeItem(groups[0]!).description).toBe("2 sessions");
+        expect(provider.getTreeItem(groups[1]!).description).toBe("1 session");
+        expect(provider.getChildren(groups[0]!)).toHaveLength(2);
+        expect(provider.getChildren(groups[0]!)[0]!.kind).toBe("session");
     });
 
-    it("keeps the global empty placeholder when no project has sessions", () => {
-        const dataRoot = mkdtempSync(path.join(tmpdir(), "sessions-tree-empty-"));
-        roots.push(dataRoot);
+    it("shows a clean empty state with the active day window", () => {
+        const home = mkdtempSync(path.join(tmpdir(), "sessions-tree-empty-"));
+        roots.push(home);
         const provider = new SessionsTreeProvider(
-            "/workspace/utils",
-            new SessionStore(() => dataRoot)
+            "/workspace/demo",
+            new SessionStore(() => home),
+            () => 90
         );
 
         provider.refresh();
-
-        expect(provider.getChildren()).toEqual([{ kind: "empty" }]);
+        const children = provider.getChildren();
+        expect(children).toEqual([{ kind: "empty" }]);
+        expect(provider.getTreeItem(children[0]!).label).toContain("90 天");
     });
 
     it("loads only while visible and retains the last snapshot when hidden", () => {
-        const dataRoot = mkdtempSync(path.join(tmpdir(), "sessions-visible-"));
-        roots.push(dataRoot);
+        const home = mkdtempSync(path.join(tmpdir(), "sessions-visible-"));
+        roots.push(home);
         const workspace = "/workspace/visible";
-        writeSession(dataRoot, workspace, "visible-session");
+        writeClaudeSession(home, workspace, "v1", new Date().toISOString());
+
         const provider = new SessionsTreeProvider(
             workspace,
-            new SessionStore(() => dataRoot)
+            new SessionStore(() => home),
+            () => 90
         );
 
         expect(provider.getChildren()).toEqual([{ kind: "empty" }]);
 
         provider.setVisible(true);
-        expect(provider.getChildren()[0].kind).toBe("project");
+        expect(provider.getChildren()[0]!.kind).toBe("date");
 
         provider.setVisible(false);
-        expect(provider.getChildren()[0].kind).toBe("project");
+        expect(provider.getChildren()[0]!.kind).toBe("date");
 
         provider.dispose();
     });

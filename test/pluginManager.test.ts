@@ -234,7 +234,7 @@ describe("PluginManager", () => {
             activate: (ctx: PluginContext) => {
                 ctx.registerDiagnosticsProvider(() => ({
                     terminalCount: 3,
-                    todoItemCount: 7,
+                    mDNSServiceCount: 7,
                 }));
             },
         });
@@ -244,7 +244,7 @@ describe("PluginManager", () => {
         const snapshot = mgr.getRuntimeDiagnostics();
         expect(snapshot).toEqual({
             activePluginIds: ["runtime"],
-            metrics: { terminalCount: 3, todoItemCount: 7 },
+            metrics: { terminalCount: 3, mDNSServiceCount: 7 },
         });
     });
 

@@ -109,6 +109,31 @@ describe("wrapSections", () => {
         expect(closes).toBe(3);
     });
 
+    it("nests sub-headings inside parent .sec-body so folding cascades", () => {
+        const tokens = [
+            ...heading("h1", "TODO"),
+            ...heading("h3", "Misc / Bugs"),
+            para("m1"),
+            ...heading("h2", "Feature"),
+            ...heading("h3", "Sub"),
+            para("s1"),
+            ...heading("h2", "Archive"),
+        ];
+        const html = htmlOf(wrapSections(tokens, make));
+        const opens = (html.match(/<section/g) ?? []).length;
+        const closes = (html.match(/<\/section>/g) ?? []).length;
+        expect(opens).toBe(5);
+        expect(closes).toBe(5);
+        // Misc / Bugs closes before Feature opens; Sub closes before Archive opens;
+        // Feature and Archive stay nested inside TODO.
+        expect(html.indexOf('data-title="Misc / Bugs"')).toBeLessThan(
+            html.indexOf('data-title="Feature"')
+        );
+        expect(html.endsWith("</div></section></div></section></div>")).toBe(
+            true
+        );
+    });
+
     it("escapes quotes/brackets in the data-title", () => {
         const out = wrapSections(heading("h1", "TODO").concat(heading("h2", 'A"<b>')), make);
         const html = htmlOf(out);

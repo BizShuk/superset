@@ -14,7 +14,6 @@ import { todoPreviewPlugin } from "./todoPreview/plugin";
 import { terminalsPlugin } from "./terminals/plugin";
 import { mdnsPlugin } from "./mdns/plugin";
 import { topologyPlugin } from "./topology/plugin";
-import { todoPlugin } from "./todo/plugin";
 import { sessionsPlugin } from "./sessions/plugin";
 import { gitPlugin } from "./git/plugin";
 import { diskUsagePlugin } from "./diskUsage/plugin";
@@ -96,7 +95,6 @@ export async function activate(
         mdnsPlugin,
         topologyPlugin,
         sessionsPlugin,
-        todoPlugin,
         gitPlugin,
         diskUsagePlugin,
         cliLauncherPlugin,

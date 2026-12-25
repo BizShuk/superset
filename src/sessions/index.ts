@@ -1,23 +1,14 @@
-// Sessions feature — consumer of the `sessiond` JSONL store.
-//
-// Layer 1: a TreeView grouping sessions by the current workspace root and
-//          descendant workspace paths recorded by sessiond.
-// Layer 2: clicking a session opens it rendered as Markdown in the editor.
-//
-// The extension never edits session content. The sample-data command writes
-// fixtures, while the explicit Delete command removes a selected backing file.
+// Sessions feature — reads each local agent CLI's native session folder
+// directly (filtered by the active workspace `cwd`), grouped and collapsed
+// by date within a configurable day window (default 90 days).
 
 import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { registerViewVisibility } from "../plugin/viewVisibility";
+import { DEFAULT_MAX_AGE_DAYS } from "./agentSources";
 import { renderSessionMarkdown } from "./markdown";
 import { ensureMarkdownDocument } from "./openSummary";
-import {
-    clearSampleSessions,
-    sampleCoverage,
-    seedSampleSessions,
-} from "./sampleData";
-import { SessionStore, workspaceSessionsDir } from "./store";
+import { SessionStore } from "./store";
 import {
     SESSION_DOC_SCHEME,
     sessionDocUri,
@@ -28,46 +19,33 @@ import {
 
 const VIEW_ID = "superset.sessions";
 
-export function register(ctx: PluginContext): void {
-    const dataDirOverride = () =>
-        vscode.workspace
-            .getConfiguration("superset")
-            .get<string>("sessions.dataDir") || undefined;
+function readMaxAgeDays(): number {
+    const raw = vscode.workspace
+        .getConfiguration("superset.sessions")
+        .get<number>("maxAgeDays", DEFAULT_MAX_AGE_DAYS);
+    return Number.isFinite(raw) && raw >= 1
+        ? Math.min(3650, Math.floor(raw))
+        : DEFAULT_MAX_AGE_DAYS;
+}
 
-    const sessionStore = new SessionStore(dataDirOverride);
+export function register(ctx: PluginContext): void {
+    const sessionStore = new SessionStore();
     const provider = new SessionsTreeProvider(
         ctx.workspaceFolder,
-        sessionStore
+        sessionStore,
+        readMaxAgeDays
     );
 
     const view = vscode.window.createTreeView(VIEW_ID, {
         treeDataProvider: provider,
     });
 
-    // Report active view for panel-layout persistence (same contract as the
-    // TODO / mDNS panels).
-    const visibilitySub = registerViewVisibility(
-        view,
-        (visible) => provider.setVisible(visible)
+    const visibilitySub = registerViewVisibility(view, (visible) =>
+        provider.setVisible(visible)
     );
 
-    ctx.registerTreeView(
-        VIEW_ID,
-        view,
-        provider
-    );
+    ctx.registerTreeView(VIEW_ID, view, provider);
 
-    // ── Layer 2: virtual markdown document (preview) ─────────────────
-    // `superset-session:/<session-file>.jsonl` renders the backing JSONL on
-    // demand, so the document always reflects the file's current content and
-    // can be refreshed in place when the ingestor appends a turn.
-    //
-    // `markdown.showPreview` keys on language id rather than the path
-    // extension; for the virtual scheme the document opens as jsonl, so we
-    // must promote it to markdown before the preview extension will pick it
-    // up. `setTextDocumentLanguage` closes the original doc and returns its
-    // replacement — we feed that to the preview command so the webview is
-    // attached to the markdown-typed document.
     const docChange = new vscode.EventEmitter<vscode.Uri>();
     const docProvider: vscode.TextDocumentContentProvider = {
         onDidChange: docChange.event,
@@ -90,14 +68,16 @@ export function register(ctx: PluginContext): void {
 
     const refreshAll = () => {
         provider.refresh();
-        // Re-render any open summary documents (editor or markdown preview)
-        // so an appended turn shows up without the user reopening the view.
-        // The markdown preview webview subscribes to the content provider's
-        // onDidChange, so firing the event here is what triggers re-render.
         for (const doc of vscode.workspace.textDocuments) {
             if (doc.uri.scheme === SESSION_DOC_SCHEME) docChange.fire(doc.uri);
         }
     };
+
+    const configSub = vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("superset.sessions.maxAgeDays")) {
+            refreshAll();
+        }
+    });
 
     const commands: vscode.Disposable[] = [
         vscode.commands.registerCommand("superset.sessionsRefresh", refreshAll),
@@ -107,10 +87,6 @@ export function register(ctx: PluginContext): void {
             async (element?: SessionsElement) => {
                 const record = asSession(element);
                 if (!record) return;
-                // `Uri.from` is required, not cosmetic: `openTextDocument` is
-                // overloaded on `Uri | {language, content}` and a plain
-                // URI-shaped literal loses that discrimination, silently
-                // opening an empty untitled document. See `docUri.ts`.
                 const uri = vscode.Uri.from(sessionDocUri(record.filePath));
                 try {
                     const opened = await vscode.workspace.openTextDocument(uri);
@@ -136,9 +112,6 @@ export function register(ctx: PluginContext): void {
             }
         ),
 
-        // Escape hatch from the rendered summary to the raw store record.
-        // Unlike the summary this is the real file on disk, so it opens
-        // editable — `Uri.file`, not the `superset-session:` scheme.
         vscode.commands.registerCommand(
             "superset.sessionsOpenSource",
             async (element?: SessionsElement) => {
@@ -179,7 +152,9 @@ export function register(ctx: PluginContext): void {
                 if (!record) return;
                 if (!sessionStore.deleteSession(record.filePath)) {
                     void vscode.window.showErrorMessage(
-                        `刪除失敗: ${record.filePath}`
+                        record.meta.agent === "antigravity"
+                            ? "Antigravity 共用索引不支援從此面板單筆刪除"
+                            : `刪除失敗: ${record.filePath}`
                     );
                     return;
                 }
@@ -187,40 +162,6 @@ export function register(ctx: PluginContext): void {
                 refreshAll();
             }
         ),
-
-        vscode.commands.registerCommand("superset.sessionsSeedSample", () => {
-            const written = seedSampleSessions(
-                ctx.workspaceFolder,
-                Date.now(),
-                dataDirOverride()
-            );
-            ctx.log(
-                `sessions: seeded ${written.length} sample session(s) into ${workspaceSessionsDir(
-                    ctx.workspaceFolder,
-                    dataDirOverride()
-                )}`
-            );
-            // The samples are a fixture matrix — log what each one proves so
-            // "does the panel handle X?" is answerable from the output channel.
-            for (const line of sampleCoverage()) {
-                ctx.log(`sessions:   ${line}`);
-            }
-            refreshAll();
-            void vscode.window.showInformationMessage(
-                `已產生 ${written.length} 筆 sample session`
-            );
-        }),
-
-        vscode.commands.registerCommand("superset.sessionsClearSample", () => {
-            const removed = clearSampleSessions(
-                ctx.workspaceFolder,
-                dataDirOverride()
-            );
-            refreshAll();
-            void vscode.window.showInformationMessage(
-                `已移除 ${removed} 筆 sample session`
-            );
-        }),
     ];
 
     ctx.registerResetHandler(() => {
@@ -231,6 +172,7 @@ export function register(ctx: PluginContext): void {
     const handle: vscode.Disposable = {
         dispose() {
             for (const c of commands) c.dispose();
+            configSub.dispose();
             docRegistration.dispose();
             docChange.dispose();
             visibilitySub.dispose();

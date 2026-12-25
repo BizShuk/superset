@@ -65,12 +65,11 @@ function createContext(): PluginContext {
         resetAll: vi.fn(async () => undefined),
         registerDiagnosticsProvider: vi.fn(),
         getRuntimeDiagnostics: vi.fn(() => ({
-            activePluginIds: ["terminals", "mdns", "todo"],
+            activePluginIds: ["terminals", "mdns"],
             metrics: {
                 terminalCount: 5,
                 unseenTerminalCount: 2,
                 mDNSServiceCount: 4,
-                todoItemCount: 7,
             },
         })),
         registerTreeView: vi.fn(),
@@ -133,7 +132,6 @@ describe("globalCommandsPlugin", () => {
             vscode.workspace.openTextDocument
         ).mock.calls[0] as [{ content: string; language: string }];
         expect(content).toContain("| mDNS services | 4 |");
-        expect(content).toContain("| TODO tasks (active workspace) | 7 |");
         expect(content).toContain("- terminals");
     });
 });

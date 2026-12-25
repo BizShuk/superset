@@ -123,17 +123,36 @@ describe("Removed Overall panel", () => {
         }
     });
 
-    it("keeps superset.openProject wired to the surviving TODO rows", () => {
-        const openProjectEntries = (
-            manifest.contributes.menus["view/item/context"] as Array<{
-                command: string;
-                when?: string;
-            }>
-        ).filter((e) => e.command === "superset.openProject");
-        expect(openProjectEntries.map((e) => e.when)).toEqual([
-            "viewItem == todoPlan",
-            "viewItem == todoProject",
-        ]);
+    it("declares no superset.todo* left-panel command or menu entry", () => {
+        const commandIds = manifest.contributes.commands.map(
+            (c: { command: string }) => c.command
+        );
+        expect(
+            commandIds.filter(
+                (id: string) =>
+                    id.startsWith("superset.todo") &&
+                    !id.startsWith("superset.todoPreview") &&
+                    id !== "superset.todoTogglePreview"
+            )
+        ).toEqual([]);
+        expect(commandIds).not.toContain("superset.openProject");
+
+        const menuEntries = Object.values(
+            manifest.contributes.menus as Record<
+                string,
+                Array<{ command: string; when?: string }>
+            >
+        ).flat();
+        for (const entry of menuEntries) {
+            expect(entry.command).not.toBe("superset.openProject");
+            if (
+                !entry.command.startsWith("superset.todoPreview") &&
+                entry.command !== "superset.todoTogglePreview"
+            ) {
+                expect(entry.command.startsWith("superset.todo")).toBe(false);
+            }
+            expect(entry.when ?? "").not.toMatch(/view == superset\.todo\b/);
+        }
     });
 });
 
@@ -167,13 +186,6 @@ describe("Superset view layout manifest contributions", () => {
                 contextualTitle: "SuperSet",
                 visibility: "collapsed",
                 initialSize: 3,
-            },
-            {
-                id: "superset.todo",
-                name: "TODO",
-                contextualTitle: "SuperSet",
-                visibility: "visible",
-                initialSize: 4,
             },
         ]);
         expect(manifest.contributes.views.npmScripts).toEqual([

@@ -3,18 +3,22 @@
 // Read-only: mutations stay with the `TODO` Tree View.
 
 import { randomBytes } from "crypto";
-import { readFile } from "fs/promises";
+import { readFile, writeFile } from "fs/promises";
 import * as path from "path";
 import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { resolveTodoLink } from "../todoEngine/linkUtils";
 import { scanWorkspaceTodoDirs } from "../todoEngine/workspaceScanner";
+import { expandPlanLinksInHtml } from "./planBrief";
 import {
     buildTodoPanelHtml,
     rewriteImageSrcs,
     type TodoPanelFilters,
 } from "./panelHtml";
+import { listH2Sections, moveTaskBlockToH2 } from "./moveTask";
+import { cycleTaskPriorityInMarkdown } from "./priorityCycle";
 import { TODO_FILE_NAME } from "./toggle";
+import { countUnfinishedTasks } from "./unfinishedCount";
 
 export const TODO_PREVIEW_VIEW_ID = "superset.todoPreview";
 export const TODO_PREVIEW_SELECT_COMMAND = "superset.todoPreviewSelect";
@@ -25,6 +29,10 @@ const FILTER_COMMANDS: Record<string, Partial<TodoPanelFilters>> = {
     "superset.todoPreviewHideDone": { hideDone: true },
     "superset.todoPreviewFoldAll": { foldAll: true },
     "superset.todoPreviewUnfoldAll": { foldAll: false },
+    "superset.todoPreviewThemeAlt": { themeAlt: true },
+    "superset.todoPreviewThemeDefault": { themeAlt: false },
+    "superset.todoPreviewNoWrap": { wrap: false },
+    "superset.todoPreviewWrap": { wrap: true },
 };
 const REFRESH_DELAY_MS = 200;
 const EMPTY_BODY = "<p>No README.todo in this workspace.</p>";
@@ -56,7 +64,13 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
     private watchers: vscode.Disposable[] = [];
     private timer: NodeJS.Timeout | undefined;
     private generation = 0;
-    private filters: TodoPanelFilters = { hideDone: true, foldAll: false };
+    private pendingFocusFirstH1 = false;
+    private filters: TodoPanelFilters = {
+        hideDone: true,
+        foldAll: false,
+        themeAlt: false,
+        wrap: true,
+    };
 
     public constructor(private readonly ctx: PluginContext) {}
 
@@ -68,7 +82,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 vscode.Uri.joinPath(this.ctx.extensionUri, "styles"),
             ],
         };
-        view.webview.onDidReceiveMessage((message) => this.openLink(message));
+        view.webview.onDidReceiveMessage((message) => this.handleMessage(message));
         view.onDidChangeVisibility(() => this.setVisible(view.visible));
         view.onDidDispose(() => {
             this.setVisible(false);
@@ -91,11 +105,18 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
 
     /** Hiding closes the Secondary Side Bar: VS Code cannot hide one view. */
     public async toggle(): Promise<void> {
-        await vscode.commands.executeCommand(
-            this.view?.visible
-                ? "workbench.action.closeAuxiliaryBar"
-                : `${TODO_PREVIEW_VIEW_ID}.focus`
-        );
+        if (this.view?.visible) {
+            await vscode.commands.executeCommand(
+                "workbench.action.closeAuxiliaryBar"
+            );
+            return;
+        }
+        this.pendingFocusFirstH1 = true;
+        await vscode.commands.executeCommand(`${TODO_PREVIEW_VIEW_ID}.focus`);
+        if (this.view?.visible) {
+            void this.view.webview.postMessage({ type: "focusFirstH1" });
+            this.pendingFocusFirstH1 = false;
+        }
     }
 
     public setFilters(change: Partial<TodoPanelFilters>): void {
@@ -161,16 +182,19 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         const generation = ++this.generation;
         let body = EMPTY_BODY;
         let file: string | undefined;
+        let unfinished = 0;
         try {
             const files = await findTodoFiles(this.ctx.workspaceFolder);
             file =
                 this.file && files.includes(this.file) ? this.file : files[0];
             if (file) {
+                const markdown = await readTodo(file);
+                unfinished = countUnfinishedTasks(markdown);
                 // Runs the contributed markdown-it plugins, so the output
                 // matches the editor preview.
                 body = await vscode.commands.executeCommand<string>(
                     "markdown.api.render",
-                    await readTodo(file)
+                    markdown
                 );
             }
         } catch (err) {
@@ -189,7 +213,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 ? [stylesUri, vscode.Uri.file(path.dirname(file))]
                 : [stylesUri],
         };
-        const renderedBody = file
+        const withImages = file
             ? rewriteImageSrcs(body, (src) => {
                   const target = src.replace(/#.*$/, "");
                   return view.webview
@@ -204,7 +228,30 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                       .toString();
               })
             : body;
+        const renderedBody = file
+            ? await expandPlanLinksInHtml(
+                  withImages,
+                  path.dirname(file),
+                  async (absPath) => {
+                      try {
+                          return await readTodo(absPath);
+                      } catch {
+                          return undefined;
+                      }
+                  }
+              )
+            : withImages;
+        if (this.view !== view || generation !== this.generation) {
+            return;
+        }
         view.description = file ? this.relative(file) : undefined;
+        view.badge =
+            unfinished > 0
+                ? {
+                      value: unfinished,
+                      tooltip: `${unfinished} unfinished P0–P2 task${unfinished === 1 ? "" : "s"}`,
+                  }
+                : undefined;
         view.webview.html = buildTodoPanelHtml({
             body: renderedBody,
             cspSource: view.webview.cspSource,
@@ -229,6 +276,125 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             file: file ?? "",
             filters: this.filters,
         });
+        if (this.pendingFocusFirstH1) {
+            this.pendingFocusFirstH1 = false;
+            void view.webview.postMessage({ type: "focusFirstH1" });
+        }
+    }
+
+    private async handleMessage(message: unknown): Promise<void> {
+        const { type } = (message ?? {}) as { type?: unknown };
+        if (type === "cyclePriority") {
+            await this.cyclePriority(message);
+            return;
+        }
+        if (type === "moveTaskPrompt") {
+            await this.moveTaskPrompt(message);
+            return;
+        }
+        await this.openLink(message);
+    }
+
+    private async moveTaskPrompt(message: unknown): Promise<void> {
+        const { taskIndex, expectedPriority } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedPriority?: unknown;
+        };
+        if (typeof taskIndex !== "number" || !this.file) {
+            return;
+        }
+        const file = this.file;
+        try {
+            const markdown = await readTodo(file);
+            const sections = listH2Sections(markdown);
+            if (sections.length === 0) {
+                void vscode.window.showInformationMessage(
+                    "No h2 sections found in README.todo."
+                );
+                return;
+            }
+            const pick = await vscode.window.showQuickPick(
+                sections.map((s) => ({ label: s.title })),
+                { placeHolder: "Move task to section (## ...)" }
+            );
+            if (!pick) return;
+
+            const result = moveTaskBlockToH2(
+                markdown,
+                taskIndex,
+                pick.label,
+                typeof expectedPriority === "string"
+                    ? expectedPriority
+                    : undefined
+            );
+            if (!result) return;
+
+            const openDoc = vscode.workspace.textDocuments.find(
+                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
+            );
+            if (openDoc) {
+                const edit = new vscode.WorkspaceEdit();
+                const fullRange = new vscode.Range(
+                    openDoc.positionAt(0),
+                    openDoc.positionAt(openDoc.getText().length)
+                );
+                edit.replace(openDoc.uri, fullRange, result.updated);
+                await vscode.workspace.applyEdit(edit);
+            } else {
+                await writeFile(file, result.updated, "utf8");
+            }
+            await this.refresh();
+        } catch (err) {
+            this.ctx.log(`todoPreview: moveTaskPrompt failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to move task: ${err}`
+            );
+        }
+    }
+
+    private async cyclePriority(message: unknown): Promise<void> {
+        const { taskIndex, expectedPriority } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedPriority?: unknown;
+        };
+        if (typeof taskIndex !== "number" || !this.file) {
+            return;
+        }
+        const file = this.file;
+        try {
+            const markdown = await readTodo(file);
+            const result = cycleTaskPriorityInMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedPriority === "string"
+                    ? expectedPriority
+                    : undefined
+            );
+            if (!result) return;
+
+            const openDoc = vscode.workspace.textDocuments.find(
+                (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
+            );
+            if (openDoc) {
+                const edit = new vscode.WorkspaceEdit();
+                const range = new vscode.Range(
+                    result.lineIndex,
+                    result.startCol,
+                    result.lineIndex,
+                    result.endCol
+                );
+                edit.replace(openDoc.uri, range, `[${result.nextPriority}]`);
+                await vscode.workspace.applyEdit(edit);
+            } else {
+                await writeFile(file, result.updated, "utf8");
+            }
+            await this.refresh();
+        } catch (err) {
+            this.ctx.log(`todoPreview: cyclePriority failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to update task priority: ${err}`
+            );
+        }
     }
 
     private async openLink(message: unknown): Promise<void> {

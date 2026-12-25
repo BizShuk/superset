@@ -1,4 +1,4 @@
-// Pure markdown-it token transform that turns `[P0]`, `[P1]`, `[P2]` markers
+// Pure markdown-it token transform that turns `[P0]`–`[P4]` markers
 // inside `README.todo` prose into styled inline badge spans.
 // Skips code, HTML, and link text tokens so URLs and code literals stay intact.
 //
@@ -7,7 +7,7 @@
 
 import type { TokenFactory, TokenLike } from "./sectionWrap";
 
-const PRIO_RE = /\[(P[012])\]/g;
+const PRIO_RE = /\[(P[0-4])\]/g;
 
 function splitPriorityText(
     content: string,
@@ -29,7 +29,7 @@ function splitPriorityText(
             plain.content = content.slice(cursor, match.index);
             out.push(plain);
         }
-        const level = match[1]!; // P0 | P1 | P2
+        const level = match[1]!; // P0 | P1 | P2 | P3 | P4
         const badge = make("html_inline", "", 0);
         badge.content = `<span class="todo-prio todo-prio-${level.toLowerCase()}">${level}</span>`;
         out.push(badge);

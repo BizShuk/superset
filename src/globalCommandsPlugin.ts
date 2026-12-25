@@ -78,7 +78,6 @@ export const globalCommandsPlugin: ExtensionPlugin = {
                     "superset.terminals",
                     "superset.mdns",
                     "superset.topology",
-                    "superset.todo",
                 ];
                 for (const viewId of panelOrder) {
                     try {
@@ -156,10 +155,6 @@ export const globalCommandsPlugin: ExtensionPlugin = {
                         mDNSServiceCount:
                             runtime.metrics[
                                 DIAGNOSTIC_METRIC.mDNSServiceCount
-                            ],
-                        todoItemCount:
-                            runtime.metrics[
-                                DIAGNOSTIC_METRIC.todoItemCount
                             ],
                         activePluginIds: runtime.activePluginIds,
                     };

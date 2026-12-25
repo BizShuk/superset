@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.79.4",
+    "version": "0.88.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -16,7 +16,6 @@
         "install": "pnpm run build && agy-ide --install-extension ./superset-*.vsix --force",
         "clean": "rm -rf out && rm -f *.vsix",
         "run:setup": "./scripts/run.sh",
-        "run:seed-sessions": "./scripts/seed-sessions.sh",
         "run:mermaid-sample": "./scripts/mermaid-sample.sh"
     },
     "publisher": "shuk",
@@ -62,17 +61,19 @@
                         "default": 5,
                         "minimum": 1,
                         "maximum": 10,
-                        "description": "Recursion depth for the workspace TODO scan used by the SuperSet TODO panel. Scans README.todo files from the open workspace root down to this many subdirectory levels (1–10). Default 5."
+                        "description": "Recursion depth for the workspace TODO scan used by the TODO Preview panel. Scans README.todo files from the open workspace root down to this many subdirectory levels (1–10). Default 5."
                     }
                 }
             },
             {
                 "title": "Superset Sessions",
                 "properties": {
-                    "superset.sessions.dataDir": {
-                        "type": "string",
-                        "default": "",
-                        "description": "Override the agent-session store root. Empty uses the sessiond default, ~/.config/superset/data/sessions. Intended for development against a scratch store."
+                    "superset.sessions.maxAgeDays": {
+                        "type": "number",
+                        "default": 90,
+                        "minimum": 1,
+                        "maximum": 3650,
+                        "description": "Maximum age (in days) of agent CLI sessions shown in the Sessions panel for the current project cwd. Default 90."
                     }
                 }
             },
@@ -426,39 +427,6 @@
                 "title": "Superset: Focus Panel"
             },
             {
-                "command": "superset.todoToggle",
-                "title": "Superset: Toggle Todo"
-            },
-            {
-                "command": "superset.todoChangePriority",
-                "title": "Change Priority"
-            },
-            {
-                "command": "superset.todoViewSec",
-                "title": "View: Section",
-                "icon": "pkg/resources/view_sec.svg"
-            },
-            {
-                "command": "superset.todoViewPX",
-                "title": "View: Priority",
-                "icon": "pkg/resources/view_px.svg"
-            },
-            {
-                "command": "superset.todoViewFile",
-                "title": "View: File",
-                "icon": "pkg/resources/view_file.svg"
-            },
-            {
-                "command": "superset.todoNew",
-                "title": "Superset: New TODO",
-                "icon": "$(add)"
-            },
-            {
-                "command": "superset.todoOpen",
-                "title": "Superset: Open README.todo",
-                "icon": "$(go-to-file)"
-            },
-            {
                 "command": "superset.todoPreviewToggle",
                 "title": "Superset: Toggle TODO Preview Panel"
             },
@@ -487,6 +455,30 @@
                 "icon": "$(expand-all)"
             },
             {
+                "command": "superset.todoPreviewThemeAlt",
+                "title": "Superset: TODO Preview Switch Theme",
+                "shortTitle": "Switch Theme",
+                "icon": "$(color-mode)"
+            },
+            {
+                "command": "superset.todoPreviewThemeDefault",
+                "title": "Superset: TODO Preview Default Theme",
+                "shortTitle": "Default Theme",
+                "icon": "$(symbol-color)"
+            },
+            {
+                "command": "superset.todoPreviewNoWrap",
+                "title": "Superset: TODO Preview Disable Wrap",
+                "shortTitle": "No Wrap",
+                "icon": "$(word-wrap)"
+            },
+            {
+                "command": "superset.todoPreviewWrap",
+                "title": "Superset: TODO Preview Enable Wrap",
+                "shortTitle": "Wrap",
+                "icon": "$(whitespace)"
+            },
+            {
                 "command": "superset.todoPreviewSelect",
                 "title": "Superset: Select README.todo for Preview Panel",
                 "icon": "$(list-selection)"
@@ -500,15 +492,6 @@
                 "command": "superset.sessionsRefresh",
                 "title": "Superset: Refresh Sessions",
                 "icon": "$(refresh)"
-            },
-            {
-                "command": "superset.sessionsSeedSample",
-                "title": "Superset: Seed Sample Sessions",
-                "icon": "$(beaker)"
-            },
-            {
-                "command": "superset.sessionsClearSample",
-                "title": "Superset: Clear Sample Sessions"
             },
             {
                 "command": "superset.sessionsOpenSummary",
@@ -529,123 +512,8 @@
                 "icon": "$(trash)"
             },
             {
-                "command": "superset.todoFilterHideCompleted",
-                "title": "Hide Completed/Archive",
-                "icon": "$(filter)"
-            },
-            {
-                "command": "superset.todoFilterShowAll",
-                "title": "Superset: Show All",
-                "icon": "$(filter-filled)"
-            },
-            {
-                "command": "superset.todoFilterP0",
-                "title": "Superset: Filter P0",
-                "icon": "pkg/resources/p0_dim.svg"
-            },
-            {
-                "command": "superset.todoFilterP0On",
-                "title": "Superset: Filter P0",
-                "icon": "pkg/resources/p0.svg"
-            },
-            {
-                "command": "superset.todoFilterP1",
-                "title": "Superset: Filter P1",
-                "icon": "pkg/resources/p1_dim.svg"
-            },
-            {
-                "command": "superset.todoFilterP1On",
-                "title": "Superset: Filter P1",
-                "icon": "pkg/resources/p1.svg"
-            },
-            {
-                "command": "superset.todoFilterP2",
-                "title": "Superset: Filter P2",
-                "icon": "pkg/resources/p2_dim.svg"
-            },
-            {
-                "command": "superset.todoFilterP2On",
-                "title": "Superset: Filter P2",
-                "icon": "pkg/resources/p2.svg"
-            },
-            {
-                "command": "superset.todoOpenLink",
-                "title": "Superset: Open Link",
-                "icon": "$(link-external)"
-            },
-            {
-                "command": "superset.todoCompletePlan",
-                "title": "Complete",
-                "icon": "$(check)"
-            },
-            {
-                "command": "superset.todoBacklogPlan",
-                "title": "Backlog",
-                "icon": "$(inbox)"
-            },
-            {
-                "command": "superset.todoArchivePlan",
-                "title": "Archive",
-                "icon": "$(archive)"
-            },
-            {
-                "command": "superset.todoDeletePlan",
-                "title": "Delete",
-                "icon": "$(trash)"
-            },
-            {
-                "command": "superset.todoCopy",
-                "title": "Copy",
-                "icon": "$(copy)"
-            },
-            {
-                "command": "superset.todoArchive",
-                "title": "Archive",
-                "icon": "$(archive)"
-            },
-            {
-                "command": "superset.todoRollback",
-                "title": "Rollback",
-                "icon": "$(history)"
-            },
-            {
-                "command": "superset.todoArchiveSection",
-                "title": "Archive Section",
-                "icon": "$(archive)"
-            },
-            {
-                "command": "superset.todoUnarchiveSection",
-                "title": "Unarchive Section",
-                "icon": "$(arrow-up)"
-            },
-            {
-                "command": "superset.todoChangeSection",
-                "title": "Change Section",
-                "icon": "$(arrow-right)"
-            },
-            {
-                "command": "superset.todoDeleteSection",
-                "title": "Delete Section",
-                "icon": "$(trash)"
-            },
-            {
-                "command": "superset.todoRename",
-                "title": "Rename",
-                "icon": "$(edit)"
-            },
-            {
-                "command": "superset.todoDelete",
-                "title": "Delete",
-                "icon": "$(trash)"
-            },
-            {
                 "command": "superset.jumpToTerminal",
                 "title": "Superset: Go to Terminal"
-            },
-            {
-                "command": "superset.openProject",
-                "title": "Superset: Open Project",
-                "icon": "$(folder-opened)"
             },
             {
                 "command": "superset.cliLauncherAddPath",
@@ -879,13 +747,6 @@
                     "contextualTitle": "SuperSet",
                     "visibility": "collapsed",
                     "initialSize": 3
-                },
-                {
-                    "id": "superset.todo",
-                    "name": "TODO",
-                    "contextualTitle": "SuperSet",
-                    "visibility": "visible",
-                    "initialSize": 4
                 }
             ],
             "npmScripts": [
@@ -952,89 +813,14 @@
                     "group": "navigation"
                 },
                 {
-                    "command": "superset.sessionsSeedSample",
-                    "when": "view == superset.sessions",
-                    "group": "navigation@1"
-                },
-                {
                     "command": "superset.sessionsRefresh",
                     "when": "view == superset.sessions",
-                    "group": "navigation@2"
-                },
-                {
-                    "command": "superset.sessionsClearSample",
-                    "when": "view == superset.sessions",
-                    "group": "1_sessions"
+                    "group": "navigation"
                 },
                 {
                     "command": "superset.topologyScan",
                     "when": "view == superset.topology",
                     "group": "navigation"
-                },
-                {
-                    "command": "superset.todoViewSec",
-                    "when": "view == superset.todo && superset.todo.viewType == 'section'",
-                    "group": "navigation@0"
-                },
-                {
-                    "command": "superset.todoViewPX",
-                    "when": "view == superset.todo && superset.todo.viewType == 'priority'",
-                    "group": "navigation@0"
-                },
-                {
-                    "command": "superset.todoViewFile",
-                    "when": "view == superset.todo && superset.todo.viewType == 'file'",
-                    "group": "navigation@0"
-                },
-                {
-                    "command": "superset.todoNew",
-                    "when": "view == superset.todo",
-                    "group": "navigation@1"
-                },
-                {
-                    "command": "superset.todoFilterP0",
-                    "when": "view == superset.todo && superset.todo.filterP0 != true",
-                    "group": "navigation@2"
-                },
-                {
-                    "command": "superset.todoFilterP0On",
-                    "when": "view == superset.todo && superset.todo.filterP0 == true",
-                    "group": "navigation@2"
-                },
-                {
-                    "command": "superset.todoFilterP1",
-                    "when": "view == superset.todo && superset.todo.filterP1 != true",
-                    "group": "navigation@3"
-                },
-                {
-                    "command": "superset.todoFilterP1On",
-                    "when": "view == superset.todo && superset.todo.filterP1 == true",
-                    "group": "navigation@3"
-                },
-                {
-                    "command": "superset.todoFilterP2",
-                    "when": "view == superset.todo && superset.todo.filterP2 != true",
-                    "group": "navigation@4"
-                },
-                {
-                    "command": "superset.todoFilterP2On",
-                    "when": "view == superset.todo && superset.todo.filterP2 == true",
-                    "group": "navigation@4"
-                },
-                {
-                    "command": "superset.todoFilterHideCompleted",
-                    "when": "view == superset.todo && superset.todo.filtering != true",
-                    "group": "navigation@5"
-                },
-                {
-                    "command": "superset.todoFilterShowAll",
-                    "when": "view == superset.todo && superset.todo.filtering == true",
-                    "group": "navigation@5"
-                },
-                {
-                    "command": "superset.todoOpen",
-                    "when": "view == superset.todo",
-                    "group": "navigation@6"
                 },
                 {
                     "command": "superset.todoPreviewShowAll",
@@ -1057,9 +843,29 @@
                     "group": "navigation@2"
                 },
                 {
+                    "command": "superset.todoPreviewThemeAlt",
+                    "when": "view == superset.todoPreview && !superset.todoPreview.themeAlt",
+                    "group": "navigation@3"
+                },
+                {
+                    "command": "superset.todoPreviewThemeDefault",
+                    "when": "view == superset.todoPreview && superset.todoPreview.themeAlt",
+                    "group": "navigation@3"
+                },
+                {
+                    "command": "superset.todoPreviewNoWrap",
+                    "when": "view == superset.todoPreview && superset.todoPreview.wrap",
+                    "group": "navigation@4"
+                },
+                {
+                    "command": "superset.todoPreviewWrap",
+                    "when": "view == superset.todoPreview && !superset.todoPreview.wrap",
+                    "group": "navigation@4"
+                },
+                {
                     "command": "superset.todoPreviewSelect",
                     "when": "view == superset.todoPreview",
-                    "group": "navigation@3"
+                    "group": "navigation@5"
                 },
                 {
                     "command": "superset.cliLauncherFilter",
@@ -1244,91 +1050,6 @@
                     "group": "1_focus"
                 },
                 {
-                    "command": "superset.todoCopy",
-                    "when": "viewItem == todoCheckbox || viewItem == todoCheckboxWithLink || viewItem == todoList || viewItem == todoListWithLink || viewItem == todoSection || viewItem == todoSectionArchivable || viewItem == todoSectionArchived || viewItem == todoCheckboxArchived || viewItem == todoCheckboxWithLinkArchived || viewItem == todoListArchived || viewItem == todoListWithLinkArchived || viewItem == todoPlan || viewItem == todoProject",
-                    "group": "1_copy"
-                },
-                {
-                    "command": "superset.todoRename",
-                    "when": "viewItem == todoCheckbox || viewItem == todoCheckboxWithLink || viewItem == todoList || viewItem == todoListWithLink || viewItem == todoCheckboxArchived || viewItem == todoCheckboxWithLinkArchived || viewItem == todoListArchived || viewItem == todoListWithLinkArchived",
-                    "group": "2_edit@1"
-                },
-                {
-                    "command": "superset.todoChangePriority",
-                    "when": "viewItem == todoCheckbox || viewItem == todoCheckboxWithLink || viewItem == todoCheckboxArchived || viewItem == todoCheckboxWithLinkArchived",
-                    "group": "2_edit@2"
-                },
-                {
-                    "command": "superset.todoChangeSection",
-                    "when": "viewItem == todoCheckbox || viewItem == todoCheckboxWithLink || viewItem == todoList || viewItem == todoListWithLink || viewItem == todoCheckboxArchived || viewItem == todoCheckboxWithLinkArchived || viewItem == todoListArchived || viewItem == todoListWithLinkArchived",
-                    "group": "2_edit@3"
-                },
-                {
-                    "command": "superset.todoArchive",
-                    "when": "viewItem == todoCheckbox || viewItem == todoCheckboxWithLink || viewItem == todoList || viewItem == todoListWithLink",
-                    "group": "2_edit@4"
-                },
-                {
-                    "command": "superset.todoRollback",
-                    "when": "viewItem == todoCheckboxArchived || viewItem == todoCheckboxWithLinkArchived || viewItem == todoListArchived || viewItem == todoListWithLinkArchived",
-                    "group": "2_edit@4"
-                },
-                {
-                    "command": "superset.todoArchiveSection",
-                    "when": "viewItem == todoSectionArchivable",
-                    "group": "2_edit@1"
-                },
-                {
-                    "command": "superset.todoUnarchiveSection",
-                    "when": "viewItem == todoSectionArchived",
-                    "group": "2_edit@1"
-                },
-                {
-                    "command": "superset.todoNew",
-                    "when": "viewItem == todoSection || viewItem == todoSectionArchivable || viewItem == todoSectionArchived || viewItem == todoProject",
-                    "group": "inline"
-                },
-                {
-                    "command": "superset.todoOpen",
-                    "when": "viewItem == todoSection || viewItem == todoSectionArchivable || viewItem == todoSectionArchived || viewItem == todoProject",
-                    "group": "inline"
-                },
-                {
-                    "command": "superset.todoOpenLink",
-                    "when": "viewItem == todoCheckboxWithLink || viewItem == todoListWithLink || viewItem == todoCheckboxWithLinkArchived || viewItem == todoListWithLinkArchived || viewItem == todoPlan",
-                    "group": "inline"
-                },
-                {
-                    "command": "superset.todoBacklogPlan",
-                    "when": "viewItem == todoPlan",
-                    "group": "2_edit@1"
-                },
-                {
-                    "command": "superset.todoArchivePlan",
-                    "when": "viewItem == todoPlan",
-                    "group": "2_edit@2"
-                },
-                {
-                    "command": "superset.todoDeletePlan",
-                    "when": "viewItem == todoPlan",
-                    "group": "3_delete"
-                },
-                {
-                    "command": "superset.openProject",
-                    "when": "viewItem == todoPlan",
-                    "group": "inline"
-                },
-                {
-                    "command": "superset.todoDeleteSection",
-                    "when": "(viewItem == todoSection || viewItem == todoSectionArchivable || viewItem == todoSectionArchived) && superset.todo.viewType == 'section'",
-                    "group": "3_delete"
-                },
-                {
-                    "command": "superset.todoDelete",
-                    "when": "viewItem == todoCheckbox || viewItem == todoCheckboxWithLink || viewItem == todoList || viewItem == todoListWithLink || viewItem == todoCheckboxArchived || viewItem == todoCheckboxWithLinkArchived || viewItem == todoListArchived || viewItem == todoListWithLinkArchived",
-                    "group": "3_delete"
-                },
-                {
                     "command": "superset.cliLauncherRunClaude",
                     "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
                     "group": "inline@1"
@@ -1402,11 +1123,6 @@
                     "command": "superset.cliLauncherStageChanges",
                     "when": "view == superset.cliLauncher.changes && viewItem == superset.cliLauncher.scm.untracked",
                     "group": "inline@2"
-                },
-                {
-                    "command": "superset.openProject",
-                    "when": "viewItem == todoProject",
-                    "group": "inline"
                 }
             ],
             "explorer/context": [
@@ -1483,11 +1199,6 @@
                 "command": "superset.rename",
                 "key": "F2",
                 "when": "focusedView == superset.terminals && !inputFocus"
-            },
-            {
-                "command": "superset.todoRename",
-                "key": "F2",
-                "when": "focusedView == superset.todo && !inputFocus"
             },
             {
                 "command": "superset.newTerminal",

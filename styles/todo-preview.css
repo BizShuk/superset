@@ -88,42 +88,55 @@ body.vscode-light .todo-preview .fbox:checked + .theme-switch::before {
 }
 
 /* ── Alternate theme toggle (pure CSS, only when checked) ───── */
+/* Light mode uses a warm pale-yellow paper reading palette. */
 .todo-preview:has(#theme-alt:checked) {
-    --alt-bg: #ffffff;
-    --md-fg: #1f2328;
-    --md-fg-muted: color-mix(in srgb, var(--md-fg) 72%, transparent);
-    --md-fg-subtle: color-mix(in srgb, var(--md-fg) 50%, transparent);
-    --md-rule-soft: color-mix(in srgb, var(--md-fg) 8%, transparent);
-    --md-rule: color-mix(in srgb, var(--md-fg) 13%, transparent);
-    --md-rule-strong: color-mix(in srgb, var(--md-fg) 24%, transparent);
-    --md-surface-hover: color-mix(in srgb, var(--md-fg) 4%, transparent);
-    --md-surface-subtle: color-mix(in srgb, var(--md-fg) 4%, transparent);
-    --md-code-inline-bg: color-mix(in srgb, var(--md-fg) 7%, transparent);
-    --md-link: #0969da;
-    --md-link-active: #0550ae;
-    --md-link-underline: color-mix(in srgb, #0969da 38%, transparent);
-    --vscode-editor-background: #ffffff;
-    --vscode-textCodeBlock-background: rgba(15, 23, 42, 0.04);
-    --vscode-button-background: #0969da;
-    --vscode-button-foreground: #ffffff;
-    --md-h1-bg: color-mix(in srgb, #0969da 10%, transparent);
-    --md-h2-bg: color-mix(in srgb, #0f766e 9%, transparent);
-    --md-h3-bg: color-mix(in srgb, #b45309 11%, transparent);
-    --md-h3-fg: #9a4a06;
-    --md-h4-fg: #4338ca;
-    --md-h5-fg: #6d28d9;
-    --md-h6-fg: #57606a;
-    --md-alert-note: #0969da;
-    --md-alert-tip: #1a7f37;
-    --md-alert-important: #8250df;
-    --md-alert-warning: #9a6700;
-    --md-alert-caution: #cf222e;
-    --md-prio-p0-fg: #cf222e;
-    --md-prio-p0-bg: color-mix(in srgb, #cf222e 11%, transparent);
-    --md-prio-p1-fg: #9a6700;
-    --md-prio-p1-bg: color-mix(in srgb, #9a6700 12%, transparent);
-    --md-prio-p2-fg: #0969da;
-    --md-prio-p2-bg: color-mix(in srgb, #0969da 10%, transparent);
+    --alt-bg: #fbf6e6;
+    --md-fg: #3b3226;
+    --md-fg-muted: color-mix(in srgb, var(--md-fg) 74%, transparent);
+    --md-fg-subtle: color-mix(in srgb, var(--md-fg) 52%, transparent);
+    --md-rule-soft: color-mix(in srgb, var(--md-fg) 9%, transparent);
+    --md-rule: color-mix(in srgb, var(--md-fg) 15%, transparent);
+    --md-rule-strong: color-mix(in srgb, var(--md-fg) 26%, transparent);
+    --md-surface-hover: color-mix(in srgb, #7a5c28 8%, transparent);
+    --md-surface-subtle: color-mix(in srgb, #7a5c28 6%, transparent);
+    --md-code-inline-bg: color-mix(in srgb, #7a5c28 11%, transparent);
+    --md-link: #1d5f8c;
+    --md-link-active: #144669;
+    --md-link-underline: color-mix(in srgb, #1d5f8c 38%, transparent);
+    --vscode-editor-background: #fbf6e6;
+    --vscode-textCodeBlock-background: rgba(120, 92, 42, 0.07);
+    --vscode-button-background: #8a5a18;
+    --vscode-button-foreground: #fbf6e6;
+    --md-h1-bg: color-mix(in srgb, #1d5f8c 11%, transparent);
+    --md-h2-bg: color-mix(in srgb, #2e6f5b 11%, transparent);
+    --md-h3-bg: color-mix(in srgb, #b87a14 14%, transparent);
+    --md-h3-fg: #7a4b08;
+    --md-h4-fg: #47408a;
+    --md-h5-fg: #6b3c7a;
+    --md-h6-fg: #6e6253;
+    --md-alert-note: #1d5f8c;
+    --md-alert-tip: #2d6a3e;
+    --md-alert-important: #6b3c7a;
+    --md-alert-warning: #8f5c00;
+    --md-alert-caution: #b42318;
+    --md-prio-p0-fg: #b42318;
+    --md-prio-p0-bg: color-mix(in srgb, #b42318 11%, transparent);
+    --md-prio-p1-fg: #8f5c00;
+    --md-prio-p1-bg: color-mix(in srgb, #b87a14 15%, transparent);
+    --md-prio-p2-fg: #1d5f8c;
+    --md-prio-p2-bg: color-mix(in srgb, #1d5f8c 11%, transparent);
+    --md-prio-p3-fg: #1e6b63;
+    --md-prio-p3-bg: color-mix(in srgb, #1e6b63 11%, transparent);
+    --md-prio-p4-fg: #6e6253;
+    --md-prio-p4-bg: color-mix(in srgb, #6e6253 12%, transparent);
+    --md-type-feature: #2d6a3e;
+    --md-type-bug: #b42318;
+    --md-type-ui: #a83275;
+    --md-type-perf: #8f5c00;
+    --md-type-refactor: #6b3c7a;
+    --md-type-docs: #1d5f8c;
+    --md-type-test: #1e6b63;
+    --md-type-chore: #6e6253;
 
     color-scheme: light;
     background: var(--alt-bg);
@@ -160,6 +173,18 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) {
     --md-prio-p1-bg: color-mix(in srgb, #d29922 18%, transparent);
     --md-prio-p2-fg: #79c0ff;
     --md-prio-p2-bg: color-mix(in srgb, #58a6ff 16%, transparent);
+    --md-prio-p3-fg: #39c5cf;
+    --md-prio-p3-bg: color-mix(in srgb, #39c5cf 15%, transparent);
+    --md-prio-p4-fg: #9ca3af;
+    --md-prio-p4-bg: color-mix(in srgb, #9ca3af 16%, transparent);
+    --md-type-feature: #3fb950;
+    --md-type-bug: #f85149;
+    --md-type-ui: #f778ba;
+    --md-type-perf: #e3b341;
+    --md-type-refactor: #a371f7;
+    --md-type-docs: #79c0ff;
+    --md-type-test: #39c5cf;
+    --md-type-chore: #9ca3af;
 
     color-scheme: dark;
 }
@@ -228,7 +253,7 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
     opacity: 0.95;
 }
 
-.todo-preview .sec:has(.sec-tgl:checked) .sec-head::before,
+.todo-preview .sec:has(> .sec-tgl:checked) > .sec-head::before,
 .todo-preview:has(#fold-all:checked) .sec-head::before {
     transform: translateX(-1.5px) rotate(-45deg);
 }
@@ -294,7 +319,12 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
 }
 
 .todo-preview .sec-body {
-    padding: 0.45em 0 0.25em 1.35em;
+    padding: 0.45em 0 0.25em 0;
+}
+
+/* Keep non-heading content indented while nested sub-headlines stay flush left. */
+.todo-preview .sec-body > :not(.sec) {
+    margin-left: 1.35em;
 }
 
 .todo-preview .sec-body > :first-child {
@@ -334,14 +364,165 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
     background: var(--md-prio-p2-bg, color-mix(in srgb, #58a6ff 16%, transparent));
 }
 
+.todo-preview .todo-prio-p3 {
+    color: var(--md-prio-p3-fg, #39c5cf);
+    background: var(--md-prio-p3-bg, color-mix(in srgb, #39c5cf 15%, transparent));
+}
+
+.todo-preview .todo-prio-p4 {
+    color: var(--md-prio-p4-fg, #9ca3af);
+    background: var(--md-prio-p4-bg, color-mix(in srgb, #9ca3af 16%, transparent));
+}
+
+/* ── Plan link brief (inline toggle, block body on next line) ── */
+.todo-preview .plan-brief {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.todo-preview .plan-brief > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2em;
+    margin: 0 0 0 0.45em;
+    padding: 0;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    color: var(--md-fg-muted, color-mix(in srgb, currentColor 65%, transparent));
+    font-size: 0.84em;
+    line-height: 1.25;
+}
+
+.todo-preview .plan-brief > summary::-webkit-details-marker {
+    display: none;
+}
+
+.todo-preview .plan-brief > summary::before {
+    content: "\25B8";
+    font-size: 0.95em;
+}
+
+.todo-preview .plan-brief[open] > summary::before {
+    content: "\25BE";
+}
+
+.todo-preview .plan-brief[open] > summary {
+    margin-bottom: 0;
+}
+
+.todo-preview .plan-brief > summary:hover {
+    color: var(--md-fg, currentColor);
+}
+
+.todo-preview .plan-brief-body {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.9em;
+    line-height: 1.45;
+    color: var(--md-fg-muted, color-mix(in srgb, currentColor 76%, transparent));
+}
+
+.todo-preview .plan-brief-body > p {
+    margin: 0.1em 0;
+}
+
+/* ── Task type icons ([feature], [bug], [ui], [perf], ...) ──── */
+.todo-preview {
+    --md-type-feature: #3fb950;
+    --md-type-bug: #f85149;
+    --md-type-ui: #f778ba;
+    --md-type-perf: #e3b341;
+    --md-type-refactor: #a371f7;
+    --md-type-docs: #79c0ff;
+    --md-type-test: #39c5cf;
+    --md-type-chore: #9ca3af;
+}
+
+body.vscode-light .todo-preview {
+    --md-type-feature: #1a7f37;
+    --md-type-bug: #cf222e;
+    --md-type-ui: #bf3989;
+    --md-type-perf: #9a6700;
+    --md-type-refactor: #8250df;
+    --md-type-docs: #0969da;
+    --md-type-test: #0f766e;
+    --md-type-chore: #57606a;
+}
+
+.todo-preview .todo-type {
+    display: inline-block;
+    width: 1.05em;
+    height: 1.05em;
+    margin: 0 0.28em 0 0.04em;
+    vertical-align: -0.18em;
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    -webkit-mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
+.todo-preview .todo-type-feature {
+    background-color: var(--md-type-feature);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7.53 1.282a.5.5 0 0 1 .94 0l1.044 2.86a2.5 2.5 0 0 0 1.344 1.344l2.86 1.044a.5.5 0 0 1 0 .94l-2.86 1.044a2.5 2.5 0 0 0-1.344 1.344l-1.044 2.86a.5.5 0 0 1-.94 0l-1.044-2.86a2.5 2.5 0 0 0-1.344-1.344l-2.86-1.044a.5.5 0 0 1 0-.94l2.86-1.044a2.5 2.5 0 0 0 1.344-1.344Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7.53 1.282a.5.5 0 0 1 .94 0l1.044 2.86a2.5 2.5 0 0 0 1.344 1.344l2.86 1.044a.5.5 0 0 1 0 .94l-2.86 1.044a2.5 2.5 0 0 0-1.344 1.344l-1.044 2.86a.5.5 0 0 1-.94 0l-1.044-2.86a2.5 2.5 0 0 0-1.344-1.344l-2.86-1.044a.5.5 0 0 1 0-.94l2.86-1.044a2.5 2.5 0 0 0 1.344-1.344Z'/%3E%3C/svg%3E");
+}
+
+.todo-preview .todo-type-bug {
+    background-color: var(--md-type-bug);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.72.22a.75.75 0 0 1 1.06 0l1 .999a3.488 3.488 0 0 1 2.441 0l.999-1a.751.751 0 0 1 1.06 1.061l-.775.775c.378.414.661.908.822 1.454h1.923a.75.75 0 0 1 0 1.5H11.5v1.5h2.75a.75.75 0 0 1 0 1.5H11.5v.5c0 .34-.048.668-.138.98l2.118 1.222a.75.75 0 1 1-.75 1.3l-1.884-1.088a3.503 3.503 0 0 1-5.692 0l-1.884 1.088a.75.75 0 0 1-.75-1.3l2.118-1.222A3.49 3.49 0 0 1 4.5 9.5V9H1.75a.75.75 0 0 1 0-1.5H4.5V6H2.75a.75.75 0 0 1 0-1.5h1.923c.16-.546.444-1.04.822-1.454L4.72 1.28a.75.75 0 0 1 0-1.06ZM6 5v4.5a2 2 0 1 0 4 0V5a2 2 0 1 0-4 0Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.72.22a.75.75 0 0 1 1.06 0l1 .999a3.488 3.488 0 0 1 2.441 0l.999-1a.751.751 0 0 1 1.06 1.061l-.775.775c.378.414.661.908.822 1.454h1.923a.75.75 0 0 1 0 1.5H11.5v1.5h2.75a.75.75 0 0 1 0 1.5H11.5v.5c0 .34-.048.668-.138.98l2.118 1.222a.75.75 0 1 1-.75 1.3l-1.884-1.088a3.503 3.503 0 0 1-5.692 0l-1.884 1.088a.75.75 0 0 1-.75-1.3l2.118-1.222A3.49 3.49 0 0 1 4.5 9.5V9H1.75a.75.75 0 0 1 0-1.5H4.5V6H2.75a.75.75 0 0 1 0-1.5h1.923c.16-.546.444-1.04.822-1.454L4.72 1.28a.75.75 0 0 1 0-1.06ZM6 5v4.5a2 2 0 1 0 4 0V5a2 2 0 1 0-4 0Z'/%3E%3C/svg%3E");
+}
+
+.todo-preview .todo-type-ui {
+    background-color: var(--md-type-ui);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.134 1.535c.7-.509 1.416-.942 2.076-1.155.649-.21 1.463-.267 2.069.34.603.601.568 1.411.368 2.07-.202.668-.624 1.39-1.125 2.096-1.011 1.424-2.496 2.987-3.775 4.249-1.098 1.084-2.132 1.839-3.04 2.3a3.744 3.744 0 0 1-1.055 3.217c-.431.431-1.065.691-1.657.861-.614.177-1.294.287-1.914.357A21.151 21.151 0 0 1 .797 16H.743l.007-.75H.749L.742 15.25c0-.164.01-.367.029-.608.039-.483.124-1.139.299-1.787.17-.63.431-1.264.863-1.696a3.745 3.745 0 0 1 3.214-1.056c.462-.909 1.217-1.944 2.301-3.042 1.262-1.279 2.825-2.764 4.249-3.775Zm-7.61 10.692c-.226.226-.416.618-.549 1.11-.105.388-.173.803-.214 1.148.345-.041.76-.109 1.148-.214.492-.133.884-.323 1.11-.549a2.244 2.244 0 0 0 0-3.173c-.869-.869-2.299-.869-3.173 0Zm4.656-1.969c.734-.41 1.564-1.059 2.517-2 1.258-1.242 2.669-2.731 3.599-4.04.455-.641.773-1.202.917-1.676.143-.473.063-.705-.016-.784-.08-.08-.311-.158-.78-.006-.472.152-1.03.475-1.667.939-1.304.949-2.78 2.369-4.017 3.63-.94.959-1.588 1.792-1.999 2.529a3.746 3.746 0 0 1 1.447 1.408Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.134 1.535c.7-.509 1.416-.942 2.076-1.155.649-.21 1.463-.267 2.069.34.603.601.568 1.411.368 2.07-.202.668-.624 1.39-1.125 2.096-1.011 1.424-2.496 2.987-3.775 4.249-1.098 1.084-2.132 1.839-3.04 2.3a3.744 3.744 0 0 1-1.055 3.217c-.431.431-1.065.691-1.657.861-.614.177-1.294.287-1.914.357A21.151 21.151 0 0 1 .797 16H.743l.007-.75H.749L.742 15.25c0-.164.01-.367.029-.608.039-.483.124-1.139.299-1.787.17-.63.431-1.264.863-1.696a3.745 3.745 0 0 1 3.214-1.056c.462-.909 1.217-1.944 2.301-3.042 1.262-1.279 2.825-2.764 4.249-3.775Zm-7.61 10.692c-.226.226-.416.618-.549 1.11-.105.388-.173.803-.214 1.148.345-.041.76-.109 1.148-.214.492-.133.884-.323 1.11-.549a2.244 2.244 0 0 0 0-3.173c-.869-.869-2.299-.869-3.173 0Zm4.656-1.969c.734-.41 1.564-1.059 2.517-2 1.258-1.242 2.669-2.731 3.599-4.04.455-.641.773-1.202.917-1.676.143-.473.063-.705-.016-.784-.08-.08-.311-.158-.78-.006-.472.152-1.03.475-1.667.939-1.304.949-2.78 2.369-4.017 3.63-.94.959-1.588 1.792-1.999 2.529a3.746 3.746 0 0 1 1.447 1.408Z'/%3E%3C/svg%3E");
+}
+
+.todo-preview .todo-type-perf {
+    background-color: var(--md-type-perf);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9.504.43a1.516 1.516 0 0 1 2.437 1.713L10.415 5.5h2.123c1.57 0 2.346 1.909 1.22 3.004l-7.34 7.142a1.249 1.249 0 0 1-.871.354h-.302a1.25 1.25 0 0 1-1.157-1.723L5.633 10.5H3.462c-1.57 0-2.346-1.909-1.22-3.004Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9.504.43a1.516 1.516 0 0 1 2.437 1.713L10.415 5.5h2.123c1.57 0 2.346 1.909 1.22 3.004l-7.34 7.142a1.249 1.249 0 0 1-.871.354h-.302a1.25 1.25 0 0 1-1.157-1.723L5.633 10.5H3.462c-1.57 0-2.346-1.909-1.22-3.004Z'/%3E%3C/svg%3E");
+}
+
+.todo-preview .todo-type-refactor {
+    background-color: var(--md-type-refactor);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z'/%3E%3C/svg%3E");
+}
+
+.todo-preview .todo-type-docs {
+    background-color: var(--md-type-docs);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z'/%3E%3C/svg%3E");
+}
+
+.todo-preview .todo-type-test {
+    background-color: var(--md-type-test);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 5.782V2.5h-.25a.75.75 0 0 1 0-1.5h6.5a.75.75 0 0 1 0 1.5H11v3.282l3.666 5.76C15.619 13.04 14.543 15 12.767 15H3.233c-1.776 0-2.852-1.96-1.899-3.458Zm-2.4 6.565a.75.75 0 0 0 .633 1.153h9.534a.75.75 0 0 0 .633-1.153L12.225 10.5h-8.45ZM9.5 2.5h-3V6c0 .143-.04.283-.117.403L4.73 9h6.54L9.617 6.403A.746.746 0 0 1 9.5 6Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 5.782V2.5h-.25a.75.75 0 0 1 0-1.5h6.5a.75.75 0 0 1 0 1.5H11v3.282l3.666 5.76C15.619 13.04 14.543 15 12.767 15H3.233c-1.776 0-2.852-1.96-1.899-3.458Zm-2.4 6.565a.75.75 0 0 0 .633 1.153h9.534a.75.75 0 0 0 .633-1.153L12.225 10.5h-8.45ZM9.5 2.5h-3V6c0 .143-.04.283-.117.403L4.73 9h6.54L9.617 6.403A.746.746 0 0 1 9.5 6Z'/%3E%3C/svg%3E");
+}
+
+.todo-preview .todo-type-chore {
+    background-color: var(--md-type-chore);
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.433 2.304A4.492 4.492 0 0 0 3.5 6c0 1.598.832 3.002 2.09 3.802.518.328.929.923.902 1.64v.008l-.164 3.337a.75.75 0 1 1-1.498-.073l.163-3.33c.002-.085-.05-.216-.207-.316A5.996 5.996 0 0 1 2 6a5.993 5.993 0 0 1 2.567-4.92 1.482 1.482 0 0 1 1.673-.04c.462.296.76.827.76 1.423v2.82c0 .082.041.16.11.206l.75.51a.25.25 0 0 0 .28 0l.75-.51A.249.249 0 0 0 9 5.282V2.463c0-.596.298-1.127.76-1.423a1.482 1.482 0 0 1 1.673.04A5.993 5.993 0 0 1 14 6a5.996 5.996 0 0 1-2.786 5.068c-.157.1-.209.23-.207.315l.163 3.33a.752.752 0 0 1-1.094.714.75.75 0 0 1-.404-.64l-.164-3.345c-.027-.717.384-1.312.902-1.64A4.495 4.495 0 0 0 12.5 6a4.492 4.492 0 0 0-1.933-3.696c-.024.017-.067.067-.067.16v2.818a1.75 1.75 0 0 1-.767 1.448l-.75.51a1.75 1.75 0 0 1-1.966 0l-.75-.51A1.75 1.75 0 0 1 5.5 5.282V2.463c0-.092-.043-.142-.067-.159Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.433 2.304A4.492 4.492 0 0 0 3.5 6c0 1.598.832 3.002 2.09 3.802.518.328.929.923.902 1.64v.008l-.164 3.337a.75.75 0 1 1-1.498-.073l.163-3.33c.002-.085-.05-.216-.207-.316A5.996 5.996 0 0 1 2 6a5.993 5.993 0 0 1 2.567-4.92 1.482 1.482 0 0 1 1.673-.04c.462.296.76.827.76 1.423v2.82c0 .082.041.16.11.206l.75.51a.25.25 0 0 0 .28 0l.75-.51A.249.249 0 0 0 9 5.282V2.463c0-.596.298-1.127.76-1.423a1.482 1.482 0 0 1 1.673.04A5.993 5.993 0 0 1 14 6a5.996 5.996 0 0 1-2.786 5.068c-.157.1-.209.23-.207.315l.163 3.33a.752.752 0 0 1-1.094.714.75.75 0 0 1-.404-.64l-.164-3.345c-.027-.717.384-1.312.902-1.64A4.495 4.495 0 0 0 12.5 6a4.492 4.492 0 0 0-1.933-3.696c-.024.017-.067.067-.067.16v2.818a1.75 1.75 0 0 1-.767 1.448l-.75.51a1.75 1.75 0 0 1-1.966 0l-.75-.51A1.75 1.75 0 0 1 5.5 5.282V2.463c0-.092-.043-.142-.067-.159Z'/%3E%3C/svg%3E");
+}
+
 /* Subtle bottom cadence on the first `# TODO` section when it has items. */
 .todo-preview .sec:first-of-type .sec-head > h1 {
     letter-spacing: -0.028em;
 }
 
 /* ── Folding ────────────────────────────────────────────────── */
-/* Per-section fold. */
-.todo-preview .sec:has(.sec-tgl:checked) .sec-body {
+/* Per-section fold (direct child only so collapsing a sub-heading never hides its parent). */
+.todo-preview .sec:has(> .sec-tgl:checked) > .sec-body {
     display: none;
 }
 /* Fold all — OR-override: forces every body closed while checked. Unchecking

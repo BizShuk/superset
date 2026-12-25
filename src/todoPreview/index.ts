@@ -1,5 +1,6 @@
 import type { MarkdownItExtension } from "../treePreview";
 import { highlightPriorityTokens } from "./priorityBadge";
+import { highlightTypeTokens } from "./typeIcon";
 import {
     isTodoDoc,
     wrapSections,
@@ -10,8 +11,9 @@ import {
 /**
  * Build the markdown-it extension that restructures a `README.todo`-style
  * document (first heading `# TODO`) for the built-in Markdown preview:
- * collapsible sections, priority badges (`[P0]`/`[P1]`/`[P2]`), and a sticky
- * filter bar to hide completed/archived items.
+ * collapsible sections, priority badges (`[P0]`/`[P1]`/`[P2]`), task type
+ * icons (`[feature]`/`[bug]`/`[ui]`/`[perf]`/`[refactor]`/`[docs]`/`[test]`/
+ * `[chore]`), and a sticky filter bar to hide completed/archived items.
  *
  * Like `treePreview` this contributes nothing but a `extendMarkdownIt` hook —
  * no TreeView, no command, no disposable. The behaviour lives entirely in
@@ -28,6 +30,7 @@ export function createTodoPreviewExtension(): MarkdownItExtension {
                     return true;
                 }
                 highlightPriorityTokens(tokens, make);
+                highlightTypeTokens(tokens, make);
                 state.tokens = wrapSections(tokens, make);
                 return true;
             });

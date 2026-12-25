@@ -11,12 +11,15 @@ const make: TokenFactory = (type, tag, nesting) => ({
 });
 
 describe("highlightPriorityTokens", () => {
-    it("turns [P0], [P1], [P2] text tokens into styled badge spans", () => {
+    it("turns [P0] through [P4] text tokens into styled badge spans", () => {
         const tokens: TokenLike[] = [
             {
                 ...make("inline", "", 0),
                 children: [
-                    { ...make("text", "", 0), content: "[P0] urgent, [P1] next, [P2] later" },
+                    {
+                        ...make("text", "", 0),
+                        content: "[P0] urgent, [P1] next, [P2] normal, [P3] low, [P4] backlog",
+                    },
                 ],
             },
         ];
@@ -24,11 +27,13 @@ describe("highlightPriorityTokens", () => {
         highlightPriorityTokens(tokens, make);
 
         const html = tokens[0]!.children!.map((t) => t.content).join("");
-        expect(html).toContain('<span class="todo-prio todo-prio-p0">P0</span>');
-        expect(html).toContain('<span class="todo-prio todo-prio-p1">P1</span>');
-        expect(html).toContain('<span class="todo-prio todo-prio-p2">P2</span>');
+        for (const level of ["P0", "P1", "P2", "P3", "P4"]) {
+            expect(html).toContain(
+                `<span class="todo-prio todo-prio-${level.toLowerCase()}">${level}</span>`
+            );
+        }
         expect(html).toContain(" urgent, ");
-        expect(html).toContain(" later");
+        expect(html).toContain(" backlog");
     });
 
     it("leaves code_inline, link text, and unknown tags untouched", () => {
@@ -40,7 +45,7 @@ describe("highlightPriorityTokens", () => {
                     make("link_open", "a", 1),
                     { ...make("text", "", 0), content: "[P1] doc" },
                     make("link_close", "a", -1),
-                    { ...make("text", "", 0), content: "[P3] keep" },
+                    { ...make("text", "", 0), content: "[P5] keep" },
                 ],
             },
         ];
@@ -50,6 +55,6 @@ describe("highlightPriorityTokens", () => {
         const children = tokens[0]!.children!;
         expect(children[0]!.content).toBe("[P0]");
         expect(children[2]!.content).toBe("[P1] doc");
-        expect(children[4]!.content).toBe("[P3] keep");
+        expect(children[4]!.content).toBe("[P5] keep");
     });
 });

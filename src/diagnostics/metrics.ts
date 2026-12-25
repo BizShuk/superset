@@ -3,7 +3,6 @@ export const DIAGNOSTIC_METRIC = {
     terminalCount: "terminalCount",
     unseenTerminalCount: "unseenTerminalCount",
     mDNSServiceCount: "mDNSServiceCount",
-    todoItemCount: "todoItemCount",
 } as const;
 
 export type DiagnosticMetricName =

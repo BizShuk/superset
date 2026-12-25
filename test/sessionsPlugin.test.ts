@@ -1,12 +1,23 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as vscode from "vscode";
 
+const testState = vi.hoisted(() => ({
+    fakeHome: "",
+}));
+
+vi.mock("os", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("os")>();
+    return {
+        ...actual,
+        homedir: () => testState.fakeHome || actual.homedir(),
+    };
+});
+
 const vscodeMocks = vi.hoisted(() => ({
     commands: new Map<string, (...args: unknown[]) => unknown>(),
-    dataRoot: "",
     showErrorMessage: vi.fn(async () => undefined),
     showInformationMessage: vi.fn(async () => undefined),
     showWarningMessage: vi.fn(async () => "Delete"),
@@ -74,11 +85,10 @@ vi.mock("vscode", () => {
         },
         workspace: {
             getConfiguration: vi.fn(() => ({
-                get: (key: string) =>
-                    key === "sessions.dataDir"
-                        ? vscodeMocks.dataRoot
-                        : undefined,
+                get: (key: string, fallback: unknown) =>
+                    key === "maxAgeDays" ? 90 : fallback,
             })),
+            onDidChangeConfiguration: vi.fn(() => disposable),
             openTextDocument: vi.fn(async () => ({
                 languageId: "markdown",
                 uri: {},
@@ -90,16 +100,16 @@ vi.mock("vscode", () => {
 });
 
 import { register } from "../src/sessions";
-import { workspaceSessionsDir } from "../src/sessions/store";
+import { encodeClaudeProject } from "../src/sessions/agentSources";
 import type { SessionsElement } from "../src/sessions/sessionsTreeProvider";
 import type { PluginContext } from "../src/plugin";
 
-let root = "";
+let fakeHome = "";
 let registeredDisposables: vscode.Disposable[] = [];
 
 beforeEach(() => {
-    root = mkdtempSync(path.join(tmpdir(), "superset-sessions-command-"));
-    vscodeMocks.dataRoot = root;
+    fakeHome = mkdtempSync(path.join(os.tmpdir(), "superset-sessions-cmd-"));
+    testState.fakeHome = fakeHome;
     vscodeMocks.commands.clear();
     vscodeMocks.showErrorMessage.mockClear();
     vscodeMocks.showInformationMessage.mockClear();
@@ -111,30 +121,23 @@ afterEach(() => {
     for (const disposable of registeredDisposables.reverse()) {
         disposable.dispose();
     }
-    rmSync(root, { recursive: true, force: true });
+    vi.restoreAllMocks();
+    testState.fakeHome = "";
+    rmSync(fakeHome, { recursive: true, force: true });
 });
 
 describe("Sessions Delete command", () => {
-    it("deletes the selected session without a confirmation popup", async () => {
+    it("deletes a Claude session file without a confirmation popup", async () => {
         const workspace = "/workspace/superset";
-        const directory = workspaceSessionsDir(workspace, root);
-        const filePath = path.join(
-            directory,
-            "019f8d13-bb33-7862-ab7b-2d5ddb26f4b4.jsonl"
+        const directory = path.join(
+            fakeHome,
+            ".claude",
+            "projects",
+            encodeClaudeProject(workspace)
         );
+        const filePath = path.join(directory, "cl-delete.jsonl");
         mkdirSync(directory, { recursive: true });
-        writeFileSync(
-            filePath,
-            `${JSON.stringify({
-                type: "meta",
-                agent: "codex",
-                session_id: "019f8d13-bb33-7862-ab7b-2d5ddb26f4b4",
-                workspace_path: workspace,
-                title: "Delete me",
-                created_at: "2026-08-06T00:00:00.000Z",
-                schema_version: 1,
-            })}\n`
-        );
+        writeFileSync(filePath, "{}\n");
 
         const log = vi.fn();
         const context = {
@@ -149,23 +152,24 @@ describe("Sessions Delete command", () => {
         } as unknown as PluginContext;
         register(context);
 
-        const record = {
-            meta: {
-                type: "meta" as const,
-                agent: "codex",
-                session_id: "019f8d13-bb33-7862-ab7b-2d5ddb26f4b4",
-                workspace_path: workspace,
-                title: "Delete me",
-                created_at: "2026-08-06T00:00:00.000Z",
-                schema_version: 1,
+        const element: SessionsElement = {
+            kind: "session",
+            record: {
+                meta: {
+                    type: "meta",
+                    agent: "claude",
+                    session_id: "cl-delete",
+                    workspace_path: workspace,
+                    title: "Delete me",
+                    created_at: "2026-12-24T00:00:00.000Z",
+                },
+                turnCount: 0,
+                filePath,
+                sizeBytes: 1,
+                lastActiveMs: 0,
+                malformedLines: 0,
             },
-            turns: [],
-            filePath,
-            sizeBytes: 1,
-            lastActiveMs: 0,
-            malformedLines: 0,
         };
-        const element: SessionsElement = { kind: "session", record };
 
         await vscodeMocks.commands.get("superset.sessionsDelete")?.(element);
 

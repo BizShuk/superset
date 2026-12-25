@@ -6,7 +6,6 @@ export interface DiagnosticsSnapshot {
     terminalCount?: number;
     unseenTerminalCount?: number;
     mDNSServiceCount?: number;
-    todoItemCount?: number;
     activePluginIds: string[];
 }
 
@@ -23,7 +22,6 @@ export function renderDiagnosticsMarkdown(
     md += `| Tracked terminals | ${formatCount(snapshot.terminalCount)} |\n`;
     md += `| Terminals with unseen output | ${formatCount(snapshot.unseenTerminalCount)} |\n`;
     md += `| mDNS services | ${formatCount(snapshot.mDNSServiceCount)} |\n`;
-    md += `| TODO tasks (active workspace) | ${formatCount(snapshot.todoItemCount)} |\n`;
 
     md += `\n## Active plugins\n\n`;
     if (snapshot.activePluginIds.length === 0) {

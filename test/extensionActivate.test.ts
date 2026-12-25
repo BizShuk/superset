@@ -239,24 +239,20 @@ describe("extension activation via PluginManager", () => {
         }
         // Commands from feature plugins that survive the lightweight
         // `vscode` mock used here (terminals / mdns / topology).
-        // The `todo` plugin needs `RelativePattern` which is not in
-        // this mock; the error boundary correctly marks it failed,
-        // and its commands are absent — the test only asserts on
-        // commands that did register, so the boundary contract is
-        // also exercised.
         expect(cmds.has("superset.topologyScan")).toBe(true);
         expect(cmds.has("superset.mdnsRefresh")).toBe(true);
-        expect(cmds.has("superset.todoNew")).toBe(false); // bounded by failed plugin
+        expect(cmds.has("superset.todoNew")).toBe(false);
     });
 
-    it("error boundary keeps the surviving plugins' commands even when one fails", async () => {
+    it("does not register the removed left-panel TODO TreeView", async () => {
         const ext = fakeExtCtx();
+        const createTreeView = vi.mocked(vscode.window.createTreeView);
+        createTreeView.mockClear();
+
         await activate(ext);
-        // The `todo` plugin failed inside the mock, yet the manager
-        // continued past it. Verify that a sibling plugin's command
-        // still landed in the registry.
-        const cmds = (vscode as unknown as { __commands: Map<string, unknown> }).__commands;
-        expect(cmds.has("superset.topologyScan")).toBe(true);
+
+        const viewIds = createTreeView.mock.calls.map((call) => call[0]);
+        expect(viewIds).not.toContain("superset.todo");
     });
 
     it("does not register the removed Overall TreeViews", async () => {
