@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.67.0",
+    "version": "0.70.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -458,6 +458,39 @@
                 "icon": "$(go-to-file)"
             },
             {
+                "command": "superset.todoPreviewToggle",
+                "title": "Superset: Toggle TODO Preview Panel"
+            },
+            {
+                "command": "superset.todoPreviewShowAll",
+                "title": "Superset: TODO Preview Show All",
+                "shortTitle": "Show All",
+                "icon": "$(filter-filled)"
+            },
+            {
+                "command": "superset.todoPreviewHideDone",
+                "title": "Superset: TODO Preview Hide Done",
+                "shortTitle": "Hide Done",
+                "icon": "$(filter)"
+            },
+            {
+                "command": "superset.todoPreviewFoldAll",
+                "title": "Superset: TODO Preview Fold All",
+                "shortTitle": "Fold All",
+                "icon": "$(collapse-all)"
+            },
+            {
+                "command": "superset.todoPreviewUnfoldAll",
+                "title": "Superset: TODO Preview Unfold All",
+                "shortTitle": "Unfold All",
+                "icon": "$(expand-all)"
+            },
+            {
+                "command": "superset.todoPreviewSelect",
+                "title": "Superset: Select README.todo for Preview Panel",
+                "icon": "$(list-selection)"
+            },
+            {
                 "command": "superset.todoTogglePreview",
                 "title": "Superset: Toggle README.todo Preview",
                 "icon": "$(open-preview)"
@@ -805,6 +838,11 @@
             ],
             "secondarySidebar": [
                 {
+                    "id": "todoPreview",
+                    "title": "TODO Preview",
+                    "icon": "pkg/resources/todo-preview.svg"
+                },
+                {
                     "id": "html",
                     "title": "HTML",
                     "icon": "pkg/resources/html-checklist.svg"
@@ -866,6 +904,14 @@
                     "id": "superset.cliLauncher.changes",
                     "name": "Change",
                     "contextualTitle": "CLI"
+                }
+            ],
+            "todoPreview": [
+                {
+                    "type": "webview",
+                    "id": "superset.todoPreview",
+                    "name": "README.todo",
+                    "contextualTitle": "TODO Preview"
                 }
             ],
             "html": [
@@ -988,6 +1034,31 @@
                     "command": "superset.todoOpen",
                     "when": "view == superset.todo",
                     "group": "navigation@6"
+                },
+                {
+                    "command": "superset.todoPreviewShowAll",
+                    "when": "view == superset.todoPreview && superset.todoPreview.hideDone",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "superset.todoPreviewHideDone",
+                    "when": "view == superset.todoPreview && !superset.todoPreview.hideDone",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "superset.todoPreviewFoldAll",
+                    "when": "view == superset.todoPreview && !superset.todoPreview.foldAll",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "superset.todoPreviewUnfoldAll",
+                    "when": "view == superset.todoPreview && superset.todoPreview.foldAll",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "superset.todoPreviewSelect",
+                    "when": "view == superset.todoPreview",
+                    "group": "navigation@3"
                 },
                 {
                     "command": "superset.cliLauncherFilter",
@@ -1471,7 +1542,7 @@
                 "when": "resourceFilename == README.todo"
             },
             {
-                "command": "superset.todoOpen",
+                "command": "superset.todoPreviewToggle",
                 "key": "ctrl+shift+alt+t",
                 "mac": "ctrl+shift+t"
             }

@@ -285,7 +285,10 @@ describe("extension activation via PluginManager", () => {
         const viewIds = createTreeView.mock.calls.map((call) => call[0]);
         expect(viewIds).toContain("superset.cliLauncher.paths");
         expect(viewIds).toContain("superset.cliLauncher.changes");
-        expect(registerWebviewViewProvider).not.toHaveBeenCalled();
+        // Only the README.todo preview is a webview; the rest stay native.
+        expect(
+            registerWebviewViewProvider.mock.calls.map(([id]) => id)
+        ).toEqual(["superset.todoPreview"]);
         const cmds = (vscode as unknown as { __commands: Map<string, unknown> })
             .__commands;
         for (const id of [

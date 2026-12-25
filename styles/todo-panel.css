@@ -1,0 +1,29 @@
+/*
+ * Base styling for the `TODO Preview` Webview View. The editor preview gets
+ * this from VS Code's own markdown.css; a side bar webview does not, and it is
+ * narrower. Section / filter styling is shared via todo-preview.css.
+ */
+.todo-panel {
+    padding: 0 12px 12px;
+    color: var(--vscode-foreground);
+    font-family: var(--vscode-font-family);
+    font-size: var(--vscode-font-size);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+/* Its buttons live in the View Title; the checkboxes stay as CSS state. */
+.todo-panel .filter-bar { display: none; }
+.todo-panel h1 { font-size: 1.5em; }
+.todo-panel h2 { font-size: 1.25em; }
+.todo-panel h3 { font-size: 1.1em; }
+.todo-panel ul,
+.todo-panel ol { padding-left: 20px; }
+.todo-panel li + li,
+.todo-panel li > ul,
+.todo-panel li > ol { margin-top: 10px; }
+.todo-panel li:has(> input[type="checkbox"]),
+.todo-panel li:has(> p > input[type="checkbox"]) { list-style: none; }
+.todo-panel a { color: var(--vscode-textLink-foreground); }
+.todo-panel code { font-family: var(--vscode-editor-font-family); }
+.todo-panel pre { overflow-x: auto; }
+.todo-panel img { max-width: 100%; }

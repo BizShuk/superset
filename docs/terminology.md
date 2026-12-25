@@ -107,6 +107,8 @@ Tree Item 可依功能包含以下元素：
 | `superset.topology`      | `Topology`       | Tree View                          | `SuperSet` View Container |
 | `superset.sessions`      | `Sessions`       | Tree View                          | `SuperSet` View Container |
 | `superset.todo`          | `TODO`           | Tree View                          | `SuperSet` View Container |
+| `todoPreview`            | `TODO Preview`   | View Container                     | Secondary Side Bar        |
+| `superset.todoPreview`   | `README.todo`    | Webview View                       | `TODO Preview` View Container |
 | `cli`                    | `CLI`            | View Container / Activity Bar Item | Primary Side Bar          |
 | `superset.cliLauncher.paths` | `Repo Path`  | Tree View                          | `CLI` View Container      |
 | `superset.cliLauncher.changes` | `Change`   | Tree View                          | `CLI` View Container      |
@@ -467,7 +469,7 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | 在獨立 View 顯示明細               | `Detail View`                    | 未來若新增 master-detail sidebar UI |
 | 在 Editor 開啟明細                 | `Details Editor`                 | Session Markdown summary            |
 | 以 modal dialog 顯示明細           | `Details Dialog`                 | MDNS `Show Service Detail`          |
-| 在 View Container 內嵌自訂 Webview | `Webview View`                   | 未來的 sidebar custom view          |
+| 在 View Container 內嵌自訂 Webview | `Webview View`                   | `superset.todoPreview`              |
 | 在 Editor 區開啟自訂 Webview       | `Webview Panel`                  | Editor-tab 型自訂內容               |
 
 不要用 `details panel` 同時指稱上述不同呈現方式。

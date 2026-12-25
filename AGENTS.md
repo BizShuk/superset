@@ -54,7 +54,7 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 | `src/cliLauncher/`       | 獨立「CLI」container：`Repo Path` 掃描與 agent terminals；`Change` 提供 grouped status、staging actions 與 Diff Editor | `cliLauncherPlugin`             |
 | `src/installCommands.ts` | Default Project、License 與 Projects Setup commands                                                                    | `registerInstallCommands`       |
 | `src/treePreview/`       | Markdown `tree` fence 渲染                                                                                             | `treePreviewPlugin`             |
-| `src/todoPreview/`       | `README.todo` 預覽重組與 CSS 互動                                                                                      | `todoPreviewPlugin`             |
+| `src/todoPreview/`       | `README.todo` 預覽重組、CSS 互動與 Secondary Side Bar 唯讀預覽面板                                                    | `todoPreviewPlugin`             |
 | `src/htmlPreview/`       | HTML 檔案 Webview 即時預覽、捲動同步、鎖定與 CSP 安全設定                                                              | `htmlPreviewPlugin`             |
 | `src/npmScripts/`        | 第一個 workspace folder `package.json` scripts 掃描、editor terminal 執行／停止與狀態追蹤                             | `npmScriptsPlugin`              |
 
@@ -99,7 +99,8 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 - Mermaid link 的偵測由 `cc-plugin` 的 `MessageDisplay` hook（`plugins/default/hooks/mermaid-link.sh`）擁有，Superset 不解析 terminal output。兩邊的唯一契約是檔名 `superset-mermaid-*.md`：`package.json#contributes.configurationDefaults` 以它關聯 Markdown Preview，改名必須兩邊同步，且 pattern 不得放寬到一般 `.md`。
 - `Change` 不提供 commit-related title action。Commit input、message generation 與 Commit button 一律由 VS Code native Source Control 擁有；不得恢復 Superset-owned Input Box、commit draft、provider handoff、message-generation invocation 或 direct `git commit` path。
 - Change Item 點擊開啟 group-aware Diff Editor：staged 是 `HEAD → index`、unstaged 是 `index → working tree`、untracked 是 `empty → working tree`。Virtual side 由 read-only content provider 供應，working side 使用 file URI；任何 relative path 必須先確認沒有逃出 selected repository。
-- Superset 只有 `SuperSet`、`CLI` 與 `HTML` 三個 View Container。TODO domain 只有一個面板、一組 `superset.todo*` 命令與一組 `todo*` context values，不得引入第二個 command prefix 或跨 `~/projects` 掃描。
+- `TODO Preview` 是 Secondary Side Bar 的 Webview View（`superset.todoPreview`，`src/todoPreview/panel.ts`），以內建 `markdown.api.render` 產生與 editor 預覽相同的內容，不得另建 Markdown renderer。它唯讀，寫入一律留在 `TODO` Tree View；一次只顯示一份 `README.todo`（預設 workspace root），掃描共用 `scanWorkspaceTodoDirs`。watcher 只在 View visible 時存在。過濾與全部摺疊的按鈕只在 View Title，狀態由 host 持有並以 context key `superset.todoPreview.hideDone` / `.foldAll` 切換圖示，webview 內不顯示 filter bar。`Ctrl+Shift+T` 綁定 `superset.todoPreviewToggle`：未顯示時 focus View，已顯示時關閉整個 Secondary Side Bar（VS Code 沒有隱藏單一 View 的命令）。
+- Superset 的 View Container 只有 `SuperSet`、`CLI`、`NPM Scripts`、`HTML` 與 `TODO Preview`。TODO domain 只有一個可編輯面板、一組 `superset.todo*` 命令與一組 `todo*` context values，不得引入第二個 command prefix 或跨 `~/projects` 掃描。
 - `TODO` 只認大小寫完全相符的 `README.todo`，掃描邊界固定是 current workspace root：root 為 depth 0，預設最大 depth 5（設定 `superset.todo.maxDepth`，範圍 1–10），命中後仍繼續掃描子孫。掃描不得越過 workspace root（不再有 `~/projects` 一覽）。
 - `superset.openProject` 由 `src/todo/` 註冊，只服務 `todoProject` / `todoPlan` 兩種 row，`projectPath` 為空時必須早返 —— 合成的 wrapper row 帶空字串，直接開會落到 process cwd。
 - 每列 mutation 一律走 `src/todo/storeDispatch.ts#invokeTodoStoreMutation`：`TodoStore` 的方法讀 `this.repository`，把方法取出來當裸函式呼叫會讓 receiver 消失。

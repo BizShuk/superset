@@ -305,6 +305,8 @@ subtype 與 TTL 也有固定上限，避免持續廣播造成 extension host 無
     - 過濾按鈕列:全部 / 未完成 / P0 / P1 / P2 / 已完成 / 已 archive → 點擊即時切換
 4. 勾選預覽裡的 checkbox → 自動寫回原始檔。
 
+**右側面板**:按 `Ctrl+Shift+T`(Windows/Linux: `Ctrl+Shift+Alt+T`)或點 Secondary Side Bar 的 `TODO Preview` 圖示,不離開目前 editor 就能看同樣的預覽;面板顯示時再按一次快捷鍵會關閉右側欄。預設顯示 workspace root 的 `README.todo`,標題列按鈕可切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`,以及改選其他 `README.todo`;檔案變更時自動更新。面板唯讀,需要 VS Code 1.107 以上。
+
 ---
 
 ### 7. Explorer Copy GitHub URL
@@ -664,7 +666,9 @@ code --install-extension superset-*.vsix
 | `Superset: New Terminal`                        | `Ctrl+Shift+``      | 開新 terminal                                                                 |
 | `Superset: New Group`                           | —                   | 新增 terminal 群組                                                            |
 | `Superset: Rename` / `Rename Group`             | `F2`(terminal 面板) | 重新命名                                                                      |
-| `Superset: Open README.todo`                    | `Ctrl+Shift+T`(mac) / `Ctrl+Shift+Alt+T` | 以預覽開啟專案 `README.todo`,多份時先選                     |
+| `Superset: Toggle TODO Preview Panel`           | `Ctrl+Shift+T`(mac) / `Ctrl+Shift+Alt+T` | 開啟 / 關閉 Secondary Side Bar 的 `TODO Preview`            |
+| `Superset: Select README.todo for Preview Panel` | —                  | 選擇右側面板要顯示的 `README.todo`                                            |
+| `Superset: Open README.todo`                    | —                   | 以預覽開啟專案 `README.todo`,多份時先選                                       |
 | `Superset: Toggle README.todo Preview`          | `Cmd+Shift+V`(`README.todo`) | 在 `README.todo` 預覽與原始碼之間切換                                 |
 | `Superset: Toggle Todo`                         | —                   | 切換該列完成狀態                                                              |
 | `Superset: Focus Panel`                         | —                   | 聚焦側欄面板                                                                  |
