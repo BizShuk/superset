@@ -32,6 +32,7 @@ const TASK_CHECKBOX_SELECTOR = 'input[type="checkbox"]:not(.fold-tgl):not(.sec-t
 const api = acquireVsCodeApi();
 const file = document.body.dataset.file;
 const boxes = [...document.querySelectorAll(".sec-tgl, .fold-tgl")];
+let refreshActiveFind = () => {};
 const applyFilters = ({ hideDone, foldAll, themeAlt, wrap }) => {
     const hide = document.getElementById("hide-done");
     const fold = document.getElementById("fold-all");
@@ -40,6 +41,7 @@ const applyFilters = ({ hideDone, foldAll, themeAlt, wrap }) => {
     if (fold) fold.checked = foldAll;
     if (theme) theme.checked = themeAlt;
     document.body.classList.toggle("no-wrap", !wrap);
+    refreshActiveFind();
 };
 const firstH1Head = () =>
     document.querySelector(".todo-preview .sec-head:has(> h1)") ||
@@ -53,6 +55,7 @@ applyFilters(JSON.parse(document.body.dataset.filters));
 window.addEventListener("message", (event) => {
     if (event.data.type === "filters") applyFilters(event.data.filters);
     if (event.data.type === "focusFirstH1") focusFirstH1();
+    if (event.data.type === "openFind") openFind();
     if (event.data.type === "restoreFocus") document.body.focus({ preventScroll: true });
     if (event.data.type === "copyTaskResult" && event.data.ok) {
         markButtonCopied(copyButtonsByIndex.get(event.data.taskIndex), "Copy task");
@@ -75,10 +78,19 @@ const navItems = () =>
         (el) => el.offsetParent !== null
     );
 let activeEl = null;
+let findOpen = false;
+let findQuery = "";
+let findMatches = [];
+let findIndex = -1;
+const autoOpenedDetails = new Set();
 const saved = api.getState();
 if (saved && saved.file === file) {
     for (const box of boxes) {
         if (box.id && box.id in saved.boxes) box.checked = saved.boxes[box.id];
+    }
+    if (saved.findOpen && typeof saved.findQuery === "string") {
+        findOpen = true;
+        findQuery = saved.findQuery;
     }
     window.scrollTo(0, saved.scroll);
 }
@@ -89,6 +101,8 @@ const save = () => {
         file,
         scroll: window.scrollY,
         cursor,
+        findOpen,
+        findQuery,
         boxes: Object.fromEntries(boxes.filter((b) => b.id).map((box) => [box.id, box.checked])),
     });
 };
@@ -312,6 +326,300 @@ const typeTasks = () =>
     [...document.querySelectorAll(".todo-preview li")].filter(
         (li) => ownTypeEl(li) !== null
     );
+const isMac = /mac/i.test(navigator.platform || navigator.userAgent || "");
+const isFindShortcut = (event) =>
+    !event.altKey &&
+    !event.shiftKey &&
+    (event.key === "f" || event.key === "F") &&
+    (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+
+const findBar = document.createElement("div");
+findBar.className = "todo-find-bar";
+findBar.hidden = true;
+findBar.setAttribute("role", "search");
+findBar.setAttribute("aria-label", "Find in TODO Preview");
+
+const findInput = document.createElement("input");
+findInput.type = "text";
+findInput.className = "todo-find-input";
+findInput.placeholder = "Find";
+findInput.setAttribute("aria-label", "Find in TODO Preview");
+
+const findCount = document.createElement("span");
+findCount.className = "todo-find-count";
+findCount.setAttribute("aria-live", "polite");
+
+const createFindButton = (className, label, title, symbol) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "todo-find-btn " + className;
+    btn.tabIndex = -1;
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", title);
+    btn.textContent = symbol;
+    return btn;
+};
+
+const findPrevBtn = createFindButton("todo-find-prev", "Previous match", "Previous match (Shift+Enter)", "↑");
+const findNextBtn = createFindButton("todo-find-next", "Next match", "Next match (Enter)", "↓");
+const findCloseBtn = createFindButton("todo-find-close", "Close find", "Close (Escape)", "×");
+
+findBar.append(findInput, findCount, findPrevBtn, findNextBtn, findCloseBtn);
+document.body.prepend(findBar);
+
+const FIND_EXCLUDE_SELECTOR =
+    "script, style, input, textarea, button, .todo-find-bar, .filter-bar, .fold-ctl, .task-copy-btn, .plan-copy-btn, .task-edit-orig, mark.todo-find-hit";
+
+const unwrapMarksIn = (root) => {
+    if (!root) return;
+    const marks = [...root.querySelectorAll("mark.todo-find-hit")];
+    const parents = new Set();
+    for (const mark of marks) {
+        const parent = mark.parentNode;
+        if (!parent) continue;
+        parents.add(parent);
+        parent.replaceChild(document.createTextNode(mark.textContent || ""), mark);
+    }
+    for (const parent of parents) {
+        parent.normalize();
+    }
+};
+
+const clearFindHighlights = () => {
+    unwrapMarksIn(document.querySelector(".todo-preview"));
+    for (const el of document.querySelectorAll(".todo-preview .has-find-hit")) {
+        el.classList.remove("has-find-hit");
+    }
+    for (const det of autoOpenedDetails) {
+        if (det.isConnected) det.open = false;
+    }
+    autoOpenedDetails.clear();
+    findMatches = [];
+    findIndex = -1;
+};
+
+const isHiddenByDoneFilter = (node) => {
+    const hideDone = document.getElementById("hide-done");
+    if (!hideDone || !hideDone.checked) return false;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    if (!el) return false;
+    if (el.closest(".sec--archive")) return true;
+    let li = el.closest("li");
+    while (li) {
+        const doneMark = li.querySelector(
+            ':scope > input[type="checkbox"]:checked, :scope > p > input[type="checkbox"]:checked, :scope > s, :scope > del, :scope > p > s, :scope > p > del'
+        );
+        if (
+            doneMark &&
+            !li.querySelector('input[type="checkbox"]:not(.fold-tgl):not(:checked)')
+        ) {
+            return true;
+        }
+        li = li.parentElement ? li.parentElement.closest("li") : null;
+    }
+    return false;
+};
+
+const updateFindCount = () => {
+    if (!findQuery) {
+        findCount.textContent = "";
+        findCount.classList.remove("is-empty");
+        findPrevBtn.disabled = true;
+        findNextBtn.disabled = true;
+        return;
+    }
+    const total = findMatches.length;
+    if (total === 0) {
+        findCount.textContent = "0/0";
+        findCount.classList.add("is-empty");
+        findPrevBtn.disabled = true;
+        findNextBtn.disabled = true;
+        return;
+    }
+    findCount.textContent = (findIndex + 1) + "/" + total;
+    findCount.classList.remove("is-empty");
+    findPrevBtn.disabled = false;
+    findNextBtn.disabled = false;
+};
+
+const revealMatch = (mark, scroll) => {
+    let det = mark.closest("details");
+    while (det) {
+        if (!det.open) {
+            det.open = true;
+            autoOpenedDetails.add(det);
+        }
+        det = det.parentElement ? det.parentElement.closest("details") : null;
+    }
+    const navTarget = mark.closest("${NAV_SELECTOR}");
+    if (navTarget) setCursor(navTarget, false);
+    if (scroll) mark.scrollIntoView({ block: "nearest" });
+};
+
+const setActiveMatch = (index, scroll = true) => {
+    if (findMatches.length === 0) {
+        findIndex = -1;
+        updateFindCount();
+        return;
+    }
+    const prev = findMatches[findIndex];
+    if (prev) prev.classList.remove("is-current");
+    const total = findMatches.length;
+    findIndex = ((index % total) + total) % total;
+    const current = findMatches[findIndex];
+    current.classList.add("is-current");
+    revealMatch(current, scroll);
+    updateFindCount();
+};
+
+const runFind = (query, options = {}) => {
+    const scroll = options.scroll !== false;
+    findQuery = query;
+    clearFindHighlights();
+    const root = document.querySelector(".todo-preview");
+    if (!root || !query) {
+        updateFindCount();
+        save();
+        return;
+    }
+    const needle = query.toLowerCase();
+    const textNodes = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+            const parent = node.parentElement;
+            if (!parent || parent.closest(FIND_EXCLUDE_SELECTOR)) {
+                return NodeFilter.FILTER_REJECT;
+            }
+            if (node.nodeValue.toLowerCase().indexOf(needle) === -1) {
+                return NodeFilter.FILTER_REJECT;
+            }
+            if (isHiddenByDoneFilter(node)) {
+                return NodeFilter.FILTER_REJECT;
+            }
+            return NodeFilter.FILTER_ACCEPT;
+        },
+    });
+    while (walker.nextNode()) {
+        textNodes.push(walker.currentNode);
+    }
+    for (const textNode of textNodes) {
+        const text = textNode.nodeValue || "";
+        const lower = text.toLowerCase();
+        let pos = 0;
+        let hit = lower.indexOf(needle, pos);
+        if (hit === -1 || !textNode.parentNode) continue;
+        const frag = document.createDocumentFragment();
+        while (hit !== -1) {
+            if (hit > pos) frag.appendChild(document.createTextNode(text.slice(pos, hit)));
+            const mark = document.createElement("mark");
+            mark.className = "todo-find-hit";
+            mark.textContent = text.slice(hit, hit + needle.length);
+            frag.appendChild(mark);
+            findMatches.push(mark);
+            pos = hit + needle.length;
+            hit = lower.indexOf(needle, pos);
+        }
+        if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+        textNode.parentNode.replaceChild(frag, textNode);
+    }
+    for (const mark of findMatches) {
+        let sec = mark.closest(".sec");
+        while (sec) {
+            sec.classList.add("has-find-hit");
+            sec = sec.parentElement ? sec.parentElement.closest(".sec") : null;
+        }
+        let li = mark.closest("li");
+        while (li) {
+            li.classList.add("has-find-hit");
+            li = li.parentElement ? li.parentElement.closest("li") : null;
+        }
+    }
+    if (findMatches.length > 0) {
+        const targetIndex =
+            typeof options.index === "number"
+                ? Math.min(options.index, findMatches.length - 1)
+                : 0;
+        setActiveMatch(targetIndex, scroll);
+    } else {
+        updateFindCount();
+    }
+    save();
+};
+
+refreshActiveFind = () => {
+    if (!findOpen || !findQuery) return;
+    runFind(findQuery, { scroll: false, index: Math.max(0, findIndex) });
+};
+
+const openFind = () => {
+    findOpen = true;
+    findBar.hidden = false;
+    findInput.value = findQuery;
+    if (findQuery && findMatches.length === 0) {
+        runFind(findQuery, { scroll: true });
+    } else {
+        updateFindCount();
+    }
+    findInput.focus({ preventScroll: true });
+    findInput.select();
+    save();
+};
+
+const closeFind = () => {
+    if (!findOpen) return;
+    findOpen = false;
+    findBar.hidden = true;
+    clearFindHighlights();
+    updateFindCount();
+    save();
+    document.body.focus({ preventScroll: true });
+};
+
+findInput.addEventListener("input", () => {
+    runFind(findInput.value, { scroll: true });
+});
+findInput.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (isFindShortcut(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        findInput.select();
+        return;
+    }
+    if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeFind();
+        return;
+    }
+    if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (findMatches.length > 0) {
+            setActiveMatch(findIndex + (event.shiftKey ? -1 : 1), true);
+        }
+        return;
+    }
+    event.stopPropagation();
+});
+findPrevBtn.addEventListener("click", () => {
+    if (findMatches.length > 0) setActiveMatch(findIndex - 1, true);
+});
+findNextBtn.addEventListener("click", () => {
+    if (findMatches.length > 0) setActiveMatch(findIndex + 1, true);
+});
+findCloseBtn.addEventListener("click", () => closeFind());
+if (findOpen) {
+    findBar.hidden = false;
+    findInput.value = findQuery;
+    if (findQuery) {
+        runFind(findQuery, { scroll: false });
+    } else {
+        updateFindCount();
+    }
+}
+
 let editRequestId = 0;
 let activeEditRequestId = 0;
 let activeEditor = null;
@@ -354,6 +662,7 @@ const handleTaskEditData = (data) => {
         cb.parentElement && cb.parentElement.tagName === "P"
             ? cb.parentElement
             : li;
+    unwrapMarksIn(host);
     setCursor(li, true);
 
     const origWrap = document.createElement("span");
@@ -467,10 +776,23 @@ const handleTaskEditData = (data) => {
     });
 };
 document.addEventListener("keydown", (event) => {
+    if (event.target && event.target.closest && event.target.closest(".todo-find-bar")) {
+        return;
+    }
+    if (isFindShortcut(event)) {
+        event.preventDefault();
+        openFind();
+        return;
+    }
     if (event.target && event.target.closest && event.target.closest(".task-edit-input")) {
         return;
     }
     const key = event.key;
+    if (key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        openFind();
+        return;
+    }
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S", "d", "D", "t", "T", "r", "R", "c", "C"].includes(key)) {
         return;
     }
@@ -715,7 +1037,7 @@ document.addEventListener("change", (event) => {
 });
 window.addEventListener("scroll", save);
 document.addEventListener("mousedown", (event) => {
-    if (event.target.closest && event.target.closest(".task-copy-btn, .plan-copy-btn")) {
+    if (event.target.closest && event.target.closest(".task-copy-btn, .plan-copy-btn, .todo-find-btn")) {
         event.preventDefault();
     }
 });
@@ -723,7 +1045,7 @@ document.addEventListener("dblclick", (event) => {
     if (
         event.target.closest &&
         event.target.closest(
-            ".task-edit-input, .task-copy-btn, .plan-copy-btn, .fold-ctl, .plan-brief, a[href], input[type='checkbox']"
+            ".todo-find-bar, .task-edit-input, .task-copy-btn, .plan-copy-btn, .fold-ctl, .plan-brief, a[href], input[type='checkbox']"
         )
     ) {
         return;
@@ -739,7 +1061,7 @@ document.addEventListener("dblclick", (event) => {
     requestEditTask(taskIndex, Boolean(cb.defaultChecked));
 });
 document.addEventListener("click", (event) => {
-    if (event.target.closest && event.target.closest(".task-edit-input")) {
+    if (event.target.closest && event.target.closest(".todo-find-bar, .task-edit-input")) {
         return;
     }
     const copyBtn = event.target.closest(".task-copy-btn");

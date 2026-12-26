@@ -305,7 +305,7 @@ subtype 與 TTL 也有固定上限，避免持續廣播造成 extension host 無
     - 右上分頁列 icon 按鈕:切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`、`Switch Theme` / `Default Theme`,以及 `Archive Done` (把非 `## Archive` 區塊內已完成的 task 移入 `## Archive`)
 4. Editor preview 為純 CSS 互動,不會直接寫回 checkbox;需要從預覽標記完成、調整優先級、切換類型或搬移區塊,請改用右側 `TODO Preview` 面板的 `d` / `p` / `t` / `s` 快捷鍵,或按 `Cmd+Shift+V` 切回原始檔編輯。
 
-**右側面板**:按 `Ctrl+Shift+T`(Windows/Linux: `Ctrl+Shift+Alt+T`)或點 Secondary Side Bar 的 `TODO Preview` 圖示,不離開目前 editor 就能看同樣的預覽;面板顯示時再按一次快捷鍵會關閉右側欄。預設顯示 workspace root 的 `README.todo`,標題列按鈕可切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`、`Switch Theme`、`Disable Wrap` / `Enable Wrap`、一鍵 `Archive Done`,以及改選其他 `README.todo`;檔案變更時自動更新。面板支援鍵盤導覽與寫回原檔:`d` 切換完成狀態、`p` 循環切換優先級、`t` 循環切換任務類型、`s` 搬移任務到其他 `##` 區塊、`r` 移除任務、`c` 複製任務;對 checkbox task **點擊兩下**或**右鍵 `Edit Task`** 可直接編輯原文 (`Enter` 或失焦儲存寫回檔案,`Esc` 取消並離開輸入框焦點)。`Plans` 列表項目右側亦提供複製按鈕(或按 `c`),僅複製 plan 的相對路徑,不提供 `d` / `r` 狀態切換或移除操作。需要 VS Code 1.107 以上。
+**右側面板**:按 `Ctrl+Shift+T`(Windows/Linux: `Ctrl+Shift+Alt+T`)或點 Secondary Side Bar 的 `TODO Preview` 圖示,不離開目前 editor 就能看同樣的預覽;面板顯示時再按一次快捷鍵會關閉右側欄。預設顯示 workspace root 的 `README.todo`,標題列按鈕可切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`、`Switch Theme`、`Disable Wrap` / `Enable Wrap`、一鍵 `Archive Done`,以及改選其他 `README.todo`;檔案變更時自動更新。面板聚焦時按 `Cmd+F`(Windows/Linux: `Ctrl+F`)或 `/` 可開啟搜尋框,即時高亮符合項目(`Enter` / `Shift+Enter` 切換上下一筆,`Esc` 關閉),並暫時展開含符合項目的摺疊區塊與 nested list(不改變原本摺疊狀態)。面板支援鍵盤導覽與寫回原檔:`d` 切換完成狀態、`p` 循環切換優先級、`t` 循環切換任務類型、`s` 搬移任務到其他 `##` 區塊、`r` 移除任務、`c` 複製任務;對 checkbox task **點擊兩下**或**右鍵 `Edit Task`** 可直接編輯原文 (`Enter` 或失焦儲存寫回檔案,`Esc` 取消並離開輸入框焦點)。`Plans` 列表項目右側亦提供複製按鈕(或按 `c`),僅複製 plan 的相對路徑,不提供 `d` / `r` 狀態切換或移除操作。需要 VS Code 1.107 以上。
 
 ---
 
@@ -667,6 +667,7 @@ code --install-extension superset-*.vsix
 | `Superset: New Group`                           | —                   | 新增 terminal 群組                                                            |
 | `Superset: Rename` / `Rename Group`             | `F2`(terminal 面板) | 重新命名                                                                      |
 | `Superset: Toggle TODO Preview Panel`           | `Ctrl+Shift+T`(mac) / `Ctrl+Shift+Alt+T` | 開啟 / 關閉 Secondary Side Bar 的 `TODO Preview`            |
+| `Superset: Find in TODO Preview`                | `Cmd+F`(mac) / `Ctrl+F` 或 `/`(`TODO Preview` 聚焦時) | 在 `TODO Preview` 面板內搜尋並高亮符合項目 |
 | `Superset: Select README.todo for Preview Panel` | —                  | 選擇右側面板要顯示的 `README.todo`                                            |
 | `Superset: Open README.todo`                    | —                   | 以預覽開啟專案 `README.todo`,多份時先選                                       |
 | `Superset: Toggle README.todo Preview`          | `Cmd+Shift+V`(`README.todo`) | 在 `README.todo` 預覽與原始碼之間切換                                 |

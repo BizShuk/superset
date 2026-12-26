@@ -662,9 +662,38 @@ describe("TodoPreviewPanel", () => {
         expect(scriptMatch![1]).toContain("e.isComposing");
         expect(scriptMatch![1]).toContain('document.createElement("textarea")');
         expect(scriptMatch![1]).toContain("resizeInput");
+        expect(scriptMatch![1]).toContain("todo-find-bar");
+        expect(scriptMatch![1]).toContain("todo-find-input");
+        expect(scriptMatch![1]).toContain("todo-find-hit");
+        expect(scriptMatch![1]).toContain("openFind");
+        expect(scriptMatch![1]).toContain("closeFind");
+        expect(scriptMatch![1]).toContain("isFindShortcut");
+        expect(scriptMatch![1]).toContain("isHiddenByDoneFilter");
+        expect(scriptMatch![1]).toContain("has-find-hit");
+        expect(scriptMatch![1]).toContain('key === "/"');
+        expect(scriptMatch![1]).toContain("unwrapMarksIn");
         expect(view.webview.html).toContain("cycleTaskType");
         expect(view.webview.html).toContain(".fold-tgl");
         expect(view.webview.html).toContain("focusFirstH1");
+    });
+
+    it("opens the find bar when openFind is invoked while visible or hidden", async () => {
+        resolve();
+        await shows("ROOT");
+        view.webview.postMessage.mockClear();
+
+        await panel.openFind();
+        expect(view.webview.postMessage).toHaveBeenCalledWith({
+            type: "openFind",
+        });
+
+        view.setVisible(false);
+        view.webview.postMessage.mockClear();
+        executeCommand.mockClear();
+        await panel.openFind();
+        expect(executeCommand).toHaveBeenCalledWith(
+            "superset.todoPreview.focus"
+        );
     });
 
     it("toggles between focusing the view and closing the side bar", async () => {
@@ -777,6 +806,21 @@ describe("TODO Preview manifest", () => {
         expect(contributes.menus.commandPalette).toContainEqual({
             command: "superset.todoPreviewEditTask",
             when: "false",
+        });
+    });
+
+    it("binds Cmd+F / Ctrl+F to find inside the TODO Preview panel", () => {
+        expect(contributes.commands).toContainEqual({
+            command: "superset.todoPreviewFind",
+            title: "Superset: Find in TODO Preview",
+            shortTitle: "Find",
+            icon: "$(search)",
+        });
+        expect(contributes.keybindings).toContainEqual({
+            command: "superset.todoPreviewFind",
+            key: "ctrl+f",
+            mac: "cmd+f",
+            when: "focusedView == superset.todoPreview",
         });
     });
 

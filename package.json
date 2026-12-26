@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.93.0",
+    "version": "0.94.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -496,6 +496,12 @@
                 "command": "superset.todoPreviewSelect",
                 "title": "Superset: Select README.todo for Preview Panel",
                 "icon": "$(list-selection)"
+            },
+            {
+                "command": "superset.todoPreviewFind",
+                "title": "Superset: Find in TODO Preview",
+                "shortTitle": "Find",
+                "icon": "$(search)"
             },
             {
                 "command": "superset.todoTogglePreview",
@@ -1327,6 +1333,12 @@
                 "command": "superset.todoPreviewToggle",
                 "key": "ctrl+shift+alt+t",
                 "mac": "ctrl+shift+t"
+            },
+            {
+                "command": "superset.todoPreviewFind",
+                "key": "ctrl+f",
+                "mac": "cmd+f",
+                "when": "focusedView == superset.todoPreview"
             }
         ],
         "customEditors": [

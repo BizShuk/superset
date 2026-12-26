@@ -35,6 +35,7 @@ export const TODO_PREVIEW_VIEW_ID = "superset.todoPreview";
 export const TODO_PREVIEW_BADGE_VIEW_ID = "superset.todoPreviewBadge";
 export const TODO_PREVIEW_SELECT_COMMAND = "superset.todoPreviewSelect";
 export const TODO_PREVIEW_TOGGLE_COMMAND = "superset.todoPreviewToggle";
+export const TODO_PREVIEW_FIND_COMMAND = "superset.todoPreviewFind";
 export const TODO_PREVIEW_ARCHIVE_DONE_COMMAND = "superset.todoPreviewArchiveDone";
 export const TODO_PREVIEW_EDIT_TASK_COMMAND = "superset.todoPreviewEditTask";
 /** View Title buttons: each pair swaps on one context key. */
@@ -81,6 +82,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
     private badgeGeneration = 0;
     private disposed = false;
     private pendingFocusFirstH1 = false;
+    private pendingOpenFind = false;
     private pendingRefocus = false;
     private filters: TodoPanelFilters = {
         hideDone: true,
@@ -174,6 +176,19 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         if (this.view?.visible) {
             void this.view.webview.postMessage({ type: "focusFirstH1" });
             this.pendingFocusFirstH1 = false;
+        }
+    }
+
+    public async openFind(): Promise<void> {
+        if (this.view?.visible) {
+            void this.view.webview.postMessage({ type: "openFind" });
+            return;
+        }
+        this.pendingOpenFind = true;
+        await vscode.commands.executeCommand(`${TODO_PREVIEW_VIEW_ID}.focus`);
+        if (this.view?.visible) {
+            void this.view.webview.postMessage({ type: "openFind" });
+            this.pendingOpenFind = false;
         }
     }
 
@@ -404,6 +419,10 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         if (this.pendingFocusFirstH1) {
             this.pendingFocusFirstH1 = false;
             void view.webview.postMessage({ type: "focusFirstH1" });
+        }
+        if (this.pendingOpenFind) {
+            this.pendingOpenFind = false;
+            void view.webview.postMessage({ type: "openFind" });
         }
     }
 
@@ -975,6 +994,11 @@ export function registerTodoPreviewPanel(ctx: PluginContext): void {
     ctx.registerDisposable(
         vscode.commands.registerCommand(TODO_PREVIEW_TOGGLE_COMMAND, () =>
             panel.toggle()
+        )
+    );
+    ctx.registerDisposable(
+        vscode.commands.registerCommand(TODO_PREVIEW_FIND_COMMAND, () =>
+            panel.openFind()
         )
     );
     ctx.registerDisposable(
