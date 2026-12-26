@@ -601,7 +601,9 @@ findInput.addEventListener("keydown", (event) => {
         }
         return;
     }
-    event.stopPropagation();
+    // Let unhandled keys (including Cmd/Ctrl+A/C/V/X/Z) bubble to window so
+    // VS Code's webview host can dispatch native edit shortcuts; the document
+    // listener already ignores events inside .todo-find-bar.
 });
 findPrevBtn.addEventListener("click", () => {
     if (findMatches.length > 0) setActiveMatch(findIndex - 1, true);

@@ -677,6 +677,163 @@ describe("TodoPreviewPanel", () => {
         expect(view.webview.html).toContain("focusFirstH1");
     });
 
+    it("lets clipboard and select-all hotkeys bubble out of the find input", async () => {
+        resolve();
+        await shows("ROOT");
+        const scriptMatch = view.webview.html.match(
+            /<script nonce="[^"]+">([\s\S]*)<\/script>/
+        );
+        expect(scriptMatch).not.toBeNull();
+
+        const makeEl = (tag: string) => {
+            const listeners = new Map<string, Array<(e: unknown) => void>>();
+            const attrs = new Map<string, string>();
+            const classes = new Set<string>();
+            const el = {
+                tagName: tag.toUpperCase(),
+                type: "",
+                className: "",
+                placeholder: "",
+                textContent: "",
+                value: "",
+                hidden: false,
+                disabled: false,
+                tabIndex: 0,
+                dataset: {} as Record<string, string>,
+                offsetParent: {},
+                classList: {
+                    add: (...names: string[]) => names.forEach((n) => classes.add(n)),
+                    remove: (...names: string[]) => names.forEach((n) => classes.delete(n)),
+                    toggle: (n: string, force?: boolean) =>
+                        force ? classes.add(n) : classes.delete(n),
+                    contains: (n: string) => classes.has(n),
+                },
+                setAttribute: (k: string, v: string) => attrs.set(k, v),
+                getAttribute: (k: string) => attrs.get(k) ?? null,
+                append: () => {},
+                appendChild: () => {},
+                prepend: () => {},
+                focus: vi.fn(),
+                select: vi.fn(),
+                scrollIntoView: vi.fn(),
+                closest: (sel: string) =>
+                    sel === ".todo-find-bar" && classes.has("todo-find-input")
+                        ? el
+                        : null,
+                addEventListener: (type: string, cb: (e: unknown) => void) => {
+                    const list = listeners.get(type) ?? [];
+                    list.push(cb);
+                    listeners.set(type, list);
+                },
+                dispatch(type: string, event: unknown) {
+                    for (const cb of listeners.get(type) ?? []) cb(event);
+                },
+            };
+            return el;
+        };
+
+        const created: ReturnType<typeof makeEl>[] = [];
+        const docListeners = new Map<string, Array<(e: unknown) => void>>();
+        const body = makeEl("body");
+        body.dataset = {
+            file: path.join(root, "README.todo"),
+            filters: JSON.stringify({
+                hideDone: true,
+                foldAll: false,
+                themeAlt: false,
+                wrap: true,
+            }),
+        };
+        const fakeDocument = {
+            body,
+            createElement: (tag: string) => {
+                const el = makeEl(tag);
+                created.push(el);
+                return el;
+            },
+            getElementById: () => null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener: (type: string, cb: (e: unknown) => void) => {
+                const list = docListeners.get(type) ?? [];
+                list.push(cb);
+                docListeners.set(type, list);
+            },
+        };
+        const fakeWindow = {
+            scrollY: 0,
+            scrollTo: () => {},
+            addEventListener: () => {},
+        };
+        const fakeApi = {
+            getState: () => undefined,
+            setState: () => {},
+            postMessage: vi.fn(),
+        };
+
+        new Function(
+            "document",
+            "window",
+            "navigator",
+            "acquireVsCodeApi",
+            "NodeFilter",
+            scriptMatch![1]!
+        )(
+            fakeDocument,
+            fakeWindow,
+            { platform: "MacIntel", userAgent: "Mac" },
+            () => fakeApi,
+            { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 }
+        );
+
+        const findInput = created.find((el) => el.className === "todo-find-input");
+        expect(findInput).toBeDefined();
+        findInput!.classList.add("todo-find-input");
+
+        const sendKey = (overrides: Record<string, unknown>) => {
+            const event = {
+                key: "",
+                metaKey: false,
+                ctrlKey: false,
+                altKey: false,
+                shiftKey: false,
+                isComposing: false,
+                keyCode: 0,
+                target: findInput,
+                preventDefault: vi.fn(),
+                stopPropagation: vi.fn(),
+                ...overrides,
+            };
+            findInput!.dispatch("keydown", event);
+            if (!event.stopPropagation.mock.calls.length) {
+                for (const cb of docListeners.get("keydown") ?? []) cb(event);
+            }
+            return event;
+        };
+
+        for (const key of ["a", "c", "v", "x", "z"]) {
+            const event = sendKey({ key, metaKey: true });
+            expect(event.stopPropagation).not.toHaveBeenCalled();
+            expect(event.preventDefault).not.toHaveBeenCalled();
+        }
+        const plainNavKey = sendKey({ key: "j" });
+        expect(plainNavKey.stopPropagation).not.toHaveBeenCalled();
+        expect(plainNavKey.preventDefault).not.toHaveBeenCalled();
+
+        const findShortcut = sendKey({ key: "f", metaKey: true });
+        expect(findShortcut.preventDefault).toHaveBeenCalled();
+        expect(findShortcut.stopPropagation).toHaveBeenCalled();
+        expect(findInput!.select).toHaveBeenCalled();
+
+        const esc = sendKey({ key: "Escape" });
+        expect(esc.preventDefault).toHaveBeenCalled();
+        expect(esc.stopPropagation).toHaveBeenCalled();
+
+        const enter = sendKey({ key: "Enter" });
+        expect(enter.preventDefault).toHaveBeenCalled();
+        expect(enter.stopPropagation).toHaveBeenCalled();
+    });
+
     it("opens the find bar when openFind is invoked while visible or hidden", async () => {
         resolve();
         await shows("ROOT");
