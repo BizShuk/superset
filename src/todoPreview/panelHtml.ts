@@ -1,5 +1,7 @@
 // Pure HTML builder for the `TODO Preview` Webview View — no `vscode` import.
 
+import { PLAN_PATH_RE } from "./planBrief";
+
 export interface TodoPanelHtmlOptions {
     /** HTML rendered by VS Code's Markdown engine (or an empty-state message). */
     readonly body: string;
@@ -53,7 +55,10 @@ window.addEventListener("message", (event) => {
     if (event.data.type === "focusFirstH1") focusFirstH1();
     if (event.data.type === "restoreFocus") document.body.focus({ preventScroll: true });
     if (event.data.type === "copyTaskResult" && event.data.ok) {
-        markTaskCopied(event.data.taskIndex);
+        markButtonCopied(copyButtonsByIndex.get(event.data.taskIndex), "Copy task");
+    }
+    if (event.data.type === "copyPlanPathResult" && event.data.ok) {
+        markButtonCopied(planCopyButtonsByIndex.get(event.data.planIndex), "Copy plan path");
     }
     if (event.data.type === "startEditTask") {
         requestEditTask(event.data.taskIndex, event.data.expectedChecked);
@@ -173,14 +178,36 @@ const checkboxTasks = () =>
     [...document.querySelectorAll(".todo-preview li")].filter(
         (li) => ownCheckboxEl(li) !== null
     );
+const PLAN_PATH_RE = ${PLAN_PATH_RE.toString()};
+const isLocalPlanHref = (href) => {
+    if (!href || /^(?:https?:|mailto:|#)/i.test(href)) return false;
+    const clean = href.replace(/#.*$/, "").replace(/\\?.*$/, "");
+    let decoded = clean;
+    try {
+        decoded = decodeURIComponent(clean);
+    } catch {
+        // keep raw
+    }
+    return PLAN_PATH_RE.test(decoded);
+};
+const ownPlanLinkEl = (el) => {
+    if (el.tagName !== "LI" || ownCheckboxEl(el) !== null) return null;
+    const links = el.querySelectorAll(":scope > a[href], :scope > p > a[href]");
+    for (const link of links) {
+        const href = link.getAttribute("href") || "";
+        if (isLocalPlanHref(href)) return link;
+    }
+    return null;
+};
 for (const cb of document.querySelectorAll(".todo-preview " + TASK_CHECKBOX_SELECTOR)) {
     cb.disabled = false;
 }
 const copyButtonsByIndex = new Map();
+const planCopyButtonsByIndex = new Map();
+const planItemByLi = new Map();
 const copyResetTimers = new WeakMap();
 const pressTimers = new WeakMap();
-const markTaskCopied = (taskIndex) => {
-    const btn = copyButtonsByIndex.get(taskIndex);
+const markButtonCopied = (btn, defaultLabel) => {
     if (!btn) return;
     btn.classList.add("is-copied");
     btn.setAttribute("aria-label", "Copied");
@@ -191,10 +218,35 @@ const markTaskCopied = (taskIndex) => {
         btn,
         setTimeout(() => {
             btn.classList.remove("is-copied");
-            btn.setAttribute("aria-label", "Copy task");
-            btn.setAttribute("title", "Copy task");
+            btn.setAttribute("aria-label", defaultLabel);
+            btn.setAttribute("title", defaultLabel);
         }, 1200)
     );
+};
+const pulseButtonPress = (btn) => {
+    if (!btn) return;
+    btn.classList.remove("is-pressed");
+    void btn.offsetWidth;
+    btn.classList.add("is-pressed");
+    const prevPress = pressTimers.get(btn);
+    if (prevPress) clearTimeout(prevPress);
+    pressTimers.set(
+        btn,
+        setTimeout(() => btn.classList.remove("is-pressed"), 110)
+    );
+};
+const createCopyButton = (className, label) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = className;
+    btn.tabIndex = -1;
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", label);
+    const icon = document.createElement("span");
+    icon.className = "task-copy-icon";
+    icon.setAttribute("aria-hidden", "true");
+    btn.appendChild(icon);
+    return btn;
 };
 for (const li of document.querySelectorAll(".todo-preview li")) {
     if (ownCheckboxEl(li) === null) {
@@ -216,36 +268,41 @@ checkboxTasks().forEach((li, index) => {
         taskIndex: index,
         expectedChecked: Boolean(cb.defaultChecked),
     });
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "task-copy-btn";
-    btn.tabIndex = -1;
+    const btn = createCopyButton("task-copy-btn", "Copy task");
     btn.dataset.taskIndex = String(index);
-    btn.setAttribute("aria-label", "Copy task");
-    btn.setAttribute("title", "Copy task");
-    const icon = document.createElement("span");
-    icon.className = "task-copy-icon";
-    icon.setAttribute("aria-hidden", "true");
-    btn.appendChild(icon);
     li.classList.add("has-task-copy");
     const host = cb.parentElement && cb.parentElement.tagName === "P" ? cb.parentElement : li;
     host.appendChild(btn);
     copyButtonsByIndex.set(index, btn);
 });
+let planIndex = 0;
+for (const li of document.querySelectorAll(".todo-preview li")) {
+    const link = ownPlanLinkEl(li);
+    if (!link) continue;
+    const href = link.getAttribute("href") || "";
+    const index = planIndex++;
+    const btn = createCopyButton("plan-copy-btn", "Copy plan path");
+    btn.dataset.planIndex = String(index);
+    btn.dataset.planHref = href;
+    li.classList.add("has-plan-copy");
+    const host = link.parentElement && link.parentElement.tagName === "P" ? link.parentElement : li;
+    host.appendChild(btn);
+    planCopyButtonsByIndex.set(index, btn);
+    planItemByLi.set(li, { index, href });
+}
 const triggerCopyTask = (taskIndex) => {
-    const btn = copyButtonsByIndex.get(taskIndex);
-    if (btn) {
-        btn.classList.remove("is-pressed");
-        void btn.offsetWidth;
-        btn.classList.add("is-pressed");
-        const prevPress = pressTimers.get(btn);
-        if (prevPress) clearTimeout(prevPress);
-        pressTimers.set(
-            btn,
-            setTimeout(() => btn.classList.remove("is-pressed"), 110)
-        );
-    }
+    pulseButtonPress(copyButtonsByIndex.get(taskIndex));
     api.postMessage({ type: "copyTask", taskIndex });
+};
+const triggerCopyPlan = (index) => {
+    const btn = planCopyButtonsByIndex.get(index);
+    if (!btn) return;
+    pulseButtonPress(btn);
+    api.postMessage({
+        type: "copyPlanPath",
+        planIndex: index,
+        href: btn.dataset.planHref || "",
+    });
 };
 const ownTypeEl = (el) =>
     el.tagName === "LI"
@@ -511,6 +568,12 @@ document.addEventListener("keydown", (event) => {
             if (taskIndex >= 0) {
                 triggerCopyTask(taskIndex);
             }
+            return;
+        }
+        const planItem = planItemByLi.get(cur);
+        if (planItem) {
+            event.preventDefault();
+            triggerCopyPlan(planItem.index);
         }
         return;
     }
@@ -652,7 +715,7 @@ document.addEventListener("change", (event) => {
 });
 window.addEventListener("scroll", save);
 document.addEventListener("mousedown", (event) => {
-    if (event.target.closest && event.target.closest(".task-copy-btn")) {
+    if (event.target.closest && event.target.closest(".task-copy-btn, .plan-copy-btn")) {
         event.preventDefault();
     }
 });
@@ -660,7 +723,7 @@ document.addEventListener("dblclick", (event) => {
     if (
         event.target.closest &&
         event.target.closest(
-            ".task-edit-input, .task-copy-btn, .fold-ctl, .plan-brief, a[href], input[type='checkbox']"
+            ".task-edit-input, .task-copy-btn, .plan-copy-btn, .fold-ctl, .plan-brief, a[href], input[type='checkbox']"
         )
     ) {
         return;
@@ -688,6 +751,18 @@ document.addEventListener("click", (event) => {
         const taskIndex = Number(copyBtn.dataset.taskIndex);
         if (Number.isInteger(taskIndex) && taskIndex >= 0) {
             triggerCopyTask(taskIndex);
+        }
+        return;
+    }
+    const planCopyBtn = event.target.closest(".plan-copy-btn");
+    if (planCopyBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        const li = planCopyBtn.closest("li");
+        if (li) setCursor(li, false);
+        const idx = Number(planCopyBtn.dataset.planIndex);
+        if (Number.isInteger(idx) && idx >= 0) {
+            triggerCopyPlan(idx);
         }
         return;
     }

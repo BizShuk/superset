@@ -12,7 +12,7 @@ import { resolveTodoLink } from "../todoEngine/linkUtils";
 import { scanWorkspaceTodoDirs } from "../todoEngine/workspaceScanner";
 import { archiveDoneTasksInMarkdown } from "./archiveDone";
 import { setTodoPreviewFilters } from "./index";
-import { expandPlanLinksInHtml } from "./planBrief";
+import { expandPlanLinksInHtml, resolvePlanRelativePath } from "./planBrief";
 import {
     buildTodoPanelHtml,
     rewriteImageSrcs,
@@ -429,6 +429,10 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             await this.copyTask(message);
             return;
         }
+        if (type === "copyPlanPath") {
+            await this.copyPlanPath(message);
+            return;
+        }
         if (type === "removeTask") {
             await this.removeTask(message);
             return;
@@ -697,6 +701,51 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             });
             void vscode.window.showErrorMessage(
                 `Failed to copy task: ${err}`
+            );
+        }
+    }
+
+    private async copyPlanPath(message: unknown): Promise<void> {
+        const { planIndex, href } = (message ?? {}) as {
+            planIndex?: unknown;
+            href?: unknown;
+        };
+        if (
+            typeof planIndex !== "number" ||
+            typeof href !== "string" ||
+            !this.file
+        ) {
+            return;
+        }
+        const relativePath = resolvePlanRelativePath(
+            href,
+            path.dirname(this.file),
+            this.ctx.workspaceFolder
+        );
+        if (!relativePath) {
+            void this.view?.webview.postMessage({
+                type: "copyPlanPathResult",
+                planIndex,
+                ok: false,
+            });
+            return;
+        }
+        try {
+            await vscode.env.clipboard.writeText(relativePath);
+            void this.view?.webview.postMessage({
+                type: "copyPlanPathResult",
+                planIndex,
+                ok: true,
+            });
+        } catch (err) {
+            this.ctx.log(`todoPreview: copyPlanPath failed: ${err}`);
+            void this.view?.webview.postMessage({
+                type: "copyPlanPathResult",
+                planIndex,
+                ok: false,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to copy plan path: ${err}`
             );
         }
     }

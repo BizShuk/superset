@@ -331,6 +331,70 @@ describe("TodoPreviewPanel", () => {
         });
     });
 
+    it("copies relative plan path via clipboard without modifying README.todo on copyPlanPath", async () => {
+        const todoPath = path.join(root, "README.todo");
+        const content = [
+            "# TODO",
+            "",
+            "## Plans",
+            "",
+            "- [refresh](plans/2026-08-06-refresh.md)",
+            "",
+        ].join("\n");
+        await writeFile(todoPath, content);
+        resolve();
+        await shows("2026-08-06-refresh");
+
+        await view.send({
+            type: "copyPlanPath",
+            planIndex: 0,
+            href: "plans/2026-08-06-refresh.md#goal",
+        });
+        expect(clipboardWriteText).toHaveBeenLastCalledWith(
+            "plans/2026-08-06-refresh.md"
+        );
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyPlanPathResult",
+            planIndex: 0,
+            ok: true,
+        });
+        expect(readFileSync(todoPath, "utf8")).toBe(content);
+
+        // Non-plan href is rejected without touching clipboard.
+        clipboardWriteText.mockClear();
+        await view.send({
+            type: "copyPlanPath",
+            planIndex: 1,
+            href: "docs/specs/not-a-plan.md",
+        });
+        expect(clipboardWriteText).not.toHaveBeenCalled();
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyPlanPathResult",
+            planIndex: 1,
+            ok: false,
+        });
+    });
+
+    it("resolves nested README.todo plan paths relative to the workspace root", async () => {
+        showQuickPick.mockImplementation(async (items) => items[1]);
+        resolve();
+        await shows("ROOT");
+        await panel.selectFile();
+        await shows("CHILD");
+
+        await view.send({
+            type: "copyPlanPath",
+            planIndex: 0,
+            href: "plans/nested.md",
+        });
+        expect(clipboardWriteText).toHaveBeenLastCalledWith("a/plans/nested.md");
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyPlanPathResult",
+            planIndex: 0,
+            ok: true,
+        });
+    });
+
     it("supports inline task edit round-trip via context menu, beginEditTask, and editTaskText", async () => {
         const todoPath = path.join(root, "README.todo");
         await writeFile(
@@ -576,11 +640,17 @@ describe("TodoPreviewPanel", () => {
         expect(() => new Function(scriptMatch![1]!)).not.toThrow();
         expect(scriptMatch![1]).toContain("const TASK_CHECKBOX_SELECTOR =");
         expect(scriptMatch![1]).toContain("task-copy-btn");
+        expect(scriptMatch![1]).toContain("plan-copy-btn");
+        expect(scriptMatch![1]).toContain("has-plan-copy");
+        expect(scriptMatch![1]).toContain("ownPlanLinkEl");
         expect(scriptMatch![1]).toContain("copyTask");
         expect(scriptMatch![1]).toContain("copyTaskResult");
+        expect(scriptMatch![1]).toContain("copyPlanPath");
+        expect(scriptMatch![1]).toContain("copyPlanPathResult");
         expect(scriptMatch![1]).toContain("is-pressed");
         expect(scriptMatch![1]).toContain("removeTask");
         expect(scriptMatch![1]).toContain("triggerCopyTask");
+        expect(scriptMatch![1]).toContain("triggerCopyPlan");
         expect(scriptMatch![1]).toContain('"c", "C"');
         expect(scriptMatch![1]).toContain("todoCheckboxTask");
         expect(scriptMatch![1]).toContain("todoPlainItem");

@@ -13,7 +13,17 @@ export interface PlanSummary {
 const FENCE_RE = /^```|^~~~/;
 const H1_RE = /^#\s+(.+?)\s*#*\s*$/;
 const ANY_HEADING_RE = /^#{1,6}\s+/;
-const PLAN_PATH_RE = /(?:^|\/)plans\/.+\.(?:md|markdown)$/i;
+export const PLAN_PATH_RE = /(?:^|\/)plans\/.+\.(?:md|markdown)$/i;
+
+function decodeCleanHref(href: string): string {
+    const clean = href.replace(/#.*$/, "").replace(/\?.*$/, "");
+    try {
+        return decodeURIComponent(clean);
+    } catch {
+        // Keep raw href when percent-encoding is malformed.
+        return clean;
+    }
+}
 
 /**
  * Parse a Markdown plan file's first H1 title and the prose between that H1
@@ -69,14 +79,34 @@ export function isLocalPlanHref(href: string): boolean {
     if (!href || /^(?:https?:|mailto:|#)/i.test(href)) {
         return false;
     }
-    const clean = href.replace(/#.*$/, "").replace(/\?.*$/, "");
-    let decoded = clean;
-    try {
-        decoded = decodeURIComponent(clean);
-    } catch {
-        // Keep raw href when percent-encoding is malformed.
+    return PLAN_PATH_RE.test(decodeCleanHref(href));
+}
+
+/**
+ * Resolve a local `**plans/*.md` href to a normalized POSIX relative path
+ * (relative to `workspaceFolder` when inside the workspace, otherwise relative
+ * to `baseDir`). Returns `undefined` for external or non-plan links.
+ */
+export function resolvePlanRelativePath(
+    href: string,
+    baseDir: string,
+    workspaceFolder: string
+): string | undefined {
+    if (!isLocalPlanHref(href)) {
+        return undefined;
     }
-    return PLAN_PATH_RE.test(decoded);
+    const decoded = decodeCleanHref(href);
+    const absPath = decoded.startsWith("file://")
+        ? path.resolve(decoded.slice("file://".length))
+        : path.resolve(baseDir, decoded);
+    const workspaceRel = path.relative(workspaceFolder, absPath);
+    const rel =
+        workspaceRel &&
+        !workspaceRel.startsWith("..") &&
+        !path.isAbsolute(workspaceRel)
+            ? workspaceRel
+            : path.relative(baseDir, absPath);
+    return rel ? rel.split(path.sep).join("/") : undefined;
 }
 
 function escapeHtml(value: string): string {
@@ -115,13 +145,7 @@ export async function expandPlanLinksInHtml(
     const cache = new Map<string, PlanSummary | undefined>();
     const loadPlan = async (href: string): Promise<PlanSummary | undefined> => {
         if (!isLocalPlanHref(href)) return undefined;
-        const clean = href.replace(/#.*$/, "").replace(/\?.*$/, "");
-        let decoded = clean;
-        try {
-            decoded = decodeURIComponent(clean);
-        } catch {
-            // keep raw
-        }
+        const decoded = decodeCleanHref(href);
         const absPath = decoded.startsWith("file://")
             ? path.resolve(decoded.slice("file://".length))
             : path.resolve(baseDir, decoded);

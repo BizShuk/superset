@@ -3,6 +3,7 @@ import {
     expandPlanLinksInHtml,
     extractPlanSummary,
     isLocalPlanHref,
+    resolvePlanRelativePath,
 } from "../src/todoPreview/planBrief";
 
 describe("extractPlanSummary", () => {
@@ -38,6 +39,38 @@ describe("isLocalPlanHref", () => {
         expect(isLocalPlanHref("../plans/a%20b.md")).toBe(true);
         expect(isLocalPlanHref("https://example.com/plans/a.md")).toBe(false);
         expect(isLocalPlanHref("docs/specs/a.md")).toBe(false);
+    });
+});
+
+describe("resolvePlanRelativePath", () => {
+    it("resolves local plan links to workspace-relative POSIX paths", () => {
+        expect(
+            resolvePlanRelativePath("plans/2026-08-06-refresh.md", "/ws", "/ws")
+        ).toBe("plans/2026-08-06-refresh.md");
+        expect(
+            resolvePlanRelativePath("./plans/a%20b.md#goal", "/ws", "/ws")
+        ).toBe("plans/a b.md");
+        expect(
+            resolvePlanRelativePath("plans/design.md", "/ws/sub", "/ws")
+        ).toBe("sub/plans/design.md");
+        expect(
+            resolvePlanRelativePath("../plans/shared.md", "/ws/sub", "/ws")
+        ).toBe("plans/shared.md");
+        expect(
+            resolvePlanRelativePath("file:///ws/plans/demo.md?x=1", "/ws", "/ws")
+        ).toBe("plans/demo.md");
+    });
+
+    it("falls back to baseDir-relative path when outside the workspace and rejects non-plan links", () => {
+        expect(
+            resolvePlanRelativePath("../plans/ext.md", "/ws", "/ws")
+        ).toBe("../plans/ext.md");
+        expect(
+            resolvePlanRelativePath("https://example.com/plans/a.md", "/ws", "/ws")
+        ).toBeUndefined();
+        expect(
+            resolvePlanRelativePath("docs/specs/a.md", "/ws", "/ws")
+        ).toBeUndefined();
     });
 });
 
