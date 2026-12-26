@@ -134,6 +134,52 @@ describe("mediaPreview probe", () => {
                 parseProbeJson(
                     JSON.stringify({
                         streams: [
+                            { codec_type: "video", codec_name: "av1" },
+                            { codec_type: "audio", codec_name: "opus" },
+                        ],
+                    })
+                )
+            )
+        ).toBe("direct");
+
+        expect(
+            classifyMp4Playback(
+                parseProbeJson(
+                    JSON.stringify({
+                        streams: [
+                            { codec_type: "video", codec_name: "av1" },
+                            { codec_type: "audio", codec_name: "aac" },
+                        ],
+                    })
+                )
+            )
+        ).toBe("audio-only");
+
+        expect(
+            classifyMp4Playback(
+                parseProbeJson(
+                    JSON.stringify({
+                        streams: [{ codec_type: "video", codec_name: "vp9" }],
+                    })
+                )
+            )
+        ).toBe("direct");
+
+        expect(
+            classifyMp4Playback(
+                parseProbeJson(
+                    JSON.stringify({
+                        streams: [{ codec_type: "video", codec_name: "vp8" }],
+                    })
+                )
+            )
+        ).toBe("direct");
+
+        expect(
+            classifyMp4Playback(
+                parseProbeJson(
+                    JSON.stringify({
+                        streams: [
                             { codec_type: "video", codec_name: "hevc" },
                             { codec_type: "audio", codec_name: "aac" },
                         ],

@@ -20,6 +20,13 @@ export type Mp4PlaybackPlan =
     | "full"
     | "unknown";
 
+const COMPATIBLE_VIDEO_CODECS = new Set([
+    "h264",
+    "av1",
+    "vp9",
+    "vp8",
+]);
+
 const COMPATIBLE_AUDIO_CODECS = new Set([
     "mp3",
     "opus",
@@ -92,7 +99,7 @@ export function classifyMp4Playback(
     if (!probe || !probe.videoCodec) {
         return "unknown";
     }
-    if (probe.videoCodec === "h264") {
+    if (COMPATIBLE_VIDEO_CODECS.has(probe.videoCodec)) {
         if (
             !probe.hasAudio ||
             (probe.audioCodec && COMPATIBLE_AUDIO_CODECS.has(probe.audioCodec))

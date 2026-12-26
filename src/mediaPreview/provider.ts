@@ -23,7 +23,7 @@ import { MediaTranscoder, MissingToolError } from "./transcode";
 
 export const MEDIA_PREVIEW_VIEW_TYPE = "superset.mediaPreview";
 const HEIC_PROFILE = "heic-jpeg-q85";
-const MP4_AUDIO_PROFILE = "mp4-h264copy-mp3-q4";
+const MP4_AUDIO_PROFILE = "mp4-vcopy-mp3-q4";
 const MP4_FULL_PROFILE = "mp4-720p-h264-mp3";
 
 function formatMegabytes(bytes: number): string {
@@ -41,7 +41,7 @@ function isAbortError(err: unknown): boolean {
 /**
  * Custom readonly editor for `superset.mediaPreview`.
  * Supports `.heic` (via `sips` / `ffmpeg`) and `.mp4` (direct when compatible,
- * audio-only copy+MP3 when H.264+AAC, or 720p transcode under size cap).
+ * audio-only copy+MP3 when video is H.264/AV1/VP9/VP8 with incompatible audio, or 720p transcode under size cap).
  */
 export class MediaPreviewProvider
     implements vscode.CustomReadonlyEditorProvider, vscode.Disposable
