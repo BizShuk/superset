@@ -17,18 +17,21 @@
 
 import * as path from "node:path";
 
+const MARKDOWN_LINK_RE = /\[([^\]]*)\]\(([^)]+)\)/;
+const RAW_URL_RE = /https?:\/\/[^\s]+/;
+
 /**
  * Extract the first hyperlink (Markdown link target or raw HTTP/HTTPS
  * URL) from text. Returns `null` when no link is present.
  */
 export function extractLink(text: string): string | null {
     // 1. Check for markdown link: [text](target)
-    const markdownMatch = text.match(/\[[^\]]*\]\(([^)]+)\)/);
+    const markdownMatch = text.match(MARKDOWN_LINK_RE);
     if (markdownMatch) {
-        return markdownMatch[1]!.trim();
+        return markdownMatch[2]!.trim();
     }
     // 2. Check for HTTP/HTTPS URL
-    const urlMatch = text.match(/https?:\/\/[^\s]+/);
+    const urlMatch = text.match(RAW_URL_RE);
     if (urlMatch) {
         return urlMatch[0].trim();
     }
@@ -101,20 +104,16 @@ const LINK_BEARING_KINDS = new Set<string>([
 ]);
 
 /**
- * Format a `*WithLink` row for the Copy command as two lines:
- *   <label>
- *   <link target>
- *
- * The label keeps the original `[text](url)` Markdown syntax on line
- * 1 so the copy still reads as a meaningful description; the bare
- * target sits on line 2 so users can paste it straight into a
- * browser, terminal, or chat without unwrapping the Markdown. When
- * `extractLink` fails to find a target inside the label (e.g. the
- * text is a bare URL with no Markdown wrapping, or a label that
- * pretends to be a link but contains no `(...)`), the function
- * still returns two lines but the second line falls back to the
- * raw `item.text` — better than silently dropping the link the
- * user is reaching for.
+ * Format a `*WithLink` row for the Copy command without duplicating
+ * the extracted link target:
+ * - Markdown link `[text](target)` → unwraps that first link to plain
+ *   label text on line 1 and puts the bare target on line 2 so users
+ *   can paste the target straight into a browser, terminal, or chat
+ *   while keeping any additional links untouched. If the cleaned label
+ *   is empty or identical to the target, returns only the target.
+ * - Bare HTTP/HTTPS URL (no Markdown wrapper) → returns `item.text`
+ *   once so the URL is not repeated on a second line.
+ * - No extractable link → falls back to `${item.text}\n${item.text}`.
  *
  * Returns `null` for non-link-bearing kinds so callers fall back to
  * copying the plain label via `item.text`.
@@ -124,6 +123,17 @@ export function formatLinkCopyText(item: {
     readonly text: string;
 }): string | null {
     if (!LINK_BEARING_KINDS.has(item.kind)) return null;
-    const target = extractLink(item.text) ?? item.text;
-    return `${item.text}\n${target}`;
+
+    const markdownMatch = item.text.match(MARKDOWN_LINK_RE);
+    if (markdownMatch) {
+        const target = markdownMatch[2]!.trim();
+        const label = item.text.replace(MARKDOWN_LINK_RE, "$1").trim();
+        return !label || label === target ? target : `${label}\n${target}`;
+    }
+
+    if (RAW_URL_RE.test(item.text)) {
+        return item.text;
+    }
+
+    return `${item.text}\n${item.text}`;
 }

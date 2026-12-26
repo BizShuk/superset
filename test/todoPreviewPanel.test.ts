@@ -313,7 +313,7 @@ describe("TodoPreviewPanel", () => {
 
         await view.send({ type: "copyTask", taskIndex: 1 });
         expect(clipboardWriteText).toHaveBeenLastCalledWith(
-            "[P1] [feature] ship copy — see [plan](plans/a.md)\nplans/a.md"
+            "[P1] [feature] ship copy — see plan\nplans/a.md"
         );
         expect(view.webview.postMessage).toHaveBeenLastCalledWith({
             type: "copyTaskResult",

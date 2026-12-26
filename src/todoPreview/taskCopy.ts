@@ -40,8 +40,8 @@ function stripLeadingIndent(line: string, width: number): string {
  * Locate the Nth Markdown task line with a checkbox (0-based, outside fenced
  * code blocks) and format its copy payload, including any strictly more-indented
  * child/detail lines that immediately follow it. Tasks whose header line
- * contains a link use `formatLinkCopyText` (task text + target URL/path on the
- * next line) before appending detail lines.
+ * contains a link use `formatLinkCopyText` (avoiding duplicate URLs) before
+ * appending detail lines.
  */
 export function extractTaskCopyTextFromMarkdown(
     markdown: string,

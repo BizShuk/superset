@@ -21,10 +21,10 @@ describe("extractTaskCopyTextFromMarkdown", () => {
             ].join("\n")
         );
         expect(extractTaskCopyTextFromMarkdown(md, 1)).toBe(
-            "[P2] [docs] see [guide](plans/guide.md)\nplans/guide.md"
+            "[P2] [docs] see guide\nplans/guide.md"
         );
         expect(extractTaskCopyTextFromMarkdown(md, 2)).toBe(
-            "check https://example.com/item\nhttps://example.com/item"
+            "check https://example.com/item"
         );
     });
 
@@ -59,7 +59,7 @@ describe("extractTaskCopyTextFromMarkdown", () => {
 
         expect(extractTaskCopyTextFromMarkdown(md, 0)).toBe(
             [
-                "[P1] [feature] ship copy — see [plan](plans/a.md)",
+                "[P1] [feature] ship copy — see plan",
                 "plans/a.md",
                 "    - include nested details",
             ].join("\n")

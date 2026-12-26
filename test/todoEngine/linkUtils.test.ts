@@ -63,22 +63,55 @@ describe("formatLinkCopyText", () => {
         ).toBeNull();
     });
 
-    it("returns label + target for checkboxWithLink rows", () => {
+    it("unwraps the markdown link on line 1 and keeps target on line 2 for checkboxWithLink rows", () => {
         const result = formatLinkCopyText({
             kind: "checkboxWithLink",
             text: "[Open foo](https://foo.example/path?q=1)",
         });
+        expect(result).toBe("Open foo\nhttps://foo.example/path?q=1");
+    });
+
+    it("unwraps tagged markdown links without duplicating the URL", () => {
+        const result = formatLinkCopyText({
+            kind: "checkboxWithLink",
+            text: "[P2] [feature] [速度變化](https://www.instagram.com/reels/DNhcEEysyhX/)",
+        });
         expect(result).toBe(
-            "[Open foo](https://foo.example/path?q=1)\nhttps://foo.example/path?q=1"
+            "[P2] [feature] 速度變化\nhttps://www.instagram.com/reels/DNhcEEysyhX/"
         );
     });
 
-    it("returns label + target for listWithLink rows", () => {
+    it("unwraps only the first markdown link when multiple links are present", () => {
+        const result = formatLinkCopyText({
+            kind: "checkboxWithLink",
+            text: "[first](https://a.example) and [second](https://b.example)",
+        });
+        expect(result).toBe(
+            "first and [second](https://b.example)\nhttps://a.example"
+        );
+    });
+
+    it("returns only the target when the markdown label is empty or matches the target", () => {
+        expect(
+            formatLinkCopyText({
+                kind: "checkboxWithLink",
+                text: "[](https://example.com)",
+            })
+        ).toBe("https://example.com");
+        expect(
+            formatLinkCopyText({
+                kind: "checkboxWithLink",
+                text: "[https://example.com](https://example.com)",
+            })
+        ).toBe("https://example.com");
+    });
+
+    it("returns clean label + target for listWithLink rows", () => {
         const result = formatLinkCopyText({
             kind: "listWithLink",
             text: "[Doc](https://doc.example)",
         });
-        expect(result).toBe("[Doc](https://doc.example)\nhttps://doc.example");
+        expect(result).toBe("Doc\nhttps://doc.example");
     });
 
     it("treats `*WithLinkArchived` variants as link-bearing (archive is visual only)", () => {
@@ -86,25 +119,21 @@ describe("formatLinkCopyText", () => {
             kind: "checkboxWithLinkArchived",
             text: "[done](https://x.example)",
         });
-        expect(result).toBe("[done](https://x.example)\nhttps://x.example");
+        expect(result).toBe("done\nhttps://x.example");
 
         const listArchived = formatLinkCopyText({
             kind: "listWithLinkArchived",
             text: "[note](https://y.example)",
         });
-        expect(listArchived).toBe(
-            "[note](https://y.example)\nhttps://y.example"
-        );
+        expect(listArchived).toBe("note\nhttps://y.example");
     });
 
-    it("preserves raw https URLs in the label on line 1", () => {
+    it("does not duplicate raw https URLs on a second line", () => {
         const result = formatLinkCopyText({
             kind: "checkboxWithLink",
             text: "see https://example.com for context",
         });
-        expect(result).toBe(
-            "see https://example.com for context\nhttps://example.com"
-        );
+        expect(result).toBe("see https://example.com for context");
     });
 
     it("falls back to the raw label as line 2 when no link is extractable", () => {
@@ -128,8 +157,6 @@ describe("formatLinkCopyText", () => {
             kind: "checkboxWithLink",
             text: "[Doc](https://example.com/a%20b)",
         });
-        expect(result).toBe(
-            "[Doc](https://example.com/a%20b)\nhttps://example.com/a%20b"
-        );
+        expect(result).toBe("Doc\nhttps://example.com/a%20b");
     });
 });
