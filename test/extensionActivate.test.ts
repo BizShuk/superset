@@ -100,6 +100,7 @@ vi.mock("vscode", () => {
                 };
             }),
             registerWebviewViewProvider: vi.fn(() => noopDisposable),
+            registerCustomEditorProvider: vi.fn(() => noopDisposable),
             showInformationMessage: async () => undefined,
             showWarningMessage: async () => "Reset", // auto-confirm reset
             showErrorMessage: async () => undefined,

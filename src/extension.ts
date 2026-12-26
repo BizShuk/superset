@@ -20,6 +20,7 @@ import { gitPlugin } from "./git/plugin";
 import { diskUsagePlugin } from "./diskUsage/plugin";
 import { cliLauncherPlugin } from "./cliLauncher/plugin";
 import { htmlPreviewPlugin } from "./htmlPreview/plugin";
+import { mediaPreviewPlugin } from "./mediaPreview/plugin";
 import { npmScriptsPlugin } from "./npmScripts/plugin";
 import { globalCommandsPlugin } from "./globalCommandsPlugin";
 import { TreeViewRegistry } from "./plugin/treeViewRegistry";
@@ -101,6 +102,7 @@ export async function activate(
         diskUsagePlugin,
         cliLauncherPlugin,
         htmlPreviewPlugin,
+        mediaPreviewPlugin,
         npmScriptsPlugin,
         globalCommandsPlugin,
     ];
