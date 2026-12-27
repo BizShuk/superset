@@ -21,6 +21,8 @@
             return;
         }
         event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
         toggle.checked = !toggle.checked;
-    });
+    }, true);
 })();

@@ -84,11 +84,17 @@ html:has(.md-nav-panel) {
     pointer-events: auto;
 }
 
-/* Keep the reading measure clear of the panel on medium/wide viewports. */
-@media (min-width: 960px) {
-    body:has(#md-nav-toggle:checked) {
-        margin-left: max(240px, calc((100vw - var(--md-measure, 1280px)) / 2));
-    }
+/* Keep the preview content clear of the open outline panel at every width. */
+body:has(.md-nav-panel) {
+    transition: margin-left 160ms ease;
+}
+
+body:has(#md-nav-toggle:checked) {
+    margin-left: max(240px, calc((100vw - var(--md-measure, 1280px)) / 2));
+}
+
+body.todo-panel:has(#md-nav-toggle:checked) {
+    margin-left: 240px;
 }
 
 .md-nav-head {
