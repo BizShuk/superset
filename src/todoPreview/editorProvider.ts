@@ -42,7 +42,7 @@ export class TodoPreviewEditorProvider
     ): Promise<void> {
         let timer: NodeJS.Timeout | undefined;
         let generation = 0;
-        let pendingRefocus = false;
+        let pendingRefocus = webviewPanel.active;
         let sessionDisposed = false;
 
         const file = document.uri.fsPath;
@@ -165,6 +165,13 @@ export class TodoPreviewEditorProvider
 
     public hasActiveSession(): boolean {
         return this.activeSession !== undefined && this.activeSession.panel.active;
+    }
+
+    public getActiveFile(): string | undefined {
+        if (!this.activeSession || !this.activeSession.panel.active) {
+            return undefined;
+        }
+        return this.activeSession.document.uri.fsPath;
     }
 
     public openFindInActive(): boolean {

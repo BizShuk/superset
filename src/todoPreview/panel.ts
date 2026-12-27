@@ -13,7 +13,7 @@ import {
 } from "./editorProvider";
 import { setTodoPreviewFilters } from "./index";
 import type { TodoPanelFilters } from "./panelHtml";
-import { TODO_FILE_NAME } from "./toggle";
+import { isTodoFile, TODO_FILE_NAME } from "./toggle";
 import { countUnfinishedTasks } from "./unfinishedCount";
 import {
     EMPTY_TODO_BODY,
@@ -240,10 +240,9 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
 
     public async archiveDone(uri?: vscode.Uri): Promise<void> {
         let file =
-            uri?.scheme === "file" &&
-            path.basename(uri.path) === TODO_FILE_NAME
+            uri?.scheme === "file" && isTodoFile(uri)
                 ? uri.fsPath
-                : this.file;
+                : (this.editorProvider?.getActiveFile() ?? this.file);
         if (!file) {
             const files = await findTodoFiles(this.ctx.workspaceFolder);
             file = files[0];
