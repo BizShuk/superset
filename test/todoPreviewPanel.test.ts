@@ -867,6 +867,240 @@ describe("TodoPreviewPanel", () => {
         expect(enter.stopPropagation).toHaveBeenCalled();
     });
 
+    it("keeps keyboard-focused items centered when moving up/down and clamps near top/bottom", async () => {
+        resolve();
+        await shows("ROOT");
+        const scriptMatch = view.webview.html.match(
+            /<script nonce="[^"]+">([\s\S]*)<\/script>/
+        );
+        expect(scriptMatch).not.toBeNull();
+
+        type TestEl = {
+            tagName: string;
+            type: string;
+            className: string;
+            placeholder: string;
+            textContent: string;
+            value: string;
+            hidden: boolean;
+            disabled: boolean;
+            tabIndex: number;
+            dataset: Record<string, string>;
+            offsetParent: object;
+            parentElement: TestEl | null;
+            previousElementSibling: TestEl | null;
+            classList: {
+                add: (...names: string[]) => void;
+                remove: (...names: string[]) => void;
+                toggle: (n: string, force?: boolean) => void;
+                contains: (n: string) => boolean;
+            };
+            setAttribute: (k: string, v: string) => void;
+            getAttribute: (k: string) => string | null;
+            append: () => void;
+            appendChild: () => void;
+            prepend: () => void;
+            focus: ReturnType<typeof vi.fn>;
+            select: ReturnType<typeof vi.fn>;
+            scrollIntoView: ReturnType<typeof vi.fn>;
+            getBoundingClientRect: () => { top: number; height: number };
+            querySelector: (sel: string) => TestEl | null;
+            querySelectorAll: () => TestEl[];
+            closest: (sel: string) => TestEl | null;
+            addEventListener: (type: string, cb: (e: unknown) => void) => void;
+        };
+
+        const makeEl = (
+            tag: string,
+            docTop = 0,
+            height = 40,
+            overrides: Partial<TestEl> = {}
+        ): TestEl => {
+            const attrs = new Map<string, string>();
+            const classes = new Set<string>();
+            const el: TestEl = {
+                tagName: tag.toUpperCase(),
+                type: "",
+                className: "",
+                placeholder: "",
+                textContent: "",
+                value: "",
+                hidden: false,
+                disabled: false,
+                tabIndex: 0,
+                dataset: {},
+                offsetParent: {},
+                parentElement: null,
+                previousElementSibling: null,
+                classList: {
+                    add: (...names) => names.forEach((n) => classes.add(n)),
+                    remove: (...names) => names.forEach((n) => classes.delete(n)),
+                    toggle: (n, force) =>
+                        force ? classes.add(n) : classes.delete(n),
+                    contains: (n) => classes.has(n),
+                },
+                setAttribute: (k, v) => attrs.set(k, v),
+                getAttribute: (k) => attrs.get(k) ?? null,
+                append: () => {},
+                appendChild: () => {},
+                prepend: () => {},
+                focus: vi.fn(),
+                select: vi.fn(),
+                scrollIntoView: vi.fn(),
+                getBoundingClientRect: () => ({
+                    top: docTop - fakeWindow.scrollY,
+                    height,
+                }),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                closest: () => null,
+                addEventListener: () => {},
+                ...overrides,
+            };
+            return el;
+        };
+
+        const nearTop = makeEl("li", 80, 40);
+        const middle = makeEl("li", 1200, 40);
+        const ownP = makeEl("p", 1500, 30);
+        const nestedLoose = makeEl("li", 1500, 600, {
+            querySelector: (sel: string) =>
+                sel === ":scope > p:first-child" ? ownP : null,
+        });
+        const ownCb = makeEl("input", 1900, 20);
+        const nestedTight = makeEl("li", 1900, 500, {
+            querySelector: (sel: string) =>
+                sel.startsWith(":scope > input") ? ownCb : null,
+        });
+        const nestedPlain = makeEl("li", 2100, 700, {
+            querySelector: (sel: string) =>
+                sel === ":scope > ul, :scope > ol, :scope > details"
+                    ? makeEl("ul")
+                    : null,
+        });
+        const nearBottom = makeEl("li", 2920, 40);
+        const items = [
+            nearTop,
+            middle,
+            nestedLoose,
+            nestedTight,
+            nestedPlain,
+            nearBottom,
+        ];
+        for (let i = 1; i < items.length; i++) {
+            items[i]!.previousElementSibling = items[i - 1]!;
+        }
+
+        const docListeners = new Map<string, Array<(e: unknown) => void>>();
+        const body = makeEl("body");
+        body.dataset = {
+            file: path.join(root, "README.todo"),
+            filters: JSON.stringify({
+                hideDone: true,
+                foldAll: false,
+                themeAlt: false,
+                wrap: true,
+            }),
+        };
+        const fakeDocument = {
+            body,
+            documentElement: { scrollHeight: 3000 },
+            createElement: (tag: string) => makeEl(tag),
+            getElementById: () => null,
+            querySelector: () => null,
+            querySelectorAll: (sel: string) =>
+                sel.includes(".sec-head") ? items : [],
+            addEventListener: (type: string, cb: (e: unknown) => void) => {
+                const list = docListeners.get(type) ?? [];
+                list.push(cb);
+                docListeners.set(type, list);
+            },
+        };
+        const scrollTo = vi.fn((x: number, y: number) => {
+            fakeWindow.scrollX = x;
+            fakeWindow.scrollY = y;
+        });
+        const fakeWindow = {
+            scrollX: 12,
+            scrollY: 0,
+            innerHeight: 800,
+            scrollTo,
+            getComputedStyle: () => ({ lineHeight: "28px" }),
+            addEventListener: () => {},
+        };
+        const fakeApi = {
+            getState: () => undefined,
+            setState: () => {},
+            postMessage: vi.fn(),
+        };
+
+        new Function(
+            "document",
+            "window",
+            "navigator",
+            "acquireVsCodeApi",
+            "NodeFilter",
+            scriptMatch![1]!
+        )(
+            fakeDocument,
+            fakeWindow,
+            { platform: "MacIntel", userAgent: "Mac" },
+            () => fakeApi,
+            { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 }
+        );
+
+        const press = (key: string) => {
+            const event = {
+                key,
+                metaKey: false,
+                ctrlKey: false,
+                altKey: false,
+                shiftKey: false,
+                isComposing: false,
+                keyCode: 0,
+                target: body,
+                preventDefault: vi.fn(),
+                stopPropagation: vi.fn(),
+            };
+            for (const cb of docListeners.get("keydown") ?? []) cb(event);
+        };
+
+        // First ArrowDown focuses nearTop (docTop=80, h=40) -> clamped to 0.
+        press("ArrowDown");
+        expect(scrollTo).toHaveBeenLastCalledWith(12, 0);
+
+        // Next focuses middle (docTop=1200, h=40) -> center 1220 - 400 = 820.
+        press("ArrowDown");
+        expect(scrollTo).toHaveBeenLastCalledWith(12, 820);
+
+        // Next focuses nestedLoose (height 600) -> centers own <p> (1500, h=30) => 1115.
+        press("j");
+        expect(scrollTo).toHaveBeenLastCalledWith(12, 1115);
+
+        // Next focuses nestedTight (height 500) -> centers own checkbox (1900, h=20) => 1510.
+        press("j");
+        expect(scrollTo).toHaveBeenLastCalledWith(12, 1510);
+
+        // Next focuses nestedPlain (height 700, no <p>/checkbox) -> uses lineHeight (28) => 1714.
+        press("j");
+        expect(scrollTo).toHaveBeenLastCalledWith(12, 1714);
+
+        // Next focuses nearBottom (docTop=2920, h=40) -> clamped to 3000 - 800 = 2200.
+        press("ArrowDown");
+        expect(scrollTo).toHaveBeenLastCalledWith(12, 2200);
+
+        // Moving up back to middle re-centers it at 820.
+        press("ArrowUp");
+        press("ArrowUp");
+        press("ArrowUp");
+        press("k");
+        expect(scrollTo).toHaveBeenLastCalledWith(12, 820);
+
+        // Moving up to nearTop clamps back to 0.
+        press("ArrowUp");
+        expect(scrollTo).toHaveBeenLastCalledWith(12, 0);
+    });
+
     it("opens the find bar when openFind is invoked while visible or hidden", async () => {
         resolve();
         await shows("ROOT");

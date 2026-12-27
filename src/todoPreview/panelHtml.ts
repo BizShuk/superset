@@ -121,12 +121,57 @@ window.addEventListener("superset.mdTextScaleChange", (event) => {
         save();
     }
 });
+const scrollFocusedToCenter = (el) => {
+    if (!el) return;
+    if (
+        typeof el.getBoundingClientRect !== "function" ||
+        typeof window.innerHeight !== "number"
+    ) {
+        if (typeof el.scrollIntoView === "function") {
+            el.scrollIntoView({ block: "center", inline: "nearest" });
+        }
+        return;
+    }
+    const ownP =
+        el.tagName === "LI" && typeof el.querySelector === "function"
+            ? el.querySelector(":scope > p:first-child")
+            : null;
+    const ownCb =
+        el.tagName === "LI" && !ownP && typeof el.querySelector === "function"
+            ? el.querySelector(":scope > " + TASK_CHECKBOX_SELECTOR)
+            : null;
+    const anchor = ownP || ownCb || el;
+    const rect = anchor.getBoundingClientRect();
+    let anchorHeight = rect.height;
+    if (
+        anchor === el &&
+        el.tagName === "LI" &&
+        typeof el.querySelector === "function" &&
+        el.querySelector(":scope > ul, :scope > ol, :scope > details")
+    ) {
+        const computed =
+            typeof window.getComputedStyle === "function"
+                ? parseFloat(window.getComputedStyle(el).lineHeight)
+                : NaN;
+        const lineHeight = Number.isFinite(computed) && computed > 0 ? computed : 28;
+        anchorHeight = Math.min(rect.height, lineHeight);
+    }
+    const targetTop =
+        window.scrollY + rect.top + anchorHeight / 2 - window.innerHeight / 2;
+    const docEl = document.documentElement;
+    const maxScroll =
+        docEl && typeof docEl.scrollHeight === "number"
+            ? Math.max(0, docEl.scrollHeight - window.innerHeight)
+            : Math.max(0, targetTop);
+    const clampedTop = Math.max(0, Math.min(maxScroll, targetTop));
+    window.scrollTo(window.scrollX || 0, clampedTop);
+};
 const setCursor = (el, scroll = true) => {
     if (activeEl && activeEl !== el) activeEl.classList.remove("kb-focus");
     activeEl = el || null;
     if (activeEl) {
         activeEl.classList.add("kb-focus");
-        if (scroll) activeEl.scrollIntoView({ block: "nearest" });
+        if (scroll) scrollFocusedToCenter(activeEl);
     }
     save();
 };
@@ -383,7 +428,7 @@ findBar.append(findInput, findCount, findPrevBtn, findNextBtn, findCloseBtn);
 document.body.prepend(findBar);
 
 const FIND_EXCLUDE_SELECTOR =
-    "script, style, input, textarea, button, .todo-find-bar, .filter-bar, .fold-ctl, .task-copy-btn, .plan-copy-btn, .task-edit-orig, mark.todo-find-hit";
+    "script, style, input, textarea, button, .todo-find-bar, .filter-bar, .fold-ctl, .task-copy-btn, .plan-copy-btn, .task-edit-orig, .todo-sec-dep, mark.todo-find-hit";
 
 const unwrapMarksIn = (root) => {
     if (!root) return;
@@ -1042,7 +1087,9 @@ document.addEventListener("keydown", (event) => {
                 return;
             }
         }
-        const link = cur.querySelector("a[href]");
+        const link =
+            cur.querySelector("a[href]:not(.todo-dep):not(.todo-dep-out)") ||
+            cur.querySelector("a[href]");
         if (link) link.click();
     }
 });
@@ -1144,6 +1191,12 @@ document.addEventListener("click", (event) => {
                 const tgl = sec.querySelector(":scope > .sec-tgl");
                 if (tgl) tgl.checked = false;
                 sec = sec.parentElement && sec.parentElement.closest(".sec");
+            }
+            let li = targetAnchor.closest("li");
+            while (li) {
+                const listTgl = li.querySelector(":scope > .fold-ctl > .fold-tgl");
+                if (listTgl) listTgl.checked = false;
+                li = li.parentElement && li.parentElement.closest("li");
             }
             const foldAll = document.getElementById("fold-all");
             if (foldAll && foldAll.checked) foldAll.checked = false;

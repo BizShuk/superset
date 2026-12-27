@@ -126,6 +126,24 @@ body.vscode-light .todo-preview .fbox:checked + .theme-switch::before {
     --md-type-docs: #1d5f8c;
     --md-type-test: #1e6b63;
     --md-type-chore: #6e6253;
+    --md-dep-id-fg: #5e5447;
+    --md-dep-id-bg: color-mix(in srgb, #7a5c28 10%, transparent);
+    --md-dep-id-border: color-mix(in srgb, #7a5c28 24%, transparent);
+    --md-dep-same-fg: #1d5f8c;
+    --md-dep-same-bg: color-mix(in srgb, #1d5f8c 9%, transparent);
+    --md-dep-same-border: color-mix(in srgb, #1d5f8c 26%, transparent);
+    --md-dep-cross-fg: #6b3c7a;
+    --md-dep-cross-bg: color-mix(in srgb, #6b3c7a 12%, transparent);
+    --md-dep-cross-border: color-mix(in srgb, #6b3c7a 36%, transparent);
+    --md-dep-out-fg: #8f5c00;
+    --md-dep-out-bg: color-mix(in srgb, #b87a14 14%, transparent);
+    --md-dep-out-border: color-mix(in srgb, #b87a14 38%, transparent);
+    --md-dep-done-fg: #2d6a3e;
+    --md-dep-done-bg: color-mix(in srgb, #2d6a3e 10%, transparent);
+    --md-dep-done-border: color-mix(in srgb, #2d6a3e 28%, transparent);
+    --md-dep-miss-fg: #b42318;
+    --md-dep-miss-bg: color-mix(in srgb, #b42318 10%, transparent);
+    --md-dep-miss-border: color-mix(in srgb, #b42318 44%, transparent);
 
     color-scheme: light;
     background: var(--alt-bg);
@@ -174,6 +192,24 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) {
     --md-type-docs: #79c0ff;
     --md-type-test: #39c5cf;
     --md-type-chore: #9ca3af;
+    --md-dep-id-fg: #9ca3af;
+    --md-dep-id-bg: color-mix(in srgb, #9ca3af 12%, transparent);
+    --md-dep-id-border: color-mix(in srgb, #9ca3af 28%, transparent);
+    --md-dep-same-fg: #79c0ff;
+    --md-dep-same-bg: color-mix(in srgb, #58a6ff 12%, transparent);
+    --md-dep-same-border: color-mix(in srgb, #58a6ff 30%, transparent);
+    --md-dep-cross-fg: #c9a0ff;
+    --md-dep-cross-bg: color-mix(in srgb, #a371f7 16%, transparent);
+    --md-dep-cross-border: color-mix(in srgb, #a371f7 44%, transparent);
+    --md-dep-out-fg: #e3b341;
+    --md-dep-out-bg: color-mix(in srgb, #d29922 15%, transparent);
+    --md-dep-out-border: color-mix(in srgb, #d29922 42%, transparent);
+    --md-dep-done-fg: #56d364;
+    --md-dep-done-bg: color-mix(in srgb, #3fb950 12%, transparent);
+    --md-dep-done-border: color-mix(in srgb, #3fb950 32%, transparent);
+    --md-dep-miss-fg: #ff7b72;
+    --md-dep-miss-bg: color-mix(in srgb, #f85149 14%, transparent);
+    --md-dep-miss-border: color-mix(in srgb, #f85149 48%, transparent);
 
     color-scheme: dark;
 }
@@ -429,6 +465,24 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
     --md-type-docs: #79c0ff;
     --md-type-test: #39c5cf;
     --md-type-chore: #9ca3af;
+    --md-dep-id-fg: #9ca3af;
+    --md-dep-id-bg: color-mix(in srgb, #9ca3af 12%, transparent);
+    --md-dep-id-border: color-mix(in srgb, #9ca3af 28%, transparent);
+    --md-dep-same-fg: #79c0ff;
+    --md-dep-same-bg: color-mix(in srgb, #58a6ff 12%, transparent);
+    --md-dep-same-border: color-mix(in srgb, #58a6ff 30%, transparent);
+    --md-dep-cross-fg: #c9a0ff;
+    --md-dep-cross-bg: color-mix(in srgb, #a371f7 16%, transparent);
+    --md-dep-cross-border: color-mix(in srgb, #a371f7 44%, transparent);
+    --md-dep-out-fg: #e3b341;
+    --md-dep-out-bg: color-mix(in srgb, #d29922 15%, transparent);
+    --md-dep-out-border: color-mix(in srgb, #d29922 42%, transparent);
+    --md-dep-done-fg: #56d364;
+    --md-dep-done-bg: color-mix(in srgb, #3fb950 12%, transparent);
+    --md-dep-done-border: color-mix(in srgb, #3fb950 32%, transparent);
+    --md-dep-miss-fg: #ff7b72;
+    --md-dep-miss-bg: color-mix(in srgb, #f85149 14%, transparent);
+    --md-dep-miss-border: color-mix(in srgb, #f85149 48%, transparent);
 }
 
 body.vscode-light .todo-preview {
@@ -440,6 +494,24 @@ body.vscode-light .todo-preview {
     --md-type-docs: #0969da;
     --md-type-test: #0f766e;
     --md-type-chore: #57606a;
+    --md-dep-id-fg: #57606a;
+    --md-dep-id-bg: color-mix(in srgb, #57606a 10%, transparent);
+    --md-dep-id-border: color-mix(in srgb, #57606a 26%, transparent);
+    --md-dep-same-fg: #0969da;
+    --md-dep-same-bg: color-mix(in srgb, #0969da 9%, transparent);
+    --md-dep-same-border: color-mix(in srgb, #0969da 26%, transparent);
+    --md-dep-cross-fg: #6639ba;
+    --md-dep-cross-bg: color-mix(in srgb, #8250df 10%, transparent);
+    --md-dep-cross-border: color-mix(in srgb, #8250df 34%, transparent);
+    --md-dep-out-fg: #9a6700;
+    --md-dep-out-bg: color-mix(in srgb, #bf8700 12%, transparent);
+    --md-dep-out-border: color-mix(in srgb, #bf8700 36%, transparent);
+    --md-dep-done-fg: #1a7f37;
+    --md-dep-done-bg: color-mix(in srgb, #1a7f37 9%, transparent);
+    --md-dep-done-border: color-mix(in srgb, #1a7f37 28%, transparent);
+    --md-dep-miss-fg: #cf222e;
+    --md-dep-miss-bg: color-mix(in srgb, #cf222e 9%, transparent);
+    --md-dep-miss-border: color-mix(in srgb, #cf222e 42%, transparent);
 }
 
 .todo-preview .todo-type {
@@ -503,6 +575,160 @@ body.vscode-light .todo-preview {
     background-color: var(--md-type-chore);
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.433 2.304A4.492 4.492 0 0 0 3.5 6c0 1.598.832 3.002 2.09 3.802.518.328.929.923.902 1.64v.008l-.164 3.337a.75.75 0 1 1-1.498-.073l.163-3.33c.002-.085-.05-.216-.207-.316A5.996 5.996 0 0 1 2 6a5.993 5.993 0 0 1 2.567-4.92 1.482 1.482 0 0 1 1.673-.04c.462.296.76.827.76 1.423v2.82c0 .082.041.16.11.206l.75.51a.25.25 0 0 0 .28 0l.75-.51A.249.249 0 0 0 9 5.282V2.463c0-.596.298-1.127.76-1.423a1.482 1.482 0 0 1 1.673.04A5.993 5.993 0 0 1 14 6a5.996 5.996 0 0 1-2.786 5.068c-.157.1-.209.23-.207.315l.163 3.33a.752.752 0 0 1-1.094.714.75.75 0 0 1-.404-.64l-.164-3.345c-.027-.717.384-1.312.902-1.64A4.495 4.495 0 0 0 12.5 6a4.492 4.492 0 0 0-1.933-3.696c-.024.017-.067.067-.067.16v2.818a1.75 1.75 0 0 1-.767 1.448l-.75.51a1.75 1.75 0 0 1-1.966 0l-.75-.51A1.75 1.75 0 0 1 5.5 5.282V2.463c0-.092-.043-.142-.067-.159Z'/%3E%3C/svg%3E");
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.433 2.304A4.492 4.492 0 0 0 3.5 6c0 1.598.832 3.002 2.09 3.802.518.328.929.923.902 1.64v.008l-.164 3.337a.75.75 0 1 1-1.498-.073l.163-3.33c.002-.085-.05-.216-.207-.316A5.996 5.996 0 0 1 2 6a5.993 5.993 0 0 1 2.567-4.92 1.482 1.482 0 0 1 1.673-.04c.462.296.76.827.76 1.423v2.82c0 .082.041.16.11.206l.75.51a.25.25 0 0 0 .28 0l.75-.51A.249.249 0 0 0 9 5.282V2.463c0-.596.298-1.127.76-1.423a1.482 1.482 0 0 1 1.673.04A5.993 5.993 0 0 1 14 6a5.996 5.996 0 0 1-2.786 5.068c-.157.1-.209.23-.207.315l.163 3.33a.752.752 0 0 1-1.094.714.75.75 0 0 1-.404-.64l-.164-3.345c-.027-.717.384-1.312.902-1.64A4.495 4.495 0 0 0 12.5 6a4.492 4.492 0 0 0-1.933-3.696c-.024.017-.067.067-.067.16v2.818a1.75 1.75 0 0 1-.767 1.448l-.75.51a1.75 1.75 0 0 1-1.966 0l-.75-.51A1.75 1.75 0 0 1 5.5 5.282V2.463c0-.092-.043-.142-.067-.159Z'/%3E%3C/svg%3E");
+}
+
+/* ── Task dependencies ([#id] / [dep:#id]) ──────────────────── */
+.todo-preview .todo-dep-id,
+.todo-preview .todo-dep,
+.todo-preview .todo-dep-out {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22em;
+    padding: 0.05em 0.44em;
+    margin: 0 0.26em 0 0.04em;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-family: var(--md-font-mono, monospace);
+    font-size: 0.76em;
+    font-weight: 550;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+    vertical-align: 0.04em;
+    white-space: nowrap;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.todo-preview .todo-dep-id {
+    color: var(--md-dep-id-fg);
+    background: var(--md-dep-id-bg);
+    border-color: var(--md-dep-id-border);
+}
+
+.todo-preview .todo-dep-id.is-cross-source {
+    color: var(--md-dep-cross-fg);
+    background: var(--md-dep-cross-bg);
+    border-color: var(--md-dep-cross-border);
+    font-weight: 600;
+}
+
+.todo-preview .todo-dep-id.is-dup {
+    border-style: dashed;
+    opacity: 0.72;
+}
+
+.todo-preview .todo-dep-same {
+    color: var(--md-dep-same-fg);
+    background: var(--md-dep-same-bg);
+    border-color: var(--md-dep-same-border);
+}
+
+.todo-preview .todo-dep-cross {
+    color: var(--md-dep-cross-fg);
+    background: var(--md-dep-cross-bg);
+    border-color: var(--md-dep-cross-border);
+    font-weight: 600;
+}
+
+.todo-preview .todo-dep-cross .todo-dep-arrow {
+    font-size: 0.95em;
+    opacity: 0.9;
+}
+
+.todo-preview .todo-dep-cross .todo-dep-sec {
+    font-family: var(--md-font-sans, inherit);
+    font-weight: 650;
+}
+
+.todo-preview .todo-dep-cross .todo-dep-sep {
+    opacity: 0.55;
+}
+
+.todo-preview .todo-dep-out {
+    color: var(--md-dep-out-fg);
+    background: var(--md-dep-out-bg);
+    border-color: var(--md-dep-out-border);
+    font-family: var(--md-font-sans, inherit);
+    font-weight: 600;
+}
+
+.todo-preview .todo-dep.is-done {
+    color: var(--md-dep-done-fg);
+    background: var(--md-dep-done-bg);
+    border-color: var(--md-dep-done-border);
+    font-weight: 500;
+    opacity: 0.85;
+}
+
+.todo-preview .todo-dep-missing {
+    color: var(--md-dep-miss-fg);
+    background: var(--md-dep-miss-bg);
+    border-color: var(--md-dep-miss-border);
+    border-style: dashed;
+}
+
+.todo-preview a.todo-dep:hover,
+.todo-preview a.todo-dep-out:hover {
+    text-decoration: none;
+    filter: brightness(1.12);
+}
+
+/* Cross-section dependency summary badges on section headings (visible when folded). */
+.todo-preview .todo-sec-dep {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.08em 0.48em;
+    margin-left: 0.45em;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-family: var(--md-font-sans, inherit);
+    font-size: 0.58em;
+    font-weight: 600;
+    line-height: 1.45;
+    letter-spacing: 0.01em;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.todo-preview .todo-sec-dep-in {
+    color: var(--md-dep-cross-fg);
+    background: var(--md-dep-cross-bg);
+    border-color: var(--md-dep-cross-border);
+}
+
+.todo-preview .todo-sec-dep-out {
+    color: var(--md-dep-out-fg);
+    background: var(--md-dep-out-bg);
+    border-color: var(--md-dep-out-border);
+}
+
+/* Highlight jumped-to dependency target row with pure CSS `:target`. */
+@keyframes todo-dep-pulse {
+    0% {
+        box-shadow: 0 0 0 0 var(--md-dep-cross-border);
+    }
+    45% {
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--md-dep-cross-fg) 22%, transparent);
+    }
+    100% {
+        box-shadow: 0 0 0 0 transparent;
+    }
+}
+
+.todo-preview .todo-dep-id:target,
+.todo-preview .todo-dep:target {
+    outline: 2px solid var(--md-dep-cross-fg);
+    outline-offset: 1px;
+    animation: todo-dep-pulse 1.2s ease-out;
+}
+
+.todo-preview li:has(> .todo-dep-id:target),
+.todo-preview li:has(> p > .todo-dep-id:target),
+.todo-preview li:has(> .todo-dep:target),
+.todo-preview li:has(> p > .todo-dep:target) {
+    background: var(--md-dep-cross-bg);
+    border-radius: 4px;
+    transition: background-color 300ms ease;
 }
 
 /* Subtle bottom cadence on the first `# TODO` section when it has items. */

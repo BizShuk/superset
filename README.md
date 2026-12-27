@@ -306,6 +306,12 @@ subtype 與 TTL 也有固定上限，避免持續廣播造成 extension host 無
 
 **右側面板**:按 `Ctrl+Shift+T`(Windows/Linux: `Ctrl+Shift+Alt+T`)或點 Secondary Side Bar 的 `Markdown Preview` 圖示,不離開目前 editor 就能看同樣的預覽;面板顯示時再按一次快捷鍵會關閉右側欄。預設顯示 workspace root 的 `README.todo`,標題列按鈕可切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`、`Switch Theme`、`Disable Wrap` / `Enable Wrap`、一鍵 `Archive Done`,以及改選其他 `README.todo`;檔案變更時自動更新。面板聚焦時按 `Cmd+F`(Windows/Linux: `Ctrl+F`)或 `/` 可開啟搜尋框,即時高亮符合項目(`Enter` / `Shift+Enter` 切換上下一筆,`Esc` 關閉),並暫時展開含符合項目的摺疊區塊與 nested list(不改變原本摺疊狀態)。面板支援鍵盤導覽與寫回原檔:`d` 切換完成狀態、`p` 循環切換優先級、`t` 循環切換任務類型、`s` 搬移任務到其他 `##` 區塊、`r` 移除任務、`c` 複製任務;對 checkbox task **點擊兩下**或**右鍵 `Edit Task`** 可直接編輯原文 (`Enter` 或失焦儲存寫回檔案,`Esc` 取消並離開輸入框焦點)。`Plans` 列表項目右側亦提供複製按鈕(或按 `c`),僅複製 plan 的相對路徑,不提供 `d` / `r` 狀態切換或移除操作。需要 VS Code 1.107 以上。
 
+**任務依賴語法 (Task Dependency)**:
+
+- 定義任務 ID:`[#id]`,例如 `- [ ] [P0] [feature] [#auth-api] Design auth API`
+- 宣告依賴:`[dep:#id]` 或逗號分隔 `[dep:#id1, #id2]`,例如 `- [ ] [P1] [ui] [dep:#auth-api] Build login page`
+- 同 section 內顯示精簡 `↳ #id` 連結;**跨 section 依賴**會同時標註兩端與兩側 section heading(依賴方顯示 `⇄ Section · #id`,被依賴方顯示 `↗ Section`,heading 在收合時也可見);目標已完成顯示 `✓` 樣式,找不到 ID 顯示虛線 `? #id`。點擊連結可自動展開目標區塊與嵌套清單並高亮目標列。
+
 ---
 
 ### 7. Explorer Copy GitHub URL
