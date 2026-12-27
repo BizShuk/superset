@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the latest GitHub Release VSIX into the local agy-ide.
+# Install the latest GitHub Release VSIX into the local VS Code.
 set -euo pipefail
 
 RELEASE_URL="https://github.com/BizShuk/superset/releases/latest/download/superset.vsix"
@@ -13,4 +13,4 @@ curl -fsSL --retry 3 -o "$vsix" "$RELEASE_URL"
 unzip -tq "$vsix" >/dev/null
 unzip -p "$vsix" extension/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log("Release version: "+JSON.parse(s).version))'
 
-agy-ide --install-extension "$vsix" --force
+code --install-extension "$vsix" --force

@@ -654,8 +654,8 @@ code --install-extension superset-*.vsix
 ```bash
 pnpm install --frozen-lockfile  # 依 lockfile 安裝相依
 pnpm run build                  # 型別檢查 + esbuild bundle + vsce package + verify-vsix
-pnpm run install                # build 後把本地 superset-*.vsix 安裝到 agy-ide (--force)
-pnpm run install:remote         # 下載最新 GitHub Release 的 superset.vsix 並安裝到 agy-ide
+pnpm run install                # build 後把本地 superset-*.vsix 安裝到 VS Code (--force)
+pnpm run install:remote         # 下載最新 GitHub Release 的 superset.vsix 並安裝到 VS Code
 npm run install:dependencies    # 安裝終端機預覽工具 kitten, mermaid-ascii, mmdc, magick (macOS arm64, 需 Google Chrome 與 Homebrew)
 pnpm run dev                    # 邊改邊編譯
 pnpm test                       # 跑全部單元測試 (Vitest)

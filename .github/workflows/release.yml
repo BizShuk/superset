@@ -39,7 +39,7 @@ jobs:
           fi
 
       # pnpm 12 auto-installs before `pnpm run` when node_modules is missing,
-      # which fires the root `install` lifecycle hook (local agy-ide install).
+      # which fires the root `install` lifecycle hook (local VS Code install).
       - name: Install dependencies without lifecycle scripts
         run: pnpm install --frozen-lockfile --ignore-scripts
 
