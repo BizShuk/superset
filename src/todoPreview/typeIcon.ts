@@ -1,6 +1,6 @@
 // Pure markdown-it token transform that replaces `[type]` markers inside
 // `README.todo` prose with compact icon spans (text replaced by CSS mask
-// icons in `styles/todo-preview.css`, with `title`/`aria-label` kept for
+// icons in `pkg/resources/styles/todo-preview.css`, with `title`/`aria-label` kept for
 // hover tooltip and accessibility).
 // Skips code, HTML, and link text tokens so URLs and code literals stay intact.
 //

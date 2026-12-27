@@ -34,7 +34,7 @@ const ALERT_TITLES: Record<AlertType, string> = {
 
 const MARKER_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\r?\n([\s\S]*))?$/i;
 
-// Icons are painted via CSS mask (`::before`) in styles/markdown-preview.css so
+// Icons are painted via CSS mask (`::before`) in pkg/resources/styles/markdown-preview.css so
 // each alert symbol keeps its exact color even if a Markdown sanitizer strips
 // inline <svg> tags or drops SVG fill inheritance.
 function renderAlertHeader(type: AlertType): string {

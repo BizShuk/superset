@@ -112,12 +112,9 @@ if ! grep -qE "extension/package\.json$" "$VSIX_LISTING"; then
     exit 1
 fi
 
-# 4. Runtime templates and icons must be packaged from pkg/resources.
+# 4. Runtime icons must be packaged from pkg/resources.
 required_resources=(
     "extension/pkg/resources/icon.png"
-    "extension/pkg/resources/config/.ignore"
-    "extension/pkg/resources/config/install-default-project.sh"
-    "extension/pkg/resources/config/setup-projects.sh"
 )
 
 for required in "${required_resources[@]}"; do

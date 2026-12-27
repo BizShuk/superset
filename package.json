@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.103.2",
+    "version": "0.104.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -263,11 +263,11 @@
             {
                 "language": "tree",
                 "scopeName": "source.tree",
-                "path": "./syntaxes/tree.tmLanguage.json"
+                "path": "./pkg/resources/syntaxes/tree.tmLanguage.json"
             },
             {
                 "scopeName": "markdown.tree.codeblock",
-                "path": "./syntaxes/tree-markdown-injection.tmLanguage.json",
+                "path": "./pkg/resources/syntaxes/tree-markdown-injection.tmLanguage.json",
                 "injectTo": [
                     "text.html.markdown"
                 ],
@@ -278,16 +278,16 @@
         ],
         "markdown.markdownItPlugins": true,
         "markdown.previewStyles": [
-            "./styles/markdown-preview.css",
-            "./styles/tree.css",
-            "./styles/todo-preview.css",
-            "./styles/md-nav.css",
-            "./styles/md-find.css"
+            "./pkg/resources/styles/markdown-preview.css",
+            "./pkg/resources/styles/tree.css",
+            "./pkg/resources/styles/todo-preview.css",
+            "./pkg/resources/styles/md-nav.css",
+            "./pkg/resources/styles/md-find.css"
         ],
         "markdown.previewScripts": [
-            "./media/md-nav.js",
-            "./media/md-find.js",
-            "./media/md-scale.js"
+            "./pkg/resources/media/md-nav.js",
+            "./pkg/resources/media/md-find.js",
+            "./pkg/resources/media/md-scale.js"
         ],
         "commands": [
             {
@@ -344,10 +344,6 @@
                 "title": "Superset: Mermaid Preview"
             },
             {
-                "command": "superset.installDefaultProject",
-                "title": "Superset: Install Default Project"
-            },
-            {
                 "command": "superset.copyGitHubUrl",
                 "title": "Copy GitHub URL",
                 "icon": "$(github)"
@@ -356,11 +352,6 @@
                 "command": "superset.installLicense",
                 "title": "Superset: Install License",
                 "icon": "$(law)"
-            },
-            {
-                "command": "superset.projectsSetup",
-                "title": "Superset: Projects Setup",
-                "icon": "$(repo-clone)"
             },
             {
                 "command": "superset.newTerminal",

@@ -144,7 +144,12 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         view.webview.options = {
             enableScripts: true,
             localResourceRoots: [
-                vscode.Uri.joinPath(this.ctx.extensionUri, "styles"),
+                vscode.Uri.joinPath(
+                    this.ctx.extensionUri,
+                    "pkg",
+                    "resources",
+                    "styles"
+                ),
             ],
         };
         view.webview.onDidReceiveMessage((message) =>

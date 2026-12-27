@@ -106,8 +106,18 @@ export async function renderTodoWebviewHtml({
     filters,
     refocus,
 }: RenderTodoWebviewParams): Promise<string> {
-    const stylesUri = vscode.Uri.joinPath(ctx.extensionUri, "styles");
-    const mediaUri = vscode.Uri.joinPath(ctx.extensionUri, "media");
+    const stylesUri = vscode.Uri.joinPath(
+        ctx.extensionUri,
+        "pkg",
+        "resources",
+        "styles"
+    );
+    const mediaUri = vscode.Uri.joinPath(
+        ctx.extensionUri,
+        "pkg",
+        "resources",
+        "media"
+    );
     webview.options = {
         enableScripts: true,
         localResourceRoots: file
@@ -149,14 +159,26 @@ export async function renderTodoWebviewHtml({
         styleUris: TODO_STYLE_FILES.map((name) =>
             webview
                 .asWebviewUri(
-                    vscode.Uri.joinPath(ctx.extensionUri, "styles", name)
+                    vscode.Uri.joinPath(
+                        ctx.extensionUri,
+                        "pkg",
+                        "resources",
+                        "styles",
+                        name
+                    )
                 )
                 .toString()
         ),
         scriptUris: TODO_SCRIPT_FILES.map((name) =>
             webview
                 .asWebviewUri(
-                    vscode.Uri.joinPath(ctx.extensionUri, "media", name)
+                    vscode.Uri.joinPath(
+                        ctx.extensionUri,
+                        "pkg",
+                        "resources",
+                        "media",
+                        name
+                    )
                 )
                 .toString()
         ),

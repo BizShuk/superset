@@ -2,9 +2,8 @@
 // single feature (resetCaches, focusView, showLogs,
 // focusPanel). Implemented as an `ExtensionPlugin` so the
 // `PluginManager` owns its disposable / reset-handler lifecycle
-// alongside the feature plugins. The install-flavor commands
-// (projectsSetup / installDefaultProject) live
-// in `./installCommands` and are wired in via
+// alongside the feature plugins. The install command
+// (installLicense) lives in `./installCommands` and is wired in via
 // `registerInstallCommands()` below.
 
 import * as vscode from "vscode";

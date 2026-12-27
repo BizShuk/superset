@@ -241,7 +241,6 @@ describe("extension activation via PluginManager", () => {
             "superset.focusView",
             "superset.showLogs",
             "superset.focusPanel",
-            "superset.projectsSetup",
         ]) {
             expect(cmds.has(id), `missing global command: ${id}`).toBe(true);
         }

@@ -1,5 +1,5 @@
 // Pure helper to attach a sanitized `data-lang` attribute to fenced code
-// block `<pre>` output so styles/markdown-preview.css can display a quiet
+// block `<pre>` output so pkg/resources/styles/markdown-preview.css can display a quiet
 // language label in the top-right corner without wrapping or mutating code.
 
 const SAFE_LANG_RE = /^[a-zA-Z0-9_+#.-]+$/;

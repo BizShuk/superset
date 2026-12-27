@@ -131,7 +131,6 @@ vi.mock("vscode", () => {
 });
 
 import * as vscode from "vscode";
-import * as os from "os";
 import * as path from "path";
 import * as fs from "node:fs";
 import { globalCommandsPlugin } from "../src/globalCommandsPlugin";
@@ -189,102 +188,6 @@ describe("terminal command dispatch", () => {
         asMock(vscode.window.showQuickPick).mockResolvedValue(undefined);
     });
 
-    it("projectsSetup runs the bundled setup script against the fixed ~/projects root", async () => {
-        const terminal = {
-            name: "projects setup",
-            show: vi.fn(),
-            sendText: vi.fn(),
-            dispose: vi.fn(),
-        } as unknown as vscode.Terminal;
-        const spawn = vi.fn().mockReturnValue(terminal);
-        terminalFactory = spawn;
-        globalCommandsPlugin.activate(fakePluginContext() as never);
-
-        const cb = (
-            vscode as unknown as { __commands: Map<string, Function> }
-        ).__commands.get("superset.projectsSetup")!;
-        await cb();
-
-        expect(spawn).toHaveBeenCalledTimes(1);
-        const [name, cwd] = spawn.mock.calls[0] as [string, string];
-        expect(name).toMatch(
-            /^Superset: Projects Setup \(\d{2}:\d{2}:\d{2}\)$/
-        );
-        expect(cwd).toBe(os.homedir());
-
-        const sent = (
-            terminal as unknown as { sendText: ReturnType<typeof vi.fn> }
-        ).sendText.mock.calls[0][0] as string;
-        expect(sent).toBe(
-            `'bash' '/fake/pkg/resources/config/setup-projects.sh' '${path.join(
-                os.homedir(),
-                "projects"
-            )}' && exit`
-        );
-        expect(vscode.window.showInputBox).not.toHaveBeenCalled();
-        expect(vscode.window.showQuickPick).not.toHaveBeenCalled();
-    });
-
-    it("installDefaultProject spawns the terminal in ctx.workspaceFolder (NOT home) so .gitignore lands in the workspace", async () => {
-        // Regression: install-default-project.sh writes `.gitignore` /
-        // `.geminiignore` / `.claudeignore` relative to CWD.
-        // Before the fix, spawnRunTerminal always used
-        // `os.homedir()` — so the files silently landed in `~/`
-        // instead of the workspace, AND the overwrite-confirmation
-        // modal was checking the wrong location entirely.
-
-        // fs.existsSync is mocked at file scope to always return
-        // false (no files exist in the fake workspace), so the
-        // overwrite-warning branch is skipped.
-
-        const t = {
-            name: "ignore",
-            show: vi.fn(),
-            sendText: vi.fn(),
-            dispose: vi.fn(),
-        } as unknown as vscode.Terminal;
-        const spawn = vi.fn().mockReturnValue(t);
-        terminalFactory = spawn;
-        const pCtx = fakePluginContext(); // workspaceFolder = "/ws"
-        globalCommandsPlugin.activate(pCtx as never);
-
-        const cb = (
-            vscode as unknown as { __commands: Map<string, Function> }
-        ).__commands.get("superset.installDefaultProject")!;
-        // Programmatic call — bypasses command palette, but still
-        // hits the same handler.
-        await cb();
-
-        expect(spawn).toHaveBeenCalledTimes(1);
-        const [name, cwd] = spawn.mock.calls[0] as [string, string];
-        expect(name).toMatch(
-            /^Superset: Install Default Project \(\d{2}:\d{2}:\d{2}\)$/
-        );
-        // Critical assertion: cwd MUST be the workspace folder,
-        // never the user's home. This is the bug we're guarding.
-        expect(cwd).toBe("/ws");
-        expect(cwd).not.toBe(os.homedir());
-
-        // The command line should quote the absolute script path
-        // (resolved from the extension's install root) and pass all
-        // three default targets, plus `&& exit` from
-        // `closeOnSuccess: true`. No `--force` because nothing
-        // existed when we checked. Every argv element (including
-        // `bash`) goes through `quoteShellArg`, hence the `'...'` wrapping.
-        const sent = (
-            t as unknown as { sendText: ReturnType<typeof vi.fn> }
-        ).sendText.mock.calls[0][0] as string;
-        expect(sent).toBe(
-            "'bash' '/fake/pkg/resources/config/install-default-project.sh' 'git' 'gemini' 'claude' && exit"
-        );
-
-        // Manual dispose must not happen — the terminal closes when
-        // the shell self-terminates on `&& exit`.
-        expect(
-            (t as unknown as { dispose: ReturnType<typeof vi.fn> }).dispose
-        ).not.toHaveBeenCalled();
-    });
-
     it("spawnRunTerminal passes preserveFocus correctly to terminal.show", async () => {
         const tDefault = {
             name: "test-default",
@@ -311,92 +214,6 @@ describe("terminal command dispatch", () => {
 
         await spawnRunTerminal(ctx, "Test Focused", "echo focus", { preserveFocus: false });
         expect((tFocused as unknown as { show: ReturnType<typeof vi.fn> }).show).toHaveBeenCalledWith(false);
-    });
-
-    it("installDefaultProject forwards `args.targets` to the script verbatim", async () => {
-        // Verify a partial-target invocation (e.g. wired from a
-        // future TreeView menu) hits the bash script with only
-        // those targets.
-        const t = {
-            name: "ignore",
-            show: vi.fn(),
-            sendText: vi.fn(),
-            dispose: vi.fn(),
-        } as unknown as vscode.Terminal;
-        const spawn = vi.fn().mockReturnValue(t);
-        terminalFactory = spawn;
-        const pCtx = fakePluginContext();
-        globalCommandsPlugin.activate(pCtx as never);
-
-        const cb = (
-            vscode as unknown as { __commands: Map<string, Function> }
-        ).__commands.get("superset.installDefaultProject")!;
-        await cb({ targets: ["git"] });
-
-        expect(spawn).toHaveBeenCalledTimes(1);
-        const [, cwd] = spawn.mock.calls[0] as [string, string];
-        expect(cwd).toBe("/ws");
-        const sent = (
-            t as unknown as { sendText: ReturnType<typeof vi.fn> }
-        ).sendText.mock.calls[0][0] as string;
-        // Only `git` target — no `gemini` / `claude`. `args.targets`
-        // is forwarded verbatim to the bash script (the script
-        // itself handles per-target iteration).
-        expect(sent).toBe(
-            "'bash' '/fake/pkg/resources/config/install-default-project.sh' 'git' && exit"
-        );
-        expect(sent).not.toMatch(/gemini/);
-        expect(sent).not.toMatch(/claude/);
-        // No `--force` flag — fs.existsSync returns false in the
-        // shared mock, so the confirmation modal is not triggered.
-        expect(sent).not.toMatch(/--force/);
-    });
-});
-
-// Source-level contract check avoids running an installer that writes files.
-describe("default project installer contract", () => {
-    it("keeps target mappings and default target order aligned with the shell installer", () => {
-        const installCommands = fs.readFileSync(
-            path.join(__dirname, "..", "src", "installCommands.ts"),
-            "utf8"
-        );
-        const installer = fs.readFileSync(
-            path.join(
-                __dirname,
-                "..",
-                "pkg",
-                "resources",
-                "config",
-                "install-default-project.sh"
-            ),
-            "utf8"
-        );
-
-        const ignoreTargetsBody = installCommands.match(
-            /const IGNORE_TARGETS:[^{]+\{([\s\S]*?)\n};/
-        )?.[1];
-        expect(ignoreTargetsBody).toBeDefined();
-        const typescriptMappings = Object.fromEntries(
-            [
-                ...ignoreTargetsBody!.matchAll(
-                    /^    ([a-z]+): "([^\"]+)",$/gm
-                ),
-            ].map(([, target, output]) => [target, output])
-        );
-        const shellMappings = Object.fromEntries(
-            [...installer.matchAll(/^    ([a-z]+)\)\s+out=([^\s]+)\s*;;$/gm)].map(
-                ([, target, output]) => [target, output]
-            )
-        );
-        expect(typescriptMappings).toEqual(shellMappings);
-
-        const typescriptDefaults = installCommands.match(
-            /args\?\.targets \?\? \[([^\]]+)\]/
-        )?.[1]
-            .split(",")
-            .map((target) => target.trim().replace(/^['\"]|['\"]$/g, ""));
-        const shellDefaults = installer.match(/TARGETS=\(([^)]+)\)/)?.[1].split(/\s+/);
-        expect(typescriptDefaults).toEqual(shellDefaults);
     });
 });
 

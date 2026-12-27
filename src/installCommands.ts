@@ -1,6 +1,4 @@
-// Install commands — install/setup commands that need to
-// spawn a fresh terminal and run a shell command in it, plus the
-// offline license-file install. Extracted from
+// Install commands — offline license-file install. Extracted from
 // `globalCommandsPlugin.ts` as Plan 2 Stage B.
 //
 // Exposes a single `registerInstallCommands(ctx)` that wires all
@@ -8,11 +6,9 @@
 // `activate()` calls it alongside its own chrome-command registration.
 
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { PluginContext } from "./plugin";
-import { quoteShellArg, spawnRunTerminal } from "./spawnRunTerminal";
 import {
     LICENSE_TEMPLATES,
     findLicenseTemplate,
@@ -25,107 +21,6 @@ const LICENSE_FILE_NAME = "LICENSE";
 type LicensePickItem = vscode.QuickPickItem & {
     license: (typeof LICENSE_TEMPLATES)[number];
 };
-
-const IGNORE_TARGETS: Record<string, string> = {
-    git: ".gitignore",
-    gemini: ".geminiignore",
-    claude: ".claudeignore",
-};
-
-/**
- * Create the conventional `~/projects` root and clone the standard BizShuk
- * project repositories into it. The bundled script is intentionally
- * idempotent: missing repositories are cloned with all submodules, while
- * existing Git repositories only have their recursive submodules initialized.
- */
-async function projectsSetup(ctx: PluginContext): Promise<void> {
-    const scriptPath = path.join(
-        ctx.extensionUri.fsPath,
-        "pkg",
-        "resources",
-        "config",
-        "setup-projects.sh"
-    );
-    const homeDir = os.homedir();
-    const projectsRoot = path.join(homeDir, "projects");
-
-    await spawnRunTerminal(
-        ctx,
-        "Superset: Projects Setup",
-        ["bash", scriptPath, projectsRoot].map(quoteShellArg).join(" "),
-        { closeOnSuccess: true, cwd: homeDir }
-    );
-    ctx.log(
-        `globalCommands: projectsSetup dispatched (root=${projectsRoot})`
-    );
-}
-
-/**
- * Install the default project template (`pkg/resources/config/install-default-project.sh`)
- * into the workspace, initializing directories, standard ignore files, and the AGENTS.md
- * symbolic link.
- */
-async function installDefaultProject(
-    ctx: PluginContext,
-    args?: { targets?: string[]; force?: boolean }
-): Promise<void> {
-    const scriptPath = path.join(
-        ctx.extensionUri.fsPath,
-        "pkg",
-        "resources",
-        "config",
-        "install-default-project.sh"
-    );
-
-    // Decide which targets to act on. When the user invokes from the
-    // command palette (no args), default to all three.
-    const requested = args?.targets ?? ["git", "gemini", "claude"];
-
-    // Safety: if any requested target file already exists, ask the
-    // user before overwriting. Hand-rolled .gitignore in this repo
-    // is exactly the case the user might want to *keep* if they
-    // customised it — don't silently clobber.
-    let force = args?.force ?? false;
-    if (!force) {
-        const existing = requested
-            .map((t) => IGNORE_TARGETS[t])
-            .filter((n) =>
-                fs.existsSync(path.join(ctx.workspaceFolder, n))
-            );
-
-        if (existing.length > 0) {
-            const choice = await vscode.window.showWarningMessage(
-                `Superset: 以下檔案已存在,將被模板覆蓋:\n  ${existing.join(
-                    ", "
-                )}\n\n繼續?`,
-                { modal: true },
-                "Overwrite",
-                "Cancel"
-            );
-            if (choice !== "Overwrite") {
-                ctx.log(
-                    "globalCommands: installDefaultProject cancelled by user"
-                );
-                return;
-            }
-            force = true;
-        }
-    }
-
-    const argv = ["bash", scriptPath];
-    for (const t of requested) argv.push(t);
-    if (force) argv.push("--force");
-
-    await spawnRunTerminal(
-        ctx,
-        "Superset: Install Default Project",
-        argv.map(quoteShellArg).join(" "),
-        { closeOnSuccess: true, cwd: ctx.workspaceFolder }
-    );
-    ctx.log(
-        `globalCommands: installDefaultProject ${argv.join(" ")}`
-    );
-}
 
 /**
  * Install a license file (`LICENSE`) into the workspace root from an
@@ -179,11 +74,10 @@ async function installLicense(
 
     const template = findLicenseTemplate(licenseId);
 
-    // Safety: same pattern as installDefaultProject — if the file
-    // already exists, ask before overwriting. A hand-rolled LICENSE
-    // is exactly the kind of file the user might want to *keep* if
-    // they customised it. `args.force` skips the gate for tests
-    // and trusted programmatic callers.
+    // Safety: if the file already exists, ask before overwriting. A
+    // hand-rolled LICENSE is exactly the kind of file the user might
+    // want to *keep* if they customised it. `args.force` skips the gate
+    // for tests and trusted programmatic callers.
     if (!args?.force && fs.existsSync(targetPath)) {
         const choice = await vscode.window.showWarningMessage(
             `Superset: ${LICENSE_FILE_NAME} 已存在於 workspace 根目錄,將被 ${template.label} 覆蓋。\n\n繼續?`,
@@ -220,18 +114,6 @@ async function installLicense(
  * `globalCommandsPlugin.activate()`.
  */
 export function registerInstallCommands(ctx: PluginContext): void {
-    ctx.registerDisposable(
-        vscode.commands.registerCommand("superset.projectsSetup", () =>
-            projectsSetup(ctx)
-        )
-    );
-    ctx.registerDisposable(
-        vscode.commands.registerCommand(
-            "superset.installDefaultProject",
-            (args?: { targets?: string[]; force?: boolean }) =>
-                installDefaultProject(ctx, args)
-        )
-    );
     ctx.registerDisposable(
         vscode.commands.registerCommand(
             "superset.installLicense",

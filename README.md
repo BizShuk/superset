@@ -20,7 +20,6 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | `README.todo` 預覽        | 摺疊/展開/過濾互動式檢視                                    | 想在 Markdown 預覽裡直接編輯 todo    |
 | `HTML Preview`            | `.html` 即時預覽 (`Cmd+Shift+V` 或 editor title 按鈕在預覽與原始碼間切換)、捲動同步、CSP 安全層級切換；Secondary Side Bar 的 `HTML` > `Checklist` View（只在 HTML Preview 為當前 editor 時出現）列出 checkbox，勾選寫回原始檔的 `checked`、點文字捲動到該 checkbox，標題列 `Done` 按鈕在檔案寫入 `<meta name="superset-done">` 標記已讀，預覽右上角固定顯示 `✅ Done` | 在 VS Code 內即時預覽本機 HTML 檔案  |
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
-| `Projects Setup`          | 建立 `~/projects` 並 clone BizShuk aggregation repositories | 初始化開發工作區的人                 |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |
 | `CLI` 面板                | 以 `Repo` 與 Focus list 選 repository、啟動 agent CLI，並在 `Change` View 管理變更與檢視 Diff | 常在多個專案間切換跑 agent CLI 的人 |
 
@@ -331,49 +330,6 @@ Git hooks 由 `platform/inf` 擁有，Superset 不再安裝。在 repo 根目錄
 
 ---
 
-### 9. Default Project Template — workspace 初始化
-
-`Superset: Install Default Project` 會在目前 workspace 根目錄執行內建安裝器，預設安裝三份標準 ignore files：
-
-- `.gitignore`
-- `.geminiignore`
-- `.claudeignore`
-
-同時建立標準 project directories（`docs/tutorials/`、`docs/backlog/`、`docs/specs/`、`plans/`、`pkg/`、`config/`、`cmd/`、`.vscode/`、`.agents/`），並建立 `AGENTS.md -> CLAUDE.md` symbolic link。若目標 ignore file 已存在，執行命令時會先顯示 overwrite confirmation；取消即可保留原檔。
-
-安裝成功後 Run Terminal 會自動關閉(命令尾端的 `&& exit` 讓 shell 自行結束);命令失敗時 `&&` 短路，terminal 保留讓使用者讀錯誤訊息。
-
-這個命令取代舊的 `Superset: Install Ignore Template`；舊 command ID `superset.installIgnoreTemplate` 已不再註冊。
-
----
-
-### 10. Projects Setup — projects workspace 初始化
-
-`Superset: Projects Setup` 會建立固定的 `~/projects` root，並從 GitHub clone 下列 BizShuk repositories：
-
-```tree
-~/projects/
-├── ai/
-├── cc-plugin/
-├── data/
-├── env_setup/
-├── game/
-├── iphone/
-├── platform/
-├── playground/
-├── product/
-├── research/
-├── social/
-├── tools/
-└── web/
-```
-
-缺少的 repository 使用 `git clone --recurse-submodules`；已存在的 Git repository 不會被 pull 或覆蓋，只執行 `git submodule sync --recursive` 與 `git submodule update --init --recursive`。若同名路徑已存在但不是 Git repository，命令會保留該路徑、回報錯誤，並繼續處理其餘 repositories。
-
-命令在可見的 Run Terminal 執行。全部成功時 terminal 自動關閉；任一 repository 失敗時 terminal 保留，方便查看錯誤。
-
----
-
 ### 11. Disk Usage — Status Bar 磁碟容量
 
 啟用 Superset 後，Status Bar 右側會顯示第一個 workspace 所在 volume 的已使用比例，例如
@@ -624,7 +580,7 @@ terminal 的字串。
 | VSCode  | `^1.93.0`(需要 Shell Integration API 與 TabInputTerminal 穩定後的版本) |
 | Node.js | `>=20.0.0`(開發環境)                                                   |
 | pnpm    | 版本見 `package.json#packageManager`(`corepack enable`)                |
-| Git     | `Projects Setup` 與 GitHub URL 功能                         |
+| Git     | GitHub URL 功能                                                        |
 
 ---
 
@@ -678,8 +634,6 @@ code --install-extension superset-*.vsix
 | `Superset: Show Diagnostics`                    | —                   | 顯示 active plugins 與各 subsystem 的 live count                              |
 | `Superset: Show Diagnostic Logs`                | —                   | 開啟 Output Channel 看診斷 log                                                |
 | `Copy GitHub URL`                               | —                   | Explorer 檔案右鍵複製固定 `master` GitHub URL                                 |
-| `Superset: Install Default Project`             | —                   | 安裝 ignore files、預設 project directories 與 `AGENTS.md` symbolic link      |
-| `Superset: Projects Setup`                      | —                   | 建立 `~/projects` 並 clone 13 個 BizShuk repositories（含 submodules）        |
 | `CLI: Open with Claude` / `Agy`                 | `Ctrl+4/3`(CLI 面板且已選 path) | 在選取路徑開 terminal 並執行對應 agent CLI                          |
 | `CLI: Git Pull` / `Git Push`                    | `Ctrl+1/2`(CLI 面板且已選 path) | 在選取 repository 背景執行 `git pull` / `git push` 並刷新面板狀態             |
 | `CLI: Open Terminal at Path`                    | —                   | 只在選取路徑開 terminal,不執行命令                                      |
@@ -733,7 +687,6 @@ pnpm run build:vsix
 | `mDNS` 面板空白                       | 網路環境無 mDNS 廣播,或被防火牆擋 UDP/5353           | 確認網段有 mDNS 服務(印表機、AirPlay 等);macOS 防火牆需允許 VSCode 接收 mDNS                      |
 | `Topology` 掃描逾時                   | `netstat` / `scutil` / `arp` 執行慢(尤其 VPN 環境)   | 暫時無法解決(10s 熔斷);手動跑命令驗證輸出                                                         |
 | Install 沒處理預期的 folder           | Multi-root 視窗只處理第一個 opened folder            | 將目標 folder 移到第一位,或在單一 folder 視窗執行                                                 |
-| `Projects Setup` 留下失敗 terminal    | clone/submodule 失敗或同名路徑不是 Git repository    | 查看 terminal 的 failure list；修正 Git access 或衝突路徑後重跑                                   |
 | F2 改名沒寫回檔案                     | `README.todo` 唯讀或無寫入權限                       | 確認檔案可寫;檢查 Output Channel 錯誤                                                             |
 | `vsce package` 報 `Missing publisher` | `package.json` 缺 `publisher`                        | 預設填 `shuk`                                                                                     |
 | VSIX 安裝後沒生效                     | 沒重啟 VSCode                                        | 重新啟動視窗                                                                                      |

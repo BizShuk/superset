@@ -1,5 +1,5 @@
 // codeLangLabelPlugin — decorates non-`tree` fenced code blocks with
-// `data-lang="<lang>"` so styles/markdown-preview.css renders a subtle
+// `data-lang="<lang>"` so pkg/resources/styles/markdown-preview.css renders a subtle
 // language label in the top-right corner.
 
 import type { ExtensionPlugin, MarkdownIt, PluginContext } from "../plugin";

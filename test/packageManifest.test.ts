@@ -52,16 +52,6 @@ describe("Manifest assets", () => {
     });
 });
 
-describe("Projects Setup manifest contribution", () => {
-    it("publishes the Projects Setup command with its clone icon", () => {
-        expect(manifest.contributes.commands).toContainEqual({
-            command: "superset.projectsSetup",
-            title: "Superset: Projects Setup",
-            icon: "$(repo-clone)",
-        });
-    });
-});
-
 describe("Removed SCM Graph reset", () => {
     it("declares no Proposed API", () => {
         expect(manifest.enabledApiProposals).toBeUndefined();

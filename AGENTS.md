@@ -52,7 +52,7 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 | `src/git/`               | Explorer GitHub URL                                                                                                    | `gitPlugin`                     |
 | `src/diskUsage/`         | 第一個 workspace volume 的 disk capacity Status Bar 顯示與週期刷新                                                     | `diskUsagePlugin`               |
 | `src/cliLauncher/`       | 獨立「CLI」container：`Repo` 掃描與 agent terminals；`Change` 提供 grouped status、staging actions 與 Diff Editor | `cliLauncherPlugin`             |
-| `src/installCommands.ts` | Default Project、License 與 Projects Setup commands                                                                    | `registerInstallCommands`       |
+| `src/installCommands.ts` | Offline License template install command                                                                               | `registerInstallCommands`       |
 | `src/treePreview/`       | Markdown `tree` fence 渲染                                                                                             | `treePreviewPlugin`             |
 | `src/todoPreview/`       | `README.todo` 預覽重組、CSS 互動與 Secondary Side Bar 唯讀預覽面板                                                    | `todoPreviewPlugin`             |
 | `src/htmlPreview/`       | HTML 檔案 Webview 即時預覽、捲動同步、鎖定與 CSP 安全設定                                                              | `htmlPreviewPlugin`             |
@@ -113,8 +113,7 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 - mDNS service、network-key secondary index 與 expiration cleanup 必須同步更新，避免 stale index 或錯誤合併。mDNS transport input 一律不可信：單包最多 `256` records、pending/store 各最多 `512` services、DNS name 最多 `255` UTF-8 bytes、alias/address/subtype 各最多 `32`、TXT 最多 `64` entries（key `128` bytes、value `1024` bytes），TTL 最高 `4500` 秒。
 - `Connect Action` 必須先驗證 service type、DNS/IP target、port 與 SSH user。HTTP(S)/IPP(S) 只能走 `vscode.env.openExternal`；SSH 只能以 `cmd + args` plan 經 `joinShellCommand` 引用後進 terminal。mDNS payload 不得直接串接 shell command。
 - Git hooks 由 `platform/inf` 的 `inf hooks install` 擁有；本 repo 的 `.githooks/` 是它的產物，不在此修改。
-- Projects Setup 固定以 `~/projects` 為 root，不提供自訂路徑；13 個 repository（包含 `social`）的 ordered set 以 `pkg/resources/config/setup-projects.sh` 為 runtime source of truth。首次 clone 必須使用 `--recurse-submodules`，重跑只補做 recursive submodule sync/update，不 pull 或覆蓋既有 repository。
-- Extension 靜態資源統一放在 `pkg/resources/`；bundled setup scripts 放在 `pkg/resources/config/`。
+- Extension 靜態資源統一放在 `pkg/resources/`。
 - 純 domain logic 優先抽成無 `vscode` import 的函式或 store；VS Code-bound provider 以 pure renderer、contract test 或 activation test 覆蓋。
 
 ## 計劃與規格 (Plans vs Specs)

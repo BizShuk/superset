@@ -3,7 +3,7 @@
 // Wraps every heading-led section into a `<section class="sec">` container
 // (with a hidden checkbox + clickable `<label>` head) and injects a sticky
 // filter bar at the top. All interactivity is then pure CSS (see
-// styles/todo-preview.css) — no preview JS, so CSP and re-render are non-issues.
+// pkg/resources/styles/todo-preview.css) — no preview JS, so CSP and re-render are non-issues.
 //
 // Kept free of any `vscode` import so it can be unit-tested directly (see
 // test/todoPreview.test.ts). The markdown-it `Token` constructor is injected

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPT_SOURCE = fs.readFileSync(
-    path.join(ROOT, "media/md-find.js"),
+    path.join(ROOT, "pkg/resources/media/md-find.js"),
     "utf8"
 );
 
@@ -394,10 +394,10 @@ describe("Markdown preview DOM find bar", () => {
             fs.readFileSync(path.join(ROOT, "package.json"), "utf8")
         );
         expect(pkg.contributes["markdown.previewStyles"]).toContain(
-            "./styles/md-find.css"
+            "./pkg/resources/styles/md-find.css"
         );
         expect(pkg.contributes["markdown.previewScripts"]).toContain(
-            "./media/md-find.js"
+            "./pkg/resources/media/md-find.js"
         );
     });
 

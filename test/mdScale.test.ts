@@ -4,17 +4,20 @@ import vm from "vm";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(__dirname, "..");
-const SCALE_SCRIPT = readFileSync(path.join(ROOT, "media/md-scale.js"), "utf8");
+const SCALE_SCRIPT = readFileSync(
+    path.join(ROOT, "pkg/resources/media/md-scale.js"),
+    "utf8"
+);
 const MD_PREVIEW_CSS = readFileSync(
-    path.join(ROOT, "styles/markdown-preview.css"),
+    path.join(ROOT, "pkg/resources/styles/markdown-preview.css"),
     "utf8"
 );
 const TODO_PREVIEW_CSS = readFileSync(
-    path.join(ROOT, "styles/todo-preview.css"),
+    path.join(ROOT, "pkg/resources/styles/todo-preview.css"),
     "utf8"
 );
 const TODO_PANEL_CSS = readFileSync(
-    path.join(ROOT, "styles/todo-panel.css"),
+    path.join(ROOT, "pkg/resources/styles/todo-panel.css"),
     "utf8"
 );
 
