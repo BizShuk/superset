@@ -117,7 +117,8 @@ function formatPathDescription(git: string, counts: TerminalCounts): string {
 export class CLIEntryTreeItem extends vscode.TreeItem {
     readonly children: readonly CLIEntry[];
     /** 分支、領先／落後與行數增減;不是 repository 時是空字串。 */
-    private readonly gitSummary: string;
+    private gitSummary: string;
+    private terminalCounts: TerminalCounts;
     private readonly defaultExpanded: boolean;
 
     constructor(
@@ -155,11 +156,12 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
         this.gitSummary = formatGitFolderStatus(options.git);
         this.defaultExpanded = defaultExpanded;
         this.id = options.id;
-        this.setSyncing(options.syncing ?? false);
-        this.updateTerminalCount({
+        this.terminalCounts = {
             own: terminalCount,
             total: options.totalTerminalCount ?? terminalCount,
-        });
+        };
+        this.setSyncing(options.syncing ?? false);
+        this.updateTerminalCount(this.terminalCounts);
         this.contextValue = options.contextValue;
         // 刻意不設 `this.command`:點擊只做選取／展開,不會直接開 terminal。
         // 要開空的 terminal 請用右鍵選單的 `Open Terminal at Path`。
@@ -169,23 +171,36 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
         this.iconPath = syncing ? FOLDER_SYNCING_ICON : FOLDER_ICON;
     }
 
+    updateGitStatus(git: GitFolderStatus | undefined): void {
+        this.gitSummary = formatGitFolderStatus(git);
+        this.renderDescriptionAndTooltip();
+    }
+
     /**
      * 展開狀態看`自己`的 terminal 數 (只有自己的會變成 child rows),
      * description 看`含子孫`的總數。
      */
     updateTerminalCount(counts: TerminalCounts): void {
+        this.terminalCounts = counts;
         const hasChildren = this.children.length > 0 || counts.own > 0;
         this.collapsibleState = !hasChildren
             ? vscode.TreeItemCollapsibleState.None
             : this.defaultExpanded
               ? vscode.TreeItemCollapsibleState.Expanded
               : vscode.TreeItemCollapsibleState.Collapsed;
-        this.description = formatPathDescription(this.gitSummary, counts);
+        this.renderDescriptionAndTooltip();
+    }
+
+    private renderDescriptionAndTooltip(): void {
+        this.description = formatPathDescription(
+            this.gitSummary,
+            this.terminalCounts
+        );
         // tooltip 只回答兩件事:這個路徑現在的 git 狀態,以及開了幾個 CLI terminal。
         this.tooltip = new vscode.MarkdownString(
             [
                 ...(this.gitSummary === "" ? [] : [`\`${this.gitSummary}\``]),
-                `CLI terminals: ${counts.total}`,
+                `CLI terminals: ${this.terminalCounts.total}`,
             ].join("\n\n")
         );
     }
@@ -223,6 +238,9 @@ export type CLILauncherTreeItem = CLIEntryTreeItem | CLITerminalTreeItem;
  */
 export const AUTO_REFRESH_INTERVAL_MS = 300_000;
 
+/** 檔案存檔或 git 狀態變更時的 debounce 視窗,避免連續事件打爆 git。 */
+export const REFRESH_DEBOUNCE_MS = 250;
+
 /** 預設顯示所有 repository,讓目前 workspace repo 與 sub-repos 一打開就看得見。 */
 export const DEFAULT_SYNC_FILTER: SyncFilterMode = "all";
 
@@ -252,7 +270,11 @@ export class CLILauncherTreeProvider
 
     /** View 目前可見與否;自動重刷是 UI-only work,只在可見時進行。 */
     private visible = false;
+    private dirty = false;
     private refreshTimer?: ReturnType<typeof setInterval>;
+    private debounceTimer?: ReturnType<typeof setTimeout>;
+    private pendingFullRefresh = false;
+    private readonly pendingGitPaths = new Set<string>();
     /** 是否已有一輪 pull 在跑;連按 `Refresh` 不該疊出併發連線。 */
     private pulling = false;
     /** 同步狀態篩選模式;預設顯示全部。 */
@@ -282,7 +304,114 @@ export class CLILauncherTreeProvider
             return;
         }
         this.visible = visible;
+        if (!visible) {
+            if (this.debounceTimer !== undefined) {
+                clearTimeout(this.debounceTimer);
+                this.debounceTimer = undefined;
+                this.dirty = true;
+            }
+            this.pendingFullRefresh = false;
+            this.pendingGitPaths.clear();
+        }
         this.syncRefreshTimer();
+        if (visible && this.dirty) {
+            this.dirty = false;
+            this.refresh();
+        }
+    }
+
+    /**
+     * 外部變更通知 (檔案存檔、.git 異動、視窗聚焦)。
+     * 面板可見時立即以 debounce 刷新;隱藏時只標記 dirty,等再次顯示才刷新。
+     */
+    notifyChange(targetPath?: string): void {
+        let owningPath: string | undefined;
+        if (targetPath !== undefined) {
+            owningPath = this.findOwningPath(targetPath);
+            if (!owningPath) {
+                // 不在目前顯示的 repo 內,直接忽略。
+                return;
+            }
+        }
+
+        if (!this.visible) {
+            this.dirty = true;
+            return;
+        }
+
+        if (owningPath === undefined) {
+            this.pendingFullRefresh = true;
+            this.pendingGitPaths.clear();
+        } else if (!this.pendingFullRefresh) {
+            this.pendingGitPaths.add(owningPath);
+        }
+
+        if (this.debounceTimer !== undefined) {
+            clearTimeout(this.debounceTimer);
+        }
+        this.debounceTimer = setTimeout(() => {
+            this.debounceTimer = undefined;
+            this.flushPendingRefresh();
+        }, REFRESH_DEBOUNCE_MS);
+        (this.debounceTimer as { unref?: () => void }).unref?.();
+    }
+
+    private findOwningPath(targetPath: string): string | undefined {
+        let best: string | undefined;
+        for (const itemPath of this.pathItems.keys()) {
+            if (itemPath === targetPath || isDescendantPath(itemPath, targetPath)) {
+                if (!best || itemPath.length > best.length) {
+                    best = itemPath;
+                }
+            }
+        }
+        return best;
+    }
+
+    private flushPendingRefresh(): void {
+        if (!this.visible) {
+            this.pendingFullRefresh = false;
+            this.pendingGitPaths.clear();
+            this.dirty = true;
+            return;
+        }
+        if (this.pendingFullRefresh) {
+            this.pendingFullRefresh = false;
+            this.pendingGitPaths.clear();
+            this.refresh();
+            return;
+        }
+        const paths = [...this.pendingGitPaths];
+        this.pendingGitPaths.clear();
+        if (paths.length === 0) {
+            return;
+        }
+        void this.refreshPathsGitStatus(paths);
+    }
+
+    private async refreshPathsGitStatus(
+        paths: readonly string[]
+    ): Promise<void> {
+        const status = await readGitFolderStatusMap(paths);
+        if (!this.visible) {
+            this.dirty = true;
+            return;
+        }
+        const updated: CLIEntryTreeItem[] = [];
+        for (const targetPath of paths) {
+            const items = this.pathItems.get(targetPath);
+            if (!items || items.size === 0) {
+                continue;
+            }
+            const gitStatus = status.get(targetPath);
+            for (const item of items) {
+                item.updateGitStatus(gitStatus);
+                updated.push(item);
+            }
+        }
+        if (updated.length > 0) {
+            this.changed.fire(updated);
+        }
     }
 
     private syncRefreshTimer(): void {
@@ -348,6 +477,13 @@ export class CLILauncherTreeProvider
     }
 
     refresh(): void {
+        this.dirty = false;
+        this.pendingFullRefresh = false;
+        this.pendingGitPaths.clear();
+        if (this.debounceTimer !== undefined) {
+            clearTimeout(this.debounceTimer);
+            this.debounceTimer = undefined;
+        }
         this.pathItems.clear();
         this.terminalItems.clear();
         this.changed.fire(undefined);
@@ -403,6 +539,13 @@ export class CLILauncherTreeProvider
 
     dispose(): void {
         this.visible = false;
+        this.dirty = false;
+        this.pendingFullRefresh = false;
+        this.pendingGitPaths.clear();
+        if (this.debounceTimer !== undefined) {
+            clearTimeout(this.debounceTimer);
+            this.debounceTimer = undefined;
+        }
         this.syncRefreshTimer();
         this.terminalChangeSubscription.dispose();
         this.pathItems.clear();

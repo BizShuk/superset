@@ -133,7 +133,8 @@ export function register(ctx: PluginContext): void {
         scmActions,
         diffProvider,
         () => provider.refresh(),
-        ctx.log
+        ctx.log,
+        (repoPath) => provider.notifyChange(repoPath)
     );
     const diffRegistration =
         vscode.workspace.registerTextDocumentContentProvider(
@@ -158,9 +159,13 @@ export function register(ctx: PluginContext): void {
     void setSyncFilterContext(DEFAULT_SYNC_FILTER);
     void setScopeContext(DEFAULT_SCOPE_MODE);
 
-    // 面板可見時才每 5 分鐘重掃一次;git 狀態沒有事件來源,只能定期重讀。
+    // 面板可見時才每 5 分鐘重掃一次,並在顯示時補刷期間發生的變更。
     const visibilitySub = registerViewVisibility(view, (visible) =>
         provider.setVisible(visible)
+    );
+    const changesVisibilitySub = registerViewVisibility(
+        changesView,
+        (visible) => changesProvider.setVisible(visible)
     );
     ctx.registerTreeView(
         VIEW_ID,
@@ -187,6 +192,19 @@ export function register(ctx: PluginContext): void {
         view,
         changesView,
         visibilitySub,
+        changesVisibilitySub,
+        vscode.workspace.onDidSaveTextDocument((document) => {
+            const filePath = document.uri.fsPath;
+            provider.notifyChange(filePath);
+            changesProvider.notifyChange(filePath);
+        }),
+        vscode.window.onDidChangeWindowState(({ focused }) => {
+            if (!focused) {
+                return;
+            }
+            provider.notifyChange();
+            changesProvider.notifyChange();
+        }),
         changesProvider.onDidChangeMessage((message) => {
             changesView.message = message;
         }),

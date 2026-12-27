@@ -5,7 +5,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { CLIEntry } from "./entries";
+import { isDescendantPath, type CLIEntry } from "./entries";
 import type { SCMActionService } from "./scmActions";
 import type { SCMDiffProvider } from "./scmDiff";
 import { resolveRepositoryPath } from "./scmPath";
@@ -27,8 +27,11 @@ export const SCM_TREE_CONTEXT_VALUES: Record<GitChangeGroup, string> = {
 export type SCMChangeAction = "stage" | "unstage" | "discard";
 
 type RepositoryChanged = () => void | Promise<void>;
+type ExternalChange = (repoPath: string) => void;
 type Log = (message: string) => void;
 type TreeNodeKind = "group" | "folder" | "change";
+
+export const CHANGE_REFRESH_DEBOUNCE_MS = 250;
 
 const CHANGE_GROUPS: readonly GitChangeGroup[] = [
     "staged",
@@ -144,6 +147,11 @@ export class CLIChangesTreeProvider
     private revision = 0;
     private nextNodeID = 0;
     private busy = false;
+    private visible = false;
+    private dirty = false;
+    private debounceTimer?: ReturnType<typeof setTimeout>;
+    private gitWatcher?: vscode.FileSystemWatcher;
+    private watchedRepoPath?: string;
     private _message: string | undefined =
         "請在 Repo 選取一個 repository。";
 
@@ -156,8 +164,65 @@ export class CLIChangesTreeProvider
         private readonly diff: Pick<SCMDiffProvider, "open">,
         private readonly onRepositoryChanged: RepositoryChanged = () =>
             undefined,
-        private readonly log: Log = () => undefined
+        private readonly log: Log = () => undefined,
+        private readonly onExternalChange: ExternalChange = () => undefined
     ) {}
+
+    /**
+     * 由 `registerViewVisibility` 驅動。可見時啟用 `.git` watcher,並在有待更新
+     * 狀態時立刻刷新;隱藏時釋放 watcher 並標記 dirty。
+     */
+    setVisible(visible: boolean): void {
+        if (this.visible === visible) {
+            return;
+        }
+        this.visible = visible;
+        if (!visible) {
+            this.clearDebounceTimer();
+            this.disposeGitWatcher();
+            if (this.selected) {
+                this.dirty = true;
+            }
+            return;
+        }
+        this.syncGitWatcher();
+        if (this.dirty && this.selected) {
+            this.dirty = false;
+            void this.refresh();
+        }
+    }
+
+    /**
+     * 外部變更通知 (檔案存檔、.git 異動、視窗聚焦)。
+     * 面板可見時立即以 debounce 刷新;隱藏時只標記 dirty,等再次顯示才刷新。
+     */
+    notifyChange(targetPath?: string): void {
+        const selected = this.selected;
+        if (!selected) {
+            return;
+        }
+        if (
+            targetPath !== undefined &&
+            targetPath !== selected.path &&
+            !isDescendantPath(selected.path, targetPath)
+        ) {
+            return;
+        }
+        if (!this.visible) {
+            this.dirty = true;
+            return;
+        }
+        this.clearDebounceTimer();
+        this.debounceTimer = setTimeout(() => {
+            this.debounceTimer = undefined;
+            if (!this.visible) {
+                this.dirty = true;
+                return;
+            }
+            void this.refresh();
+        }, CHANGE_REFRESH_DEBOUNCE_MS);
+        (this.debounceTimer as { unref?: () => void }).unref?.();
+    }
 
     get message(): string | undefined {
         return this._message;
@@ -183,6 +248,9 @@ export class CLIChangesTreeProvider
             this.revision += 1;
             this.clearTree();
             this.selected = undefined;
+            this.dirty = false;
+            this.clearDebounceTimer();
+            this.disposeGitWatcher();
             this.setMessage("請在 Repo 選取一個 repository。");
             return;
         }
@@ -190,6 +258,9 @@ export class CLIChangesTreeProvider
             this.revision += 1;
             this.clearTree();
             this.selected = undefined;
+            this.dirty = false;
+            this.clearDebounceTimer();
+            this.disposeGitWatcher();
             this.setMessage(
                 "一次只能檢視一個 repository，請在 Repo 保留單一選取。"
             );
@@ -197,6 +268,8 @@ export class CLIChangesTreeProvider
         }
 
         this.selected = unique[0];
+        this.dirty = false;
+        this.syncGitWatcher();
         await this.loadSelected();
     }
 
@@ -287,10 +360,55 @@ export class CLIChangesTreeProvider
 
     dispose(): void {
         this.revision += 1;
+        this.visible = false;
+        this.dirty = false;
+        this.clearDebounceTimer();
+        this.disposeGitWatcher();
         this.selected = undefined;
         this.clearTree();
         this.treeEmitter.dispose();
         this.messageEmitter.dispose();
+    }
+
+    private clearDebounceTimer(): void {
+        if (this.debounceTimer !== undefined) {
+            clearTimeout(this.debounceTimer);
+            this.debounceTimer = undefined;
+        }
+    }
+
+    private disposeGitWatcher(): void {
+        if (this.gitWatcher) {
+            this.gitWatcher.dispose();
+            this.gitWatcher = undefined;
+            this.watchedRepoPath = undefined;
+        }
+    }
+
+    private syncGitWatcher(): void {
+        const repoPath = this.selected?.path;
+        if (!this.visible || !repoPath) {
+            this.disposeGitWatcher();
+            return;
+        }
+        if (this.watchedRepoPath === repoPath && this.gitWatcher) {
+            return;
+        }
+        this.disposeGitWatcher();
+        const pattern = new vscode.RelativePattern(
+            repoPath,
+            ".git/{index,HEAD,refs/**}"
+        );
+        const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+        const onGitEvent = () => {
+            this.notifyChange(repoPath);
+            this.onExternalChange(repoPath);
+        };
+        watcher.onDidChange(onGitEvent);
+        watcher.onDidCreate(onGitEvent);
+        watcher.onDidDelete(onGitEvent);
+        this.gitWatcher = watcher;
+        this.watchedRepoPath = repoPath;
     }
 
     private async loadSelected(): Promise<void> {

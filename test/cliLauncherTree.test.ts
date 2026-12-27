@@ -195,8 +195,11 @@ vi.mock("../src/cliLauncher/gitStatus", async (importOriginal) => ({
     },
 }));
 
-const { AUTO_REFRESH_INTERVAL_MS, CLILauncherTreeProvider } =
-    await import("../src/cliLauncher/tree");
+const {
+    AUTO_REFRESH_INTERVAL_MS,
+    CLILauncherTreeProvider,
+    REFRESH_DEBOUNCE_MS,
+} = await import("../src/cliLauncher/tree");
 
 function entry(target: string, label?: string): CLIEntry {
     return {
@@ -842,5 +845,77 @@ describe("CLILauncherTreeProvider", () => {
 
         sub.dispose();
         provider.dispose();
+    });
+
+    it("refreshes git status immediately when visible and defers until shown when hidden", async () => {
+        vi.useFakeTimers();
+        const provider = allModeProvider();
+        try {
+            const platformPath = `${HOME}/projects/platform`;
+            gitStatus.set(platformPath, {
+                branch: "master",
+                added: 0,
+                removed: 0,
+                ahead: 0,
+                behind: 0,
+                hasUpstream: true,
+            });
+            const items = await provider.getChildren();
+            const platform = items[1];
+            expect(platform.description).toBe("master↑0↓0");
+            expect(gitReads).toBe(1);
+
+            // While hidden: update git status & notify -> no immediate read.
+            gitStatus.set(platformPath, {
+                branch: "master",
+                added: 3,
+                removed: 1,
+                ahead: 0,
+                behind: 0,
+                hasUpstream: true,
+            });
+            provider.notifyChange(`${platformPath}/src/file.ts`);
+            await vi.advanceTimersByTimeAsync(REFRESH_DEBOUNCE_MS + 50);
+            expect(gitReads).toBe(1);
+
+            // Showing the view triggers the deferred refresh immediately.
+            const changedEvents: unknown[] = [];
+            const sub = provider.onDidChangeTreeData((event) => {
+                changedEvents.push(event);
+            });
+            provider.setVisible(true);
+            expect(changedEvents).toEqual([undefined]);
+
+            // Reload items after full refresh.
+            const refreshed = await provider.getChildren();
+            expect(refreshed[1].description).toBe("master↑0↓0(+3,-1)");
+            const readsAfterShow = gitReads;
+
+            // Unrelated file change is ignored.
+            provider.notifyChange("/completely/different/repo/a.ts");
+            await vi.advanceTimersByTimeAsync(REFRESH_DEBOUNCE_MS + 50);
+            expect(gitReads).toBe(readsAfterShow);
+
+            // While visible: change inside repo updates just that row after debounce.
+            gitStatus.set(platformPath, {
+                branch: "master",
+                added: 5,
+                removed: 2,
+                ahead: 0,
+                behind: 0,
+                hasUpstream: true,
+            });
+            changedEvents.length = 0;
+            provider.notifyChange(`${platformPath}/src/other.ts`);
+            await vi.advanceTimersByTimeAsync(REFRESH_DEBOUNCE_MS + 50);
+            expect(gitReads).toBe(readsAfterShow + 1);
+            expect(refreshed[1].description).toBe("master↑0↓0(+5,-2)");
+            expect(changedEvents).toEqual([[refreshed[1]]]);
+
+            sub.dispose();
+        } finally {
+            provider.dispose();
+            vi.useRealTimers();
+        }
     });
 });

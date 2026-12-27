@@ -28,10 +28,38 @@ vi.mock("vscode", () => {
         ) {}
     }
 
+    const watcherEvents = {
+        onDidChange: [] as Array<() => void>,
+        onDidCreate: [] as Array<() => void>,
+        onDidDelete: [] as Array<() => void>,
+        dispose: vi.fn(),
+    };
+    const createFileSystemWatcher = vi.fn(() => ({
+        onDidChange: (cb: () => void) => {
+            watcherEvents.onDidChange.push(cb);
+            return { dispose: vi.fn() };
+        },
+        onDidCreate: (cb: () => void) => {
+            watcherEvents.onDidCreate.push(cb);
+            return { dispose: vi.fn() };
+        },
+        onDidDelete: (cb: () => void) => {
+            watcherEvents.onDidDelete.push(cb);
+            return { dispose: vi.fn() };
+        },
+        dispose: watcherEvents.dispose,
+    }));
+
     return {
         EventEmitter,
         TreeItem,
         TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
+        RelativePattern: class RelativePattern {
+            constructor(
+                public base: string,
+                public pattern: string
+            ) {}
+        },
         Uri: {
             file: (fsPath: string) => ({
                 scheme: "file",
@@ -39,10 +67,14 @@ vi.mock("vscode", () => {
                 path: fsPath,
             }),
         },
+        workspace: {
+            createFileSystemWatcher,
+        },
         window: {
             showErrorMessage: vi.fn(async () => undefined),
             showWarningMessage: vi.fn(async () => "Discard"),
         },
+        __testWatcherEvents: watcherEvents,
     };
 });
 
@@ -54,6 +86,7 @@ import type { SCMDiffProvider } from "../src/cliLauncher/scmDiff";
 import type { GitSCMRepository } from "../src/cliLauncher/scmRepository";
 import type { GitChange } from "../src/cliLauncher/scmStatus";
 import {
+    CHANGE_REFRESH_DEBOUNCE_MS,
     CHANGE_VIEW_ID,
     CLIChangesTreeProvider,
     SCM_TREE_CONTEXT_VALUES,
@@ -381,5 +414,74 @@ describe("CLIChangesTreeProvider", () => {
             expect.stringContaining("stage failed")
         );
         expect(log).toHaveBeenCalledWith(expect.stringContaining("stage failed"));
+    });
+
+    it("refreshes immediately on change when visible and defers until shown when hidden", async () => {
+        vi.useFakeTimers();
+        const watcherState = (
+            vscode as unknown as {
+                __testWatcherEvents: {
+                    onDidChange: Array<() => void>;
+                    onDidCreate: Array<() => void>;
+                    onDidDelete: Array<() => void>;
+                    dispose: ReturnType<typeof vi.fn>;
+                };
+            }
+        ).__testWatcherEvents;
+        watcherState.onDidChange.length = 0;
+        watcherState.onDidCreate.length = 0;
+        watcherState.onDidDelete.length = 0;
+        watcherState.dispose.mockClear();
+
+        const externalChanges: string[] = [];
+        const localProvider = new CLIChangesTreeProvider(
+            repository,
+            actions,
+            diff,
+            onRepositoryChanged,
+            log,
+            (repoPath) => externalChanges.push(repoPath)
+        );
+        try {
+            vi.mocked(repository.readChanges).mockResolvedValue([]);
+            await localProvider.setSelection([entry("/repo/project")]);
+            expect(repository.readChanges).toHaveBeenCalledTimes(1);
+            // Hidden by default: no watcher created yet.
+            expect(vscode.workspace.createFileSystemWatcher).not.toHaveBeenCalled();
+
+            // Change while hidden: no refresh yet, marked dirty.
+            localProvider.notifyChange("/repo/project/src/a.ts");
+            await vi.advanceTimersByTimeAsync(CHANGE_REFRESH_DEBOUNCE_MS + 50);
+            expect(repository.readChanges).toHaveBeenCalledTimes(1);
+
+            // Showing the view starts watcher and flushes dirty refresh immediately.
+            localProvider.setVisible(true);
+            await Promise.resolve();
+            expect(vscode.workspace.createFileSystemWatcher).toHaveBeenCalledTimes(1);
+            expect(repository.readChanges).toHaveBeenCalledTimes(2);
+
+            // Unrelated file change is ignored.
+            localProvider.notifyChange("/other/repo/file.ts");
+            await vi.advanceTimersByTimeAsync(CHANGE_REFRESH_DEBOUNCE_MS + 50);
+            expect(repository.readChanges).toHaveBeenCalledTimes(2);
+
+            // Change in selected repo while visible refreshes after debounce.
+            localProvider.notifyChange("/repo/project/src/b.ts");
+            await vi.advanceTimersByTimeAsync(CHANGE_REFRESH_DEBOUNCE_MS + 50);
+            expect(repository.readChanges).toHaveBeenCalledTimes(3);
+
+            // .git watcher event triggers both Change refresh and external callback.
+            watcherState.onDidChange[0]?.();
+            await vi.advanceTimersByTimeAsync(CHANGE_REFRESH_DEBOUNCE_MS + 50);
+            expect(repository.readChanges).toHaveBeenCalledTimes(4);
+            expect(externalChanges).toEqual(["/repo/project"]);
+
+            // Hiding disposes watcher.
+            localProvider.setVisible(false);
+            expect(watcherState.dispose).toHaveBeenCalledTimes(1);
+        } finally {
+            localProvider.dispose();
+            vi.useRealTimers();
+        }
     });
 });
