@@ -77,18 +77,6 @@ ${bodyHtml}
 </html>`;
 }
 
-export function renderImageHtml(
-    imageSrc: string,
-    cspSource: string,
-    fileName: string
-): string {
-    return buildPage(
-        cspSource,
-        fileName,
-        `<img class="preview" src="${escapeHtml(imageSrc)}" alt="${escapeHtml(fileName)}" />`
-    );
-}
-
 export function renderVideoHtml(
     videoSrc: string,
     cspSource: string,

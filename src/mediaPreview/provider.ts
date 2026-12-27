@@ -14,14 +14,19 @@ import {
 } from "./cache";
 import {
     renderErrorHtml,
-    renderImageHtml,
     renderLoadingHtml,
     renderVideoHtml,
 } from "./html";
+import {
+    DIRECT_IMAGE_EXTENSIONS,
+    type ImageViewerCommand,
+    renderInteractiveImageHtml,
+} from "./imageViewer";
 import { classifyMp4Playback, probeMedia } from "./probe";
 import { MediaTranscoder, MissingToolError } from "./transcode";
 
 export const MEDIA_PREVIEW_VIEW_TYPE = "superset.mediaPreview";
+export const IMAGE_PREVIEW_VIEW_TYPE = "superset.imagePreview";
 const HEIC_PROFILE = "heic-jpeg-q85";
 const MP4_AUDIO_PROFILE = "mp4-vcopy-mp3-q4";
 const MP4_FULL_PROFILE = "mp4-720p-h264-mp3";
@@ -39,23 +44,31 @@ function isAbortError(err: unknown): boolean {
 }
 
 /**
- * Custom readonly editor for `superset.mediaPreview`.
- * Supports `.heic` (via `sips` / `ffmpeg`) and `.mp4` (direct when compatible,
- * audio-only copy+MP3 when video is H.264/AV1/VP9/VP8 with incompatible audio, or 720p transcode under size cap).
+ * Custom readonly editor for `superset.imagePreview` and `superset.mediaPreview`.
+ * Supports common image formats (interactive zoom/pan/rotate/flip), `.heic`
+ * (via `sips` / `ffmpeg`), and `.mp4` (direct when compatible, audio-only
+ * copy+MP3 when video is H.264/AV1/VP9/VP8 with incompatible audio, or 720p
+ * transcode under size cap).
  */
 export class MediaPreviewProvider
     implements vscode.CustomReadonlyEditorProvider, vscode.Disposable
 {
     private readonly transcoder = new MediaTranscoder();
     private readonly openPanels = new Set<vscode.WebviewPanel>();
+    private readonly imagePanels = new Set<vscode.WebviewPanel>();
     private readonly activeControllers = new Set<AbortController>();
     private readonly disposables: vscode.Disposable[] = [];
+    private activeImagePanel: vscode.WebviewPanel | undefined;
 
     constructor(
         private readonly log: (message: string) => void,
         public readonly cacheDir: string = DEFAULT_MEDIA_CACHE_DIR
     ) {
         this.disposables.push(
+            vscode.window.registerCustomEditorProvider(
+                IMAGE_PREVIEW_VIEW_TYPE,
+                this
+            ),
             vscode.window.registerCustomEditorProvider(
                 MEDIA_PREVIEW_VIEW_TYPE,
                 this
@@ -65,6 +78,15 @@ export class MediaPreviewProvider
 
     get openPreviewCount(): number {
         return this.openPanels.size;
+    }
+
+    postToActiveImage(type: ImageViewerCommand): boolean {
+        const panel = this.activeImagePanel;
+        if (!panel) {
+            return false;
+        }
+        void panel.webview.postMessage({ type });
+        return true;
     }
 
     openCustomDocument(uri: vscode.Uri): vscode.CustomDocument {
@@ -99,13 +121,34 @@ export class MediaPreviewProvider
         const cancelSub = token.onCancellationRequested(() => {
             controller.abort();
         });
+        const viewStateSub = panel.onDidChangeViewState((event) => {
+            if (event.webviewPanel.active && this.imagePanels.has(panel)) {
+                this.activeImagePanel = panel;
+            } else if (this.activeImagePanel === panel && !event.webviewPanel.active) {
+                this.activeImagePanel = undefined;
+            }
+        });
         panel.onDidDispose(() => {
             cancelSub.dispose();
+            viewStateSub.dispose();
+            this.imagePanels.delete(panel);
+            if (this.activeImagePanel === panel) {
+                this.activeImagePanel = undefined;
+            }
             cleanup();
         });
 
+        const isImage =
+            ext === ".heic" || DIRECT_IMAGE_EXTENSIONS.has(ext);
+        if (isImage) {
+            this.imagePanels.add(panel);
+            if (panel.active) {
+                this.activeImagePanel = panel;
+            }
+        }
+
         webview.options = {
-            enableScripts: false,
+            enableScripts: isImage,
             localResourceRoots: [
                 vscode.Uri.file(this.cacheDir),
                 vscode.Uri.file(path.dirname(srcPath)),
@@ -127,6 +170,16 @@ export class MediaPreviewProvider
                     "File exceeds preview limit",
                     `${fileName} (${formatMegabytes(stat.size)}) exceeds the ${formatMegabytes(MAX_SOURCE_BYTES)} limit. Open it with the system viewer instead.`,
                     webview.cspSource
+                );
+                return;
+            }
+
+            if (DIRECT_IMAGE_EXTENSIONS.has(ext)) {
+                const src = webview.asWebviewUri(vscode.Uri.file(srcPath));
+                webview.html = renderInteractiveImageHtml(
+                    src.toString(),
+                    webview.cspSource,
+                    fileName
                 );
                 return;
             }
@@ -197,7 +250,7 @@ export class MediaPreviewProvider
                 const src = webview.asWebviewUri(
                     vscode.Uri.file(cachedJpegPath)
                 );
-                webview.html = renderImageHtml(
+                webview.html = renderInteractiveImageHtml(
                     src.toString(),
                     webview.cspSource,
                     fileName
@@ -218,7 +271,7 @@ export class MediaPreviewProvider
             return;
         }
         const src = webview.asWebviewUri(vscode.Uri.file(cachedJpegPath));
-        webview.html = renderImageHtml(
+        webview.html = renderInteractiveImageHtml(
             src.toString(),
             webview.cspSource,
             fileName
@@ -349,6 +402,8 @@ export class MediaPreviewProvider
         }
         this.activeControllers.clear();
         this.openPanels.clear();
+        this.imagePanels.clear();
+        this.activeImagePanel = undefined;
         for (const d of this.disposables) {
             d.dispose();
         }

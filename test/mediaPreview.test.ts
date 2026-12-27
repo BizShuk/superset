@@ -10,10 +10,13 @@ import {
 } from "../src/mediaPreview/cache";
 import {
     renderErrorHtml,
-    renderImageHtml,
     renderLoadingHtml,
     renderVideoHtml,
 } from "../src/mediaPreview/html";
+import {
+    DIRECT_IMAGE_EXTENSIONS,
+    renderInteractiveImageHtml,
+} from "../src/mediaPreview/imageViewer";
 import {
     classifyMp4Playback,
     parseProbeJson,
@@ -331,7 +334,8 @@ describe("mediaPreview MediaTranscoder", () => {
     it("cleans tmp file and fails when output is empty", async () => {
         const execFileFn: ExecFileFn = async (_file, args) => {
             const outIdx = args.indexOf("--out");
-            await fs.writeFile(args[outIdx + 1], Buffer.alloc(0));
+            const target = outIdx >= 0 ? args[outIdx + 1] : args[args.length - 1];
+            await fs.writeFile(target, Buffer.alloc(0));
             return {};
         };
 
@@ -361,7 +365,8 @@ describe("mediaPreview MediaTranscoder", () => {
             });
             await gate;
             const outIdx = args.indexOf("--out");
-            await fs.writeFile(args[outIdx + 1], Buffer.from("shared"));
+            const target = outIdx >= 0 ? args[outIdx + 1] : args[args.length - 1];
+            await fs.writeFile(target, Buffer.from("shared"));
             return {};
         };
 
@@ -400,7 +405,8 @@ describe("mediaPreview MediaTranscoder", () => {
             await new Promise((r) => setTimeout(r, 20));
             current -= 1;
             const outIdx = args.indexOf("--out");
-            await fs.writeFile(args[outIdx + 1], Buffer.from("ok"));
+            const target = outIdx >= 0 ? args[outIdx + 1] : args[args.length - 1];
+            await fs.writeFile(target, Buffer.from("ok"));
             return {};
         });
 
@@ -423,23 +429,15 @@ describe("mediaPreview MediaTranscoder", () => {
 
 describe("mediaPreview html", () => {
     it("escapes user strings and sets strict CSP with media-src and no scripts", () => {
-        const imgHtml = renderImageHtml(
-            "vscode-resource://x/a.jpg",
-            "vscode-webview://origin",
-            `photo"<script>.heic`
-        );
-        expect(imgHtml).toContain("default-src 'none'");
-        expect(imgHtml).toContain("img-src vscode-webview://origin data:");
-        expect(imgHtml).toContain("media-src vscode-webview://origin;");
-        expect(imgHtml).not.toContain("<script>.heic");
-        expect(imgHtml).toContain("photo&quot;&lt;script&gt;.heic");
-
         const videoHtml = renderVideoHtml(
             "vscode-resource://x/a.mp4",
             "vscode-webview://origin",
             "clip.mp4",
             "Audio <aac> -> mp3"
         );
+        expect(videoHtml).toContain("default-src 'none'");
+        expect(videoHtml).toContain("img-src vscode-webview://origin data:");
+        expect(videoHtml).toContain("media-src vscode-webview://origin;");
         expect(videoHtml).toContain("<video class=\"preview\" controls preload=\"metadata\" src=\"vscode-resource://x/a.mp4\"></video>");
         expect(videoHtml).toContain("Audio &lt;aac&gt; -&gt; mp3");
 
@@ -458,5 +456,31 @@ describe("mediaPreview html", () => {
         );
         expect(errHtml).toContain("Fail &lt;1&gt;");
         expect(errHtml).toContain("err &amp; msg");
+    });
+
+    it("renders interactive image viewer with nonce CSP, zoom, pan, rotateRight, and flipHorizontal", () => {
+        expect(DIRECT_IMAGE_EXTENSIONS.has(".jpg")).toBe(true);
+        expect(DIRECT_IMAGE_EXTENSIONS.has(".jpeg")).toBe(true);
+        expect(DIRECT_IMAGE_EXTENSIONS.has(".png")).toBe(true);
+        expect(DIRECT_IMAGE_EXTENSIONS.has(".webp")).toBe(true);
+        expect(DIRECT_IMAGE_EXTENSIONS.has(".heic")).toBe(false);
+
+        const html = renderInteractiveImageHtml(
+            "vscode-resource://x/a.jpg",
+            "vscode-webview://origin",
+            `photo"<script>.jpg`,
+            "testnonce123"
+        );
+        expect(html).toContain("default-src 'none'");
+        expect(html).toContain("img-src vscode-webview://origin data:");
+        expect(html).toContain("script-src 'nonce-testnonce123';");
+        expect(html).toContain(`<script nonce="testnonce123">`);
+        expect(html).not.toContain("<script>.jpg");
+        expect(html).toContain("photo&quot;&lt;script&gt;.jpg");
+        expect(html).toContain("rotateRight");
+        expect(html).toContain("flipHorizontal");
+        expect(html).toContain("wheel");
+        expect(html).toContain("pointerdown");
+        expect(html).toContain(`e.ctrlKey && !e.metaKey && !e.altKey && e.key === "0"`);
     });
 });

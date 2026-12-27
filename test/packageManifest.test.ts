@@ -736,10 +736,23 @@ describe("Editor Layout removal", () => {
         ).toEqual([]);
     });
 
-    it("opens only generated Mermaid files in Markdown Preview by default", () => {
+    it("opens generated Mermaid files in Markdown Preview and images in Superset Image Preview by default", () => {
         expect(manifest.contributes.configurationDefaults).toEqual({
             "workbench.editorAssociations": {
                 "superset-mermaid-*.md": "vscode.markdown.preview.editor",
+                "*.jpg": "superset.imagePreview",
+                "*.jpeg": "superset.imagePreview",
+                "*.jpe": "superset.imagePreview",
+                "*.jfif": "superset.imagePreview",
+                "*.png": "superset.imagePreview",
+                "*.gif": "superset.imagePreview",
+                "*.webp": "superset.imagePreview",
+                "*.bmp": "superset.imagePreview",
+                "*.ico": "superset.imagePreview",
+                "*.avif": "superset.imagePreview",
+                "*.tif": "superset.imagePreview",
+                "*.tiff": "superset.imagePreview",
+                "*.heic": "superset.imagePreview",
             },
         });
     });

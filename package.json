@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.104.4",
+    "version": "0.105.1",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -45,12 +45,26 @@
         "onStartupFinished",
         "onCustomEditor:superset.todoPreviewEditor",
         "onCustomEditor:superset.htmlPreview",
+        "onCustomEditor:superset.imagePreview",
         "onCustomEditor:superset.mediaPreview"
     ],
     "contributes": {
         "configurationDefaults": {
             "workbench.editorAssociations": {
-                "superset-mermaid-*.md": "vscode.markdown.preview.editor"
+                "superset-mermaid-*.md": "vscode.markdown.preview.editor",
+                "*.jpg": "superset.imagePreview",
+                "*.jpeg": "superset.imagePreview",
+                "*.jpe": "superset.imagePreview",
+                "*.jfif": "superset.imagePreview",
+                "*.png": "superset.imagePreview",
+                "*.gif": "superset.imagePreview",
+                "*.webp": "superset.imagePreview",
+                "*.bmp": "superset.imagePreview",
+                "*.ico": "superset.imagePreview",
+                "*.avif": "superset.imagePreview",
+                "*.tif": "superset.imagePreview",
+                "*.tiff": "superset.imagePreview",
+                "*.heic": "superset.imagePreview"
             }
         },
         "configuration": [
@@ -728,6 +742,16 @@
                 "title": "Superset: Go to HTML Checkbox"
             },
             {
+                "command": "superset.mediaPreviewRotateRight",
+                "title": "Superset: Rotate Image Right 90°",
+                "icon": "$(refresh)"
+            },
+            {
+                "command": "superset.mediaPreviewFlipHorizontal",
+                "title": "Superset: Flip Image Horizontally",
+                "icon": "$(arrow-swap)"
+            },
+            {
                 "command": "superset.npmScriptsRefresh",
                 "title": "Superset: Refresh NPM Scripts",
                 "icon": "$(refresh)"
@@ -1305,6 +1329,16 @@
                     "command": "superset.htmlShowPreviewSecuritySelector",
                     "when": "activeCustomEditorId == superset.htmlPreview",
                     "group": "1_html"
+                },
+                {
+                    "command": "superset.mediaPreviewRotateRight",
+                    "when": "activeCustomEditorId == superset.imagePreview",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "superset.mediaPreviewFlipHorizontal",
+                    "when": "activeCustomEditorId == superset.imagePreview",
+                    "group": "navigation@2"
                 }
             ],
             "editor/title/context": [
@@ -1457,12 +1491,55 @@
                 "priority": "option"
             },
             {
+                "viewType": "superset.imagePreview",
+                "displayName": "Superset Image Preview",
+                "selector": [
+                    {
+                        "filenamePattern": "*.jpg"
+                    },
+                    {
+                        "filenamePattern": "*.jpeg"
+                    },
+                    {
+                        "filenamePattern": "*.jpe"
+                    },
+                    {
+                        "filenamePattern": "*.jfif"
+                    },
+                    {
+                        "filenamePattern": "*.png"
+                    },
+                    {
+                        "filenamePattern": "*.gif"
+                    },
+                    {
+                        "filenamePattern": "*.webp"
+                    },
+                    {
+                        "filenamePattern": "*.bmp"
+                    },
+                    {
+                        "filenamePattern": "*.ico"
+                    },
+                    {
+                        "filenamePattern": "*.avif"
+                    },
+                    {
+                        "filenamePattern": "*.tif"
+                    },
+                    {
+                        "filenamePattern": "*.tiff"
+                    },
+                    {
+                        "filenamePattern": "*.heic"
+                    }
+                ],
+                "priority": "default"
+            },
+            {
                 "viewType": "superset.mediaPreview",
                 "displayName": "Superset Media Preview",
                 "selector": [
-                    {
-                        "filenamePattern": "*.heic"
-                    },
                     {
                         "filenamePattern": "*.mp4"
                     }
