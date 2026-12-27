@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.105.1",
+    "version": "0.105.4",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -783,11 +783,6 @@
                     "id": "superset",
                     "title": "SuperSet (⌃⌘S)",
                     "icon": "pkg/resources/icon.png"
-                },
-                {
-                    "id": "npmScripts",
-                    "title": "NPM Scripts",
-                    "icon": "pkg/resources/npm-scripts.svg"
                 }
             ],
             "secondarySidebar": [
@@ -835,13 +830,12 @@
                     "contextualTitle": "SuperSet",
                     "visibility": "collapsed",
                     "initialSize": 3
-                }
-            ],
-            "npmScripts": [
+                },
                 {
                     "id": "superset.npmScripts",
                     "name": "NPM Scripts",
-                    "contextualTitle": "NPM Scripts"
+                    "contextualTitle": "SuperSet",
+                    "visibility": "collapsed"
                 }
             ],
             "todoPreview": [

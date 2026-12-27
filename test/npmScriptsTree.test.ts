@@ -54,7 +54,7 @@ describe("NpmScriptsTreeProvider", () => {
         );
     });
 
-    it("renders single-view scripts, collapses parent/child scripts by default, and triggers only via play button", async () => {
+    it("renders single-view scripts, expands parent/child scripts by default, and triggers only via play button", async () => {
         const root = await mkdtemp(path.join(tmpdir(), "npm-scripts-tree-"));
         tempDirs.push(root);
         await mkdir(path.join(root, "sub"), { recursive: true });
@@ -122,7 +122,7 @@ describe("NpmScriptsTreeProvider", () => {
         );
 
         const testItem = provider.getTreeItem(roots[1]);
-        expect(testItem.collapsibleState).toBe(1);
+        expect(testItem.collapsibleState).toBe(2);
         expect(testItem.command).toBeUndefined();
         const testChildren = await provider.getChildren(roots[1]);
         expect(testChildren.map((n) => n.script.name)).toEqual(["test:watch"]);

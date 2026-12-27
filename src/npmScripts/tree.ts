@@ -1,5 +1,5 @@
 // NPM Scripts Tree:單層視圖,若存在同名父 script (例如 `test` 與 `test:watch`),
-// 子 script 收納在父 script 底下並預設摺疊,點擊展開。
+// 子 script 收納在父 script 底下並預設展開。
 
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -171,7 +171,7 @@ export class NpmScriptsTreeProvider
         const item = new vscode.TreeItem(
             node.script.name,
             node.children.length > 0
-                ? vscode.TreeItemCollapsibleState.Collapsed
+                ? vscode.TreeItemCollapsibleState.Expanded
                 : vscode.TreeItemCollapsibleState.None
         );
         item.id = `script:${node.key}`;

@@ -85,7 +85,7 @@ describe("Removed Overall panel", () => {
             manifest.contributes.viewsContainers.activitybar.map(
                 (c: { id: string }) => c.id
             )
-        ).toEqual(["superset", "npmScripts"]);
+        ).toEqual(["superset"]);
     });
 
     it("declares no superset.projectsTodo* command or menu entry", () => {
@@ -180,14 +180,14 @@ describe("Superset view layout manifest contributions", () => {
                 visibility: "collapsed",
                 initialSize: 3,
             },
-        ]);
-        expect(manifest.contributes.views.npmScripts).toEqual([
             {
                 id: "superset.npmScripts",
                 name: "NPM Scripts",
-                contextualTitle: "NPM Scripts",
+                contextualTitle: "SuperSet",
+                visibility: "collapsed",
             },
         ]);
+        expect(manifest.contributes.views.npmScripts).toBeUndefined();
     });
 
     it("binds ctrl+cmd+s on macOS to focus the Superset view", () => {
