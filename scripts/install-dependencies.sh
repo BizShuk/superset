@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Install the terminal preview tools into ~/.local (macOS arm64):
+# Install the terminal preview tools (macOS arm64); magick comes from Homebrew,
+# the others go into ~/.local:
 #   kitten         show images in Ghostty
 #   mermaid-ascii  render Mermaid as text in any terminal
 #   mmdc           render Mermaid to PNG / SVG / PDF with the installed Google Chrome
+#   magick         show images as sixel in the VS Code integrated terminal
 set -euo pipefail
 
 KITTY_VERSION="0.51.1"
@@ -22,6 +24,15 @@ fi
 if [[ ! -x "$CHROME" ]]; then
     echo "mmdc needs Google Chrome: $CHROME not found" >&2
     exit 1
+fi
+
+# An existing magick is kept: reinstalling would upgrade shared Homebrew libraries.
+if ! command -v magick >/dev/null; then
+    if ! command -v brew >/dev/null; then
+        echo "magick needs Homebrew: brew not found" >&2
+        exit 1
+    fi
+    brew install imagemagick
 fi
 
 tmp_dir="$(mktemp -d)"
@@ -57,3 +68,4 @@ install -m 755 "$tmp_dir/mmdc" "$bin_dir/mmdc"
 "$bin_dir/kitten" --version
 echo "mermaid-ascii $MERMAID_ASCII_VERSION"
 echo "mmdc $("$bin_dir/mmdc" --version)"
+magick -version | head -n 1
