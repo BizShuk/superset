@@ -6,9 +6,9 @@ import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { registerViewVisibility } from "../plugin/viewVisibility";
 import { DEFAULT_MAX_AGE_DAYS } from "./agentSources";
-import { renderSessionMarkdown } from "./markdown";
 import { ensureMarkdownDocument } from "./openSummary";
 import { SessionStore } from "./store";
+import { summarizeSessionWithCli } from "./summarize";
 import {
     SESSION_DOC_SCHEME,
     sessionDocUri,
@@ -18,6 +18,8 @@ import {
 } from "./sessionsTreeProvider";
 
 const VIEW_ID = "superset.sessions";
+const GROUP_MODE_CONTEXT_KEY = "superset.sessions.groupMode";
+const SORT_MODE_CONTEXT_KEY = "superset.sessions.sortMode";
 
 function readMaxAgeDays(): number {
     const raw = vscode.workspace
@@ -49,16 +51,18 @@ export function register(ctx: PluginContext): void {
     const docChange = new vscode.EventEmitter<vscode.Uri>();
     const docProvider: vscode.TextDocumentContentProvider = {
         onDidChange: docChange.event,
-        provideTextDocumentContent(uri) {
+        async provideTextDocumentContent(uri) {
             const filePath = sessionPathFromDocUri(uri);
             if (!filePath) {
                 return "# Session 已不存在\n\n檔案已被刪除或移動。";
             }
-            const record = sessionStore.readSession(filePath);
-            if (!record) {
-                return "# Session 已不存在\n\n檔案已被刪除或移動。";
+            try {
+                return await summarizeSessionWithCli(filePath);
+            } catch (err) {
+                ctx.log(`sessions: summarize failed: ${err}`);
+                const msg = err instanceof Error ? err.message : String(err);
+                return `# 無法產生 Session Summary\n\n\`\`\`text\n${msg}\n\`\`\`\n`;
             }
-            return renderSessionMarkdown(record);
         },
     };
     const docRegistration = vscode.workspace.registerTextDocumentContentProvider(
@@ -79,8 +83,48 @@ export function register(ctx: PluginContext): void {
         }
     });
 
+    const syncViewContext = () => {
+        void vscode.commands.executeCommand(
+            "setContext",
+            GROUP_MODE_CONTEXT_KEY,
+            provider.getGroupMode()
+        );
+        void vscode.commands.executeCommand(
+            "setContext",
+            SORT_MODE_CONTEXT_KEY,
+            provider.getSortMode()
+        );
+    };
+    syncViewContext();
+
     const commands: vscode.Disposable[] = [
         vscode.commands.registerCommand("superset.sessionsRefresh", refreshAll),
+
+        vscode.commands.registerCommand("superset.sessionsGroupByNone", () => {
+            provider.setGroupMode("none");
+            syncViewContext();
+        }),
+
+        vscode.commands.registerCommand("superset.sessionsGroupByDate", () => {
+            provider.setGroupMode("date");
+            syncViewContext();
+        }),
+
+        vscode.commands.registerCommand(
+            "superset.sessionsSortByStarted",
+            () => {
+                provider.setSortMode("started");
+                syncViewContext();
+            }
+        ),
+
+        vscode.commands.registerCommand(
+            "superset.sessionsSortByLastActive",
+            () => {
+                provider.setSortMode("lastActive");
+                syncViewContext();
+            }
+        ),
 
         vscode.commands.registerCommand(
             "superset.sessionsOpenSummary",

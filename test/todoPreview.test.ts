@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
     wrapSections,
-    isTodoDoc,
     type TokenLike,
     type TokenFactory,
 } from "../src/todoPreview/sectionWrap";
@@ -36,22 +35,13 @@ function htmlOf(tokens: TokenLike[]): string {
         .join("");
 }
 
-describe("isTodoDoc", () => {
-    it("is true when the first heading is a top-level # TODO", () => {
-        expect(isTodoDoc(heading("h1", "TODO"))).toBe(true);
-    });
-
-    it("is false for a non-TODO first heading", () => {
-        expect(isTodoDoc(heading("h1", "README"))).toBe(false);
-        expect(isTodoDoc(heading("h2", "TODO"))).toBe(false);
-        expect(isTodoDoc([para("no headings here")])).toBe(false);
-    });
-});
-
 describe("wrapSections", () => {
-    it("passes non-TODO docs through untouched", () => {
+    it("wraps non-TODO docs using the exact same structure", () => {
         const tokens = [...heading("h1", "README"), para("body")];
-        expect(wrapSections(tokens, make)).toBe(tokens);
+        const html = htmlOf(wrapSections(tokens, make));
+        expect(html).toContain('<div class="todo-preview">');
+        expect(html).toContain('<div class="filter-bar">');
+        expect(html).toContain('<section class="sec" data-title="README">');
     });
 
     it("wraps the whole doc in a .todo-preview container with a filter bar", () => {

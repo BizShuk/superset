@@ -1,11 +1,15 @@
 // `git diff --numstat` 的解析與 description 格式化。純字串進出,
 // 不 spawn 任何行程。
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
     formatGitFolderStatus,
+    isGitFolderUnsynced,
+    matchesSyncFilter,
+    nextSyncFilterMode,
     parseAheadBehind,
     parseNumstat,
+    runGitFolderSync,
     type GitFolderStatus,
 } from "../src/cliLauncher/gitStatus";
 
@@ -126,5 +130,102 @@ describe("formatGitFolderStatus", () => {
         expect(
             formatGitFolderStatus(status({ branch: "", added: 5, removed: 5 }))
         ).toBe("");
+    });
+});
+
+describe("runGitFolderSync", () => {
+    it("runs git pull in the repository folder and returns combined output", async () => {
+        const execGit = vi.fn().mockResolvedValue({
+            stdout: "Already up to date.\n",
+            stderr: "",
+        });
+
+        const output = await runGitFolderSync("/opt/repo", "pull", {
+            hasGitMarker: async () => true,
+            execGit,
+        });
+
+        expect(execGit).toHaveBeenCalledWith("/opt/repo", ["pull"], 60_000);
+        expect(output).toBe("Already up to date.");
+    });
+
+    it("runs git push in the repository folder", async () => {
+        const execGit = vi.fn().mockResolvedValue({
+            stdout: "",
+            stderr: "Everything up-to-date\n",
+        });
+
+        const output = await runGitFolderSync("/opt/repo", "push", {
+            hasGitMarker: async () => true,
+            execGit,
+        });
+
+        expect(execGit).toHaveBeenCalledWith("/opt/repo", ["push"], 60_000);
+        expect(output).toBe("Everything up-to-date");
+    });
+
+    it("rejects folders without their own .git marker without invoking git", async () => {
+        const execGit = vi.fn();
+
+        await expect(
+            runGitFolderSync("/opt/category", "pull", {
+                hasGitMarker: async () => false,
+                execGit,
+            })
+        ).rejects.toThrow("此資料夾不是 Git repository");
+        expect(execGit).not.toHaveBeenCalled();
+    });
+
+    it("surfaces stderr details when git fails", async () => {
+        const execGit = vi.fn().mockRejectedValue({
+            stderr: "fatal: No configured push destination.\n",
+            message: "Command failed",
+        });
+
+        await expect(
+            runGitFolderSync("/opt/repo", "push", {
+                hasGitMarker: async () => true,
+                execGit,
+            })
+        ).rejects.toThrow("fatal: No configured push destination.");
+    });
+});
+
+describe("sync filter helpers", () => {
+    it("cycles all -> synced -> unsynced -> all", () => {
+        expect(nextSyncFilterMode("all")).toBe("synced");
+        expect(nextSyncFilterMode("synced")).toBe("unsynced");
+        expect(nextSyncFilterMode("unsynced")).toBe("all");
+    });
+
+    it("classifies clean upstream-synced repos as synced", () => {
+        const clean = status({ hasUncommitted: false });
+        expect(isGitFolderUnsynced(clean)).toBe(false);
+        expect(matchesSyncFilter(clean, "synced")).toBe(true);
+        expect(matchesSyncFilter(clean, "unsynced")).toBe(false);
+        expect(matchesSyncFilter(clean, "all")).toBe(true);
+    });
+
+    it("classifies behind, ahead, no-upstream, diff lines, and uncommitted repos as unsynced", () => {
+        const cases: Array<Partial<GitFolderStatus>> = [
+            { behind: 1 },
+            { ahead: 2 },
+            { hasUpstream: false },
+            { added: 3 },
+            { removed: 1 },
+            { hasUncommitted: true },
+        ];
+        for (const partial of cases) {
+            const s = status(partial);
+            expect(isGitFolderUnsynced(s)).toBe(true);
+            expect(matchesSyncFilter(s, "unsynced")).toBe(true);
+            expect(matchesSyncFilter(s, "synced")).toBe(false);
+        }
+    });
+
+    it("excludes non-git entries when filtering by synced or unsynced", () => {
+        expect(matchesSyncFilter(undefined, "all")).toBe(true);
+        expect(matchesSyncFilter(undefined, "synced")).toBe(false);
+        expect(matchesSyncFilter(undefined, "unsynced")).toBe(false);
     });
 });

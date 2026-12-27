@@ -8,6 +8,7 @@ export interface TodoPanelHtmlOptions {
     readonly cspSource: string;
     readonly nonce: string;
     readonly styleUris: readonly string[];
+    readonly scriptUris?: readonly string[];
     /** Identifies the shown file so fold/scroll state never leaks across files. */
     readonly file: string;
     /** Filter state, owned by the host because its buttons are in the View Title. */
@@ -28,7 +29,7 @@ export interface TodoPanelFilters {
 // rest are file links the host has to resolve against the README.todo folder.
 const NAV_SELECTOR = ".todo-preview .sec-head, .todo-preview li, .todo-preview details:not(.plan-brief) > summary";
 const PANEL_SCRIPT = `
-const TASK_CHECKBOX_SELECTOR = 'input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox)';
+const TASK_CHECKBOX_SELECTOR = 'input[type="checkbox"]:not(.fold-tgl):not(.sec-tgl):not(.fbox):not(.md-nav-tgl)';
 const api = acquireVsCodeApi();
 const file = document.body.dataset.file;
 const boxes = [...document.querySelectorAll(".sec-tgl, .fold-tgl")];
@@ -1114,7 +1115,21 @@ document.addEventListener("click", (event) => {
     }
     const link = event.target.closest("a[href]");
     const href = link && link.getAttribute("href");
-    if (!href || /^(#|https?:|mailto:)/i.test(href)) return;
+    if (href && href.startsWith("#")) {
+        const targetAnchor = document.getElementById(href.slice(1));
+        if (targetAnchor) {
+            let sec = targetAnchor.closest(".sec");
+            while (sec) {
+                const tgl = sec.querySelector(":scope > .sec-tgl");
+                if (tgl) tgl.checked = false;
+                sec = sec.parentElement && sec.parentElement.closest(".sec");
+            }
+            const foldAll = document.getElementById("fold-all");
+            if (foldAll && foldAll.checked) foldAll.checked = false;
+        }
+        return;
+    }
+    if (!href || /^(https?:|mailto:)/i.test(href)) return;
     event.preventDefault();
     api.postMessage({ type: "openLink", href });
 });
@@ -1145,9 +1160,21 @@ export function rewriteImageSrcs(
 }
 
 export function buildTodoPanelHtml(options: TodoPanelHtmlOptions): string {
-    const { body, cspSource, nonce, styleUris, file, filters, refocus } = options;
+    const {
+        body,
+        cspSource,
+        nonce,
+        styleUris,
+        scriptUris = [],
+        file,
+        filters,
+        refocus,
+    } = options;
     const styles = styleUris
         .map((uri) => `<link rel="stylesheet" href="${escapeAttribute(uri)}">`)
+        .join("\n");
+    const scripts = scriptUris
+        .map((uri) => `<script nonce="${nonce}" src="${escapeAttribute(uri)}"></script>`)
         .join("\n");
     return `<!DOCTYPE html>
 <html>
@@ -1158,6 +1185,7 @@ ${styles}
 </head>
 <body class="todo-panel" tabindex="-1" data-file="${escapeAttribute(file)}" data-filters="${escapeAttribute(JSON.stringify(filters))}"${refocus ? ' data-refocus="true"' : ""}>
 ${body}
+${scripts}
 <script nonce="${nonce}">${PANEL_SCRIPT}</script>
 </body>
 </html>`;

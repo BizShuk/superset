@@ -3,8 +3,8 @@
 // terminal 有可能被重用 (cwd 已經飄走),所以每次送出的命令都自帶 `cd`,
 // 不倚賴 terminal 建立當下的 cwd。這裡全部是純字串運算,可直接單元測試。
 
-/** 側邊面板每一列固定提供的三顆 agent 按鈕。 */
-export const AGENT_IDS = ["claude", "codex", "grok"] as const;
+/** 側邊面板每一列固定提供的兩顆 agent 按鈕。 */
+export const AGENT_IDS = ["claude", "agy"] as const;
 
 export type AgentId = (typeof AGENT_IDS)[number];
 
@@ -16,8 +16,7 @@ export type AgentCommands = Record<AgentId, string>;
  */
 export const DEFAULT_AGENT_COMMANDS: AgentCommands = {
     claude: "claude",
-    codex: "codex",
-    grok: "grok",
+    agy: "agy",
 };
 
 /** 只接受字串且非空白的覆寫值,其餘一律 fallback 回預設命令。 */

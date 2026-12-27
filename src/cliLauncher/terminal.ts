@@ -1,7 +1,7 @@
 // 依項目開啟／重用 terminal 並送出命令。
 //
 // 重用候選依 (path, agent) 分組,只選最近建立且「閒置」的 terminal —— agent
-// (claude / codex / grok) 還在跑 TUI 時送命令只會把文字打進 TUI 的 stdin,看起來
+// (claude / agy) 還在跑 TUI 時送命令只會把文字打進 TUI 的 stdin,看起來
 // 就是「按了沒反應」。全部 busy 時保留每筆舊 record 並開新 terminal；使用者關閉
 // terminal 後由 onDidCloseTerminal 清掉精確 record。
 //
@@ -86,7 +86,7 @@ function findOrCreateTerminal(
         log(`terminal: creating "${name}" cwd=${entry.path} location=editor`);
     }
     // `location: {viewColumn}` 讓 terminal 開在 editor area 成為一個分頁,而不是
-    // 底部 panel。CLI (claude / codex / grok) 是全螢幕 TUI,吃得下編輯區的高度;
+    // 底部 panel。CLI (claude / agy) 是全螢幕 TUI,吃得下編輯區的高度;
     // 多選啟動時每個項目也各自是一個分頁,比擠在 panel 裡好切換。
     const terminal = createTerminal(name, entry.path, {
         location: { viewColumn: vscode.ViewColumn.Active },

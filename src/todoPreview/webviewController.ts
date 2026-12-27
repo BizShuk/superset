@@ -1,0 +1,679 @@
+// Shared rendering and message-handling logic for both the Secondary Side Bar
+// `TODO Preview` WebviewView and the `README.todo` Custom Editor WebviewPanel.
+
+import { randomBytes } from "crypto";
+import { readFile, writeFile } from "fs/promises";
+import * as path from "path";
+import * as vscode from "vscode";
+import type { PluginContext } from "../plugin";
+import { resolveTodoLink } from "../todoEngine/linkUtils";
+import { listH2Sections, moveTaskBlockToH2 } from "./moveTask";
+import {
+    buildTodoPanelHtml,
+    rewriteImageSrcs,
+    type TodoPanelFilters,
+} from "./panelHtml";
+import { expandPlanLinksInHtml, resolvePlanRelativePath } from "./planBrief";
+import { cycleTaskPriorityInMarkdown } from "./priorityCycle";
+import { extractTaskCopyTextFromMarkdown } from "./taskCopy";
+import { toggleTaskDoneInMarkdown } from "./taskDone";
+import {
+    extractTaskEditTextFromMarkdown,
+    updateTaskTextInMarkdown,
+} from "./taskEdit";
+import { removeTaskBlockInMarkdown } from "./taskRemove";
+import { cycleTaskTypeInMarkdown } from "./typeCycle";
+
+export const EMPTY_TODO_BODY = "<p>No README.todo in this workspace.</p>";
+export const TODO_STYLE_FILES = [
+    "markdown-preview.css",
+    "tree.css",
+    "todo-preview.css",
+    "md-nav.css",
+    "todo-panel.css",
+] as const;
+export const TODO_SCRIPT_FILES = ["md-nav.js"] as const;
+
+export interface TodoEditRange {
+    lineIndex: number;
+    startCol: number;
+    endCol: number;
+    text: string;
+}
+
+/** Prefer the open document so unsaved edits show up. */
+export async function readTodo(file: string): Promise<string> {
+    const open = vscode.workspace.textDocuments.find(
+        (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
+    );
+    return open ? open.getText() : await readFile(file, "utf8");
+}
+
+/** Persist an edit via WorkspaceEdit when the file is open, otherwise write directly. */
+export async function persistTodoEdit(
+    file: string,
+    updated: string,
+    range?: TodoEditRange
+): Promise<boolean> {
+    const openDoc = vscode.workspace.textDocuments.find(
+        (doc) => doc.uri.scheme === "file" && doc.uri.fsPath === file
+    );
+    if (!openDoc) {
+        await writeFile(file, updated, "utf8");
+        return true;
+    }
+    const edit = new vscode.WorkspaceEdit();
+    if (range) {
+        edit.replace(
+            openDoc.uri,
+            new vscode.Range(
+                range.lineIndex,
+                range.startCol,
+                range.lineIndex,
+                range.endCol
+            ),
+            range.text
+        );
+    } else {
+        const fullRange = new vscode.Range(
+            openDoc.positionAt(0),
+            openDoc.positionAt(openDoc.getText().length)
+        );
+        edit.replace(openDoc.uri, fullRange, updated);
+    }
+    const applied = await vscode.workspace.applyEdit(edit);
+    if (applied) {
+        await openDoc.save();
+    }
+    return applied;
+}
+
+export interface RenderTodoWebviewParams {
+    readonly webview: vscode.Webview;
+    readonly ctx: PluginContext;
+    readonly file: string | undefined;
+    readonly body: string;
+    readonly filters: TodoPanelFilters;
+    readonly refocus: boolean;
+}
+
+/** Apply resource roots, rewrite image URIs, expand plan links, and build final HTML. */
+export async function renderTodoWebviewHtml({
+    webview,
+    ctx,
+    file,
+    body,
+    filters,
+    refocus,
+}: RenderTodoWebviewParams): Promise<string> {
+    const stylesUri = vscode.Uri.joinPath(ctx.extensionUri, "styles");
+    const mediaUri = vscode.Uri.joinPath(ctx.extensionUri, "media");
+    webview.options = {
+        enableScripts: true,
+        localResourceRoots: file
+            ? [stylesUri, mediaUri, vscode.Uri.file(path.dirname(file))]
+            : [stylesUri, mediaUri],
+    };
+    const withImages = file
+        ? rewriteImageSrcs(body, (src) => {
+              const target = src.replace(/#.*$/, "");
+              return webview
+                  .asWebviewUri(
+                      vscode.Uri.file(
+                          path.resolve(
+                              path.dirname(file),
+                              decodeURIComponent(target)
+                          )
+                      )
+                  )
+                  .toString();
+          })
+        : body;
+    const renderedBody = file
+        ? await expandPlanLinksInHtml(
+              withImages,
+              path.dirname(file),
+              async (absPath) => {
+                  try {
+                      return await readTodo(absPath);
+                  } catch {
+                      return undefined;
+                  }
+              }
+          )
+        : withImages;
+    return buildTodoPanelHtml({
+        body: renderedBody,
+        cspSource: webview.cspSource,
+        nonce: randomBytes(16).toString("hex"),
+        styleUris: TODO_STYLE_FILES.map((name) =>
+            webview
+                .asWebviewUri(
+                    vscode.Uri.joinPath(ctx.extensionUri, "styles", name)
+                )
+                .toString()
+        ),
+        scriptUris: TODO_SCRIPT_FILES.map((name) =>
+            webview
+                .asWebviewUri(
+                    vscode.Uri.joinPath(ctx.extensionUri, "media", name)
+                )
+                .toString()
+        ),
+        file: file ?? "",
+        filters,
+        refocus,
+    });
+}
+
+export interface TodoWebviewHost {
+    readonly ctx: PluginContext;
+    getWebview(): vscode.Webview | undefined;
+    getFile(): string | undefined;
+    isVisible(): boolean;
+    focusView(): Promise<void>;
+    requestRefresh(): Promise<void>;
+    markPendingRefocus(): void;
+}
+
+/** Handles all interactive webview messages for a single README.todo surface. */
+export class TodoWebviewController {
+    public constructor(private readonly host: TodoWebviewHost) {}
+
+    public editTaskFromContext(context?: unknown): void {
+        const { taskIndex, expectedChecked } = (context ?? {}) as {
+            taskIndex?: unknown;
+            expectedChecked?: unknown;
+        };
+        if (
+            typeof taskIndex !== "number" ||
+            !Number.isInteger(taskIndex) ||
+            taskIndex < 0
+        ) {
+            return;
+        }
+        void this.host.getWebview()?.postMessage({
+            type: "startEditTask",
+            taskIndex,
+            expectedChecked:
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined,
+        });
+    }
+
+    public async handleMessage(message: unknown): Promise<void> {
+        const { type } = (message ?? {}) as { type?: unknown };
+        if (type === "cyclePriority") {
+            await this.cyclePriority(message);
+            return;
+        }
+        if (type === "moveTaskPrompt") {
+            await this.moveTaskPrompt(message);
+            return;
+        }
+        if (type === "toggleTaskDone") {
+            await this.toggleTaskDone(message);
+            return;
+        }
+        if (type === "cycleTaskType") {
+            await this.cycleTaskType(message);
+            return;
+        }
+        if (type === "copyTask") {
+            await this.copyTask(message);
+            return;
+        }
+        if (type === "copyPlanPath") {
+            await this.copyPlanPath(message);
+            return;
+        }
+        if (type === "removeTask") {
+            await this.removeTask(message);
+            return;
+        }
+        if (type === "beginEditTask") {
+            await this.beginEditTask(message);
+            return;
+        }
+        if (type === "editTaskText") {
+            await this.editTaskText(message);
+            return;
+        }
+        await this.openLink(message);
+    }
+
+    private async cycleTaskType(message: unknown): Promise<void> {
+        const { taskIndex, expectedType } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedType?: unknown;
+        };
+        const file = this.host.getFile();
+        if (typeof taskIndex !== "number" || !file) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const result = cycleTaskTypeInMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedType === "string" ? expectedType : undefined
+            );
+            if (!result) return;
+
+            if (
+                !(await persistTodoEdit(file, result.updated, {
+                    lineIndex: result.lineIndex,
+                    startCol: result.startCol,
+                    endCol: result.endCol,
+                    text: `[${result.nextType}]`,
+                }))
+            ) {
+                return;
+            }
+            await this.host.requestRefresh();
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: cycleTaskType failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to update task type: ${err}`
+            );
+        }
+    }
+
+    private async toggleTaskDone(message: unknown): Promise<void> {
+        const { taskIndex, expectedChecked } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedChecked?: unknown;
+        };
+        const file = this.host.getFile();
+        if (typeof taskIndex !== "number" || !file) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const result = toggleTaskDoneInMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined
+            );
+            if (!result) return;
+
+            if (
+                !(await persistTodoEdit(file, result.updated, {
+                    lineIndex: result.lineIndex,
+                    startCol: result.startCol,
+                    endCol: result.endCol,
+                    text: `[${result.nextMarker}]`,
+                }))
+            ) {
+                return;
+            }
+            await this.host.requestRefresh();
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: toggleTaskDone failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to update task status: ${err}`
+            );
+        }
+    }
+
+    private async restoreWebviewFocus(): Promise<void> {
+        if (!this.host.isVisible()) {
+            return;
+        }
+        await this.host.focusView();
+        void this.host.getWebview()?.postMessage({ type: "restoreFocus" });
+    }
+
+    private async moveTaskPrompt(message: unknown): Promise<void> {
+        const { taskIndex, expectedPriority } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedPriority?: unknown;
+        };
+        const file = this.host.getFile();
+        if (typeof taskIndex !== "number" || !file) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const sections = listH2Sections(markdown);
+            if (sections.length === 0) {
+                void vscode.window.showInformationMessage(
+                    "No h2 sections found in README.todo."
+                );
+                return;
+            }
+            const pick = await vscode.window.showQuickPick(
+                sections.map((s) => ({ label: s.title })),
+                { placeHolder: "Move task to section (## ...)" }
+            );
+            if (!pick) {
+                await this.restoreWebviewFocus();
+                return;
+            }
+
+            const result = moveTaskBlockToH2(
+                markdown,
+                taskIndex,
+                pick.label,
+                typeof expectedPriority === "string"
+                    ? expectedPriority
+                    : undefined
+            );
+            if (!result) {
+                await this.restoreWebviewFocus();
+                return;
+            }
+
+            if (!(await persistTodoEdit(file, result.updated))) {
+                await this.restoreWebviewFocus();
+                return;
+            }
+            this.host.markPendingRefocus();
+            await this.host.requestRefresh();
+            await this.restoreWebviewFocus();
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: moveTaskPrompt failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to move task: ${err}`
+            );
+        }
+    }
+
+    private async cyclePriority(message: unknown): Promise<void> {
+        const { taskIndex, expectedPriority } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedPriority?: unknown;
+        };
+        const file = this.host.getFile();
+        if (typeof taskIndex !== "number" || !file) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const result = cycleTaskPriorityInMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedPriority === "string"
+                    ? expectedPriority
+                    : undefined
+            );
+            if (!result) return;
+
+            if (
+                !(await persistTodoEdit(file, result.updated, {
+                    lineIndex: result.lineIndex,
+                    startCol: result.startCol,
+                    endCol: result.endCol,
+                    text: `[${result.nextPriority}]`,
+                }))
+            ) {
+                return;
+            }
+            await this.host.requestRefresh();
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: cyclePriority failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to update task priority: ${err}`
+            );
+        }
+    }
+
+    private async copyTask(message: unknown): Promise<void> {
+        const { taskIndex } = (message ?? {}) as { taskIndex?: unknown };
+        const file = this.host.getFile();
+        if (typeof taskIndex !== "number" || !file) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const text = extractTaskCopyTextFromMarkdown(markdown, taskIndex);
+            if (!text) {
+                void this.host.getWebview()?.postMessage({
+                    type: "copyTaskResult",
+                    taskIndex,
+                    ok: false,
+                });
+                return;
+            }
+            await vscode.env.clipboard.writeText(text);
+            void this.host.getWebview()?.postMessage({
+                type: "copyTaskResult",
+                taskIndex,
+                ok: true,
+            });
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: copyTask failed: ${err}`);
+            void this.host.getWebview()?.postMessage({
+                type: "copyTaskResult",
+                taskIndex,
+                ok: false,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to copy task: ${err}`
+            );
+        }
+    }
+
+    private async copyPlanPath(message: unknown): Promise<void> {
+        const { planIndex, href } = (message ?? {}) as {
+            planIndex?: unknown;
+            href?: unknown;
+        };
+        const file = this.host.getFile();
+        if (
+            typeof planIndex !== "number" ||
+            typeof href !== "string" ||
+            !file
+        ) {
+            return;
+        }
+        const relativePath = resolvePlanRelativePath(
+            href,
+            path.dirname(file),
+            this.host.ctx.workspaceFolder
+        );
+        if (!relativePath) {
+            void this.host.getWebview()?.postMessage({
+                type: "copyPlanPathResult",
+                planIndex,
+                ok: false,
+            });
+            return;
+        }
+        try {
+            await vscode.env.clipboard.writeText(relativePath);
+            void this.host.getWebview()?.postMessage({
+                type: "copyPlanPathResult",
+                planIndex,
+                ok: true,
+            });
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: copyPlanPath failed: ${err}`);
+            void this.host.getWebview()?.postMessage({
+                type: "copyPlanPathResult",
+                planIndex,
+                ok: false,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to copy plan path: ${err}`
+            );
+        }
+    }
+
+    private async removeTask(message: unknown): Promise<void> {
+        const { taskIndex, expectedChecked } = (message ?? {}) as {
+            taskIndex?: unknown;
+            expectedChecked?: unknown;
+        };
+        const file = this.host.getFile();
+        if (typeof taskIndex !== "number" || !file) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const result = removeTaskBlockInMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined
+            );
+            if (!result) {
+                return;
+            }
+            if (!(await persistTodoEdit(file, result.updated))) {
+                return;
+            }
+            this.host.markPendingRefocus();
+            await this.host.requestRefresh();
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: removeTask failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to remove task: ${err}`
+            );
+        }
+    }
+
+    private async beginEditTask(message: unknown): Promise<void> {
+        const { requestId, taskIndex, expectedChecked } = (message ?? {}) as {
+            requestId?: unknown;
+            taskIndex?: unknown;
+            expectedChecked?: unknown;
+        };
+        const file = this.host.getFile();
+        if (typeof taskIndex !== "number" || !file) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const result = extractTaskEditTextFromMarkdown(
+                markdown,
+                taskIndex,
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined
+            );
+            if (!result) {
+                void this.host.getWebview()?.postMessage({
+                    type: "taskEditData",
+                    requestId,
+                    taskIndex,
+                    ok: false,
+                });
+                return;
+            }
+            void this.host.getWebview()?.postMessage({
+                type: "taskEditData",
+                requestId,
+                taskIndex,
+                ok: true,
+                checked: result.checked,
+                text: result.text,
+            });
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: beginEditTask failed: ${err}`);
+            void this.host.getWebview()?.postMessage({
+                type: "taskEditData",
+                requestId,
+                taskIndex,
+                ok: false,
+            });
+        }
+    }
+
+    private async editTaskText(message: unknown): Promise<void> {
+        const { taskIndex, expectedChecked, expectedText, newText } =
+            (message ?? {}) as {
+                taskIndex?: unknown;
+                expectedChecked?: unknown;
+                expectedText?: unknown;
+                newText?: unknown;
+            };
+        const file = this.host.getFile();
+        if (
+            typeof taskIndex !== "number" ||
+            typeof newText !== "string" ||
+            !file
+        ) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const result = updateTaskTextInMarkdown(
+                markdown,
+                taskIndex,
+                newText,
+                typeof expectedChecked === "boolean"
+                    ? expectedChecked
+                    : undefined,
+                typeof expectedText === "string" ? expectedText : undefined
+            );
+            if (!result) {
+                void this.host.getWebview()?.postMessage({
+                    type: "editTaskFailed",
+                    taskIndex,
+                });
+                return;
+            }
+            if (
+                !(await persistTodoEdit(file, result.updated, {
+                    lineIndex: result.lineIndex,
+                    startCol: result.startCol,
+                    endCol: result.endCol,
+                    text: result.replacement,
+                }))
+            ) {
+                void this.host.getWebview()?.postMessage({
+                    type: "editTaskFailed",
+                    taskIndex,
+                });
+                return;
+            }
+            this.host.markPendingRefocus();
+            await this.host.requestRefresh();
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: editTaskText failed: ${err}`);
+            void this.host.getWebview()?.postMessage({
+                type: "editTaskFailed",
+                taskIndex,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to update task text: ${err}`
+            );
+        }
+    }
+
+    private async openLink(message: unknown): Promise<void> {
+        const { type, href } = (message ?? {}) as {
+            type?: unknown;
+            href?: unknown;
+        };
+        const file = this.host.getFile();
+        if (type !== "openLink" || typeof href !== "string" || !file) {
+            return;
+        }
+        try {
+            // Markdown hrefs are percent-encoded and may carry a #fragment.
+            const target = href.replace(/#.*$/, "");
+            const resolved = resolveTodoLink(target, path.dirname(file));
+            const uri =
+                resolved.type === "url"
+                    ? vscode.Uri.parse(resolved.uriOrPath)
+                    : vscode.Uri.file(decodeURIComponent(resolved.uriOrPath));
+            if (uri.scheme !== "file") {
+                return;
+            }
+            await vscode.commands.executeCommand(
+                /\.(md|markdown)$/i.test(uri.path)
+                    ? "markdown.showPreview"
+                    : "vscode.open",
+                uri
+            );
+        } catch (err) {
+            void vscode.window.showErrorMessage(`Failed to open link: ${err}`);
+        }
+    }
+}

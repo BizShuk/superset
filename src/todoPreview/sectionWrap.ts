@@ -60,33 +60,15 @@ function escAttr(s: string): string {
         .replace(/>/g, "&gt;");
 }
 
-// Gate: only treat a document as a TODO doc when its first heading is a
-// top-level `# TODO`. This keeps every other Markdown preview untouched —
-// the core ruler is global, so without this guard it would restructure all
-// markdown files' sections.
-export function isTodoDoc(tokens: TokenLike[]): boolean {
-    for (let i = 0; i < tokens.length; i++) {
-        if (tokens[i].type === "heading_open") {
-            const inline = tokens[i + 1];
-            return (
-                tokens[i].tag === "h1" &&
-                !!inline &&
-                inline.content.trim() === "TODO"
-            );
-        }
-    }
-    return false;
-}
-
-// Rebuild the token stream: `.todo-preview` wrapper → filter bar → one
-// `<section>` per heading. Non-TODO docs pass through untouched.
+// Wrap every Markdown document's heading-led sections in `<section class="sec">`
+// containers (with a hidden checkbox + clickable `<label>` head) and inject a
+// sticky filter bar at the top. Driven purely by Markdown syntax — no `# TODO`
+// document gate.
 export function wrapSections(
     tokens: TokenLike[],
     make: TokenFactory,
     filters?: Partial<TodoFilterState>
 ): TokenLike[] {
-    if (!isTodoDoc(tokens)) return tokens;
-
     const resolvedFilters: TodoFilterState = {
         ...DEFAULT_TODO_FILTERS,
         ...filters,

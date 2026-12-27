@@ -7,7 +7,12 @@ import * as vscode from "vscode";
 import { DEFAULT_MAX_AGE_DAYS } from "./agentSources";
 import { SessionStore } from "./store";
 import { buildSessionRow } from "./treeSpec";
-import type { SessionDateGroup, SessionSummary } from "./types";
+import type {
+    SessionDateGroup,
+    SessionGroupMode,
+    SessionSortMode,
+    SessionSummary,
+} from "./types";
 
 export const SESSION_CONTEXT_VALUE = "supersetSession";
 
@@ -31,7 +36,10 @@ export class SessionsTreeProvider
     readonly onDidChangeTreeData = this.emitter.event;
 
     private watcher?: { dispose(): void };
+    private groupMode: SessionGroupMode = "date";
+    private sortMode: SessionSortMode = "lastActive";
     private groups: SessionDateGroup[] = [];
+    private sessions: SessionSummary[] = [];
 
     constructor(
         private readonly workspaceFolder: string,
@@ -65,16 +73,50 @@ export class SessionsTreeProvider
         this.emitter.dispose();
     }
 
+    getGroupMode(): SessionGroupMode {
+        return this.groupMode;
+    }
+
+    getSortMode(): SessionSortMode {
+        return this.sortMode;
+    }
+
+    setGroupMode(mode: SessionGroupMode): void {
+        if (this.groupMode === mode) return;
+        this.groupMode = mode;
+        this.refresh();
+    }
+
+    setSortMode(mode: SessionSortMode): void {
+        if (this.sortMode === mode) return;
+        this.sortMode = mode;
+        this.refresh();
+    }
+
     refresh(): void {
         this.reload();
         this.emitter.fire(undefined);
     }
 
     private reload(): void {
-        this.groups = this.store.listSessionsByDate(
-            this.workspaceFolder,
-            this.getMaxAgeDays()
-        );
+        const maxAgeDays = this.getMaxAgeDays();
+        if (this.groupMode === "date") {
+            this.groups = this.store.listSessionsByDate(
+                this.workspaceFolder,
+                maxAgeDays,
+                undefined,
+                this.sortMode
+            );
+            this.sessions = [];
+        } else {
+            this.sessions = this.store.listSessions(
+                this.workspaceFolder,
+                maxAgeDays,
+                undefined,
+                this.sortMode
+            );
+            this.groups = [];
+        }
     }
 
     getTreeItem(element: SessionsElement): vscode.TreeItem {
@@ -109,7 +151,10 @@ export class SessionsTreeProvider
         );
         item.description = spec.description;
         item.tooltip = spec.tooltip;
-        item.iconPath = new vscode.ThemeIcon(spec.iconId);
+        item.iconPath = new vscode.ThemeIcon(
+            spec.iconId,
+            spec.iconColor ? new vscode.ThemeColor(spec.iconColor) : undefined
+        );
         item.contextValue = SESSION_CONTEXT_VALUE;
         item.command = {
             command: "superset.sessionsOpenSummary",
@@ -127,6 +172,13 @@ export class SessionsTreeProvider
             }));
         }
         if (element) return [];
+        if (this.groupMode === "none") {
+            if (this.sessions.length === 0) return [{ kind: "empty" }];
+            return this.sessions.map((record) => ({
+                kind: "session" as const,
+                record,
+            }));
+        }
         if (this.groups.length === 0) return [{ kind: "empty" }];
         return this.groups.map((group) => ({
             kind: "date" as const,

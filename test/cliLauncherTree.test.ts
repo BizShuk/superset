@@ -111,22 +111,25 @@ class FakeTerminalSource {
 }
 
 type ProviderWithTerminalSource = new (
-    source: FakeTerminalSource
+    source: FakeTerminalSource,
+    intervalMs?: number,
+    initialSyncFilter?: "all" | "synced" | "unsynced"
 ) => InstanceType<typeof CLILauncherTreeProvider>;
+
+function allModeProvider() {
+    return new CLILauncherTreeProvider(undefined, undefined, "all");
+}
 
 function providerWith(source: FakeTerminalSource) {
     const Provider =
         CLILauncherTreeProvider as unknown as ProviderWithTerminalSource;
-    return new Provider(source);
+    return new Provider(source, undefined, "all");
 }
 
 /** 自動重刷測試用:縮短間隔,不必等真正的 5 分鐘。 */
 function withInterval(intervalMs: number) {
-    const Provider = CLILauncherTreeProvider as unknown as new (
-        source: FakeTerminalSource,
-        intervalMs: number
-    ) => InstanceType<typeof CLILauncherTreeProvider>;
-    return new Provider(new FakeTerminalSource(), intervalMs);
+    const Provider = CLILauncherTreeProvider as unknown as ProviderWithTerminalSource;
+    return new Provider(new FakeTerminalSource(), intervalMs, "all");
 }
 
 function tracked(
@@ -228,7 +231,7 @@ beforeEach(() => {
 
 describe("CLILauncherTreeProvider", () => {
     it("lists pinned entries before scanned folders", async () => {
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
 
         const items = await provider.getChildren();
         expect(items.map((item) => item.label)).toEqual([
@@ -242,7 +245,7 @@ describe("CLILauncherTreeProvider", () => {
     it("shows only Focused paths while retaining an unfocused ancestor category", async () => {
         focused = [`${HOME}/projects/platform/superset`];
         focusedOnly = true;
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
 
         const items = await provider.getChildren();
         expect(items.map((item) => item.label)).toEqual(["platform"]);
@@ -263,7 +266,7 @@ describe("CLILauncherTreeProvider", () => {
             "/opt/tools/cli",
             `${HOME}/projects/platform/superset`,
         ];
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
 
         const items = await provider.getChildren();
         expect(items.map((item) => item.label)).toEqual([
@@ -311,7 +314,7 @@ describe("CLILauncherTreeProvider", () => {
             HOME
         );
 
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
         const items = await provider.getChildren();
 
         expect(items.map((item) => item.label)).toEqual([
@@ -345,7 +348,7 @@ describe("CLILauncherTreeProvider", () => {
             hasUpstream: true,
         });
 
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
         const items = await provider.getChildren();
 
         expect(items.map((item) => item.description)).toEqual([
@@ -366,7 +369,7 @@ describe("CLILauncherTreeProvider", () => {
             hasUpstream: false,
         });
 
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
         const items = await provider.getChildren();
 
         expect(items[1].description).toBe("w-local");
@@ -435,7 +438,7 @@ describe("CLILauncherTreeProvider", () => {
     });
 
     it("pulls the rows already on screen and redraws twice", async () => {
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
         const items = await provider.getChildren();
         await provider.getChildren(items[1]); // 展開第二層,它也要一起 pull
         let refreshes = 0;
@@ -460,7 +463,7 @@ describe("CLILauncherTreeProvider", () => {
     });
 
     it("does not pull when nothing has been materialised yet", async () => {
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
 
         await provider.refreshWithPull();
 
@@ -473,7 +476,7 @@ describe("CLILauncherTreeProvider", () => {
             [`${HOME}/projects/platform`],
             HOME
         );
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
         const items = await provider.getChildren();
 
         expect(items.map((item) => item.label)).toEqual(["Ops CLI", "ai"]);
@@ -488,7 +491,7 @@ describe("CLILauncherTreeProvider", () => {
             ],
             HOME
         );
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
         const items = await provider.getChildren();
 
         expect(items.map((item) => item.label)).toEqual([
@@ -520,7 +523,7 @@ describe("CLILauncherTreeProvider", () => {
             [{ regex: "(?:^|/)superset$" }],
             HOME
         );
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
         const items = await provider.getChildren();
 
         expect(items.map((item) => item.label)).toEqual([
@@ -544,7 +547,7 @@ describe("CLILauncherTreeProvider", () => {
             hasUpstream: true,
         });
 
-        const provider = new CLILauncherTreeProvider();
+        const provider = allModeProvider();
         const items = await provider.getChildren();
         const children = await provider.getChildren(items[1]);
 
@@ -567,7 +570,7 @@ describe("CLILauncherTreeProvider", () => {
         const source = new FakeTerminalSource();
         source.set("/opt/tools/cli", [
             tracked("t-1", "/opt/tools/cli", "Ops CLI · claude", "pending"),
-            tracked("t-2", "/opt/tools/cli", "Ops CLI · codex", "idle"),
+            tracked("t-2", "/opt/tools/cli", "Ops CLI · agy", "idle"),
         ]);
         const provider = providerWith(source);
 
@@ -583,7 +586,7 @@ describe("CLILauncherTreeProvider", () => {
         const children = await provider.getChildren(pathItem);
         expect(children.map((item) => item.label)).toEqual([
             "Ops CLI · claude",
-            "Ops CLI · codex",
+            "Ops CLI · agy",
         ]);
         expect(children.map((item) => item.description)).toEqual([
             "running",
@@ -601,7 +604,7 @@ describe("CLILauncherTreeProvider", () => {
 
         source.set("/opt/tools/cli", [
             tracked("t-1", "/opt/tools/cli", "Ops CLI · claude", "idle"),
-            tracked("t-2", "/opt/tools/cli", "Ops CLI · codex", "idle"),
+            tracked("t-2", "/opt/tools/cli", "Ops CLI · agy", "idle"),
         ]);
         expect(children[0].description).toBe("idle");
         provider.dispose();
@@ -618,7 +621,7 @@ describe("CLILauncherTreeProvider", () => {
             tracked(
                 "t-3",
                 `${HOME}/projects/platform`,
-                "platform · grok",
+                "platform · agy",
                 "running"
             ),
         ]);
@@ -627,7 +630,7 @@ describe("CLILauncherTreeProvider", () => {
         expect(platform.description).toBe("🟡 1");
         const children = await provider.getChildren(platform);
         expect(children.map((item) => item.label)).toEqual([
-            "platform · grok",
+            "platform · agy",
             "superset",
             "gateway",
         ]);
@@ -686,7 +689,7 @@ describe("CLILauncherTreeProvider", () => {
             tracked(
                 "t-5",
                 `${HOME}/projects/platform`,
-                "platform · grok",
+                "platform · agy",
                 "idle"
             ),
         ]);
@@ -700,6 +703,74 @@ describe("CLILauncherTreeProvider", () => {
         ]);
 
         expect(platform.description).toBe("🟡 2");
+        provider.dispose();
+    });
+
+    it("defaults to unsynced and keeps parents with unexpanded unsynced children visible", async () => {
+        const clean = {
+            branch: "master",
+            added: 0,
+            removed: 0,
+            ahead: 0,
+            behind: 0,
+            hasUpstream: true,
+            hasUncommitted: false,
+        };
+        const ahead = {
+            ...clean,
+            ahead: 1,
+        };
+        const dirty = {
+            ...clean,
+            hasUncommitted: true,
+        };
+
+        // /opt/tools/cli is synced
+        gitStatus.set("/opt/tools/cli", clean);
+        // platform itself is a synced repo, but its unexpanded child superset is dirty
+        gitStatus.set(`${HOME}/projects/platform`, clean);
+        gitStatus.set(`${HOME}/projects/platform/superset`, dirty);
+        gitStatus.set(`${HOME}/projects/platform/gateway`, clean);
+        // ai has ahead status itself and synced child sessiond
+        gitStatus.set(`${HOME}/projects/ai`, ahead);
+        gitStatus.set(`${HOME}/projects/ai/sessiond`, clean);
+
+        const provider = new CLILauncherTreeProvider();
+        expect(provider.getSyncFilter()).toBe("unsynced");
+
+        // default unsynced: platform still shows because unexpanded child superset is dirty;
+        // ai shows because ai itself is ahead; synced Ops CLI is hidden.
+        const unsyncedItems = await provider.getChildren();
+        expect(unsyncedItems.map((i) => i.label)).toEqual(["platform", "ai"]);
+        expect(unsyncedItems[0].collapsibleState).toBe(1); // Collapsed
+        expect(
+            (await provider.getChildren(unsyncedItems[0])).map((i) => i.label)
+        ).toEqual(["superset"]);
+        expect(await provider.getChildren(unsyncedItems[1])).toEqual([]);
+
+        // all: shows everything without filtering
+        provider.setSyncFilter("all");
+        expect((await provider.getChildren()).map((i) => i.label)).toEqual([
+            "Ops CLI",
+            "platform",
+            "ai",
+        ]);
+
+        // synced: Ops CLI (clean), platform (clean + clean gateway), ai (contains clean sessiond)
+        provider.setSyncFilter("synced");
+        const syncedItems = await provider.getChildren();
+        expect(syncedItems.map((i) => i.label)).toEqual([
+            "Ops CLI",
+            "platform",
+            "ai",
+        ]);
+        expect(
+            (await provider.getChildren(syncedItems[1])).map((i) => i.label)
+        ).toEqual(["gateway"]);
+        expect(
+            (await provider.getChildren(syncedItems[2])).map((i) => i.label)
+        ).toEqual(["sessiond"]);
+
         provider.dispose();
     });
 });

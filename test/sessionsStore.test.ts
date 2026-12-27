@@ -273,6 +273,77 @@ describe("SessionStore multi-agent reading", () => {
         expect(store.listSessions(cwd, 120, nowMs)).toHaveLength(2);
     });
 
+    it("sorts descending by lastActive or started timestamp", () => {
+        const home = makeHome();
+        const dir = path.join(home, ".claude", "projects", encodeClaudeProject(cwd));
+
+        // Started earlier, active later
+        const earlyStartLateActive = path.join(dir, "early-start.jsonl");
+        writeWithTime(
+            earlyStartLateActive,
+            [
+                JSON.stringify({
+                    type: "user",
+                    sessionId: "early-start",
+                    cwd,
+                    timestamp: "2026-12-20T09:00:00.000Z",
+                    message: { role: "user", content: "Started earlier" },
+                }),
+                JSON.stringify({
+                    type: "assistant",
+                    sessionId: "early-start",
+                    timestamp: "2026-12-24T12:00:00.000Z",
+                    message: { role: "assistant", content: [{ type: "text", text: "Active later" }] },
+                }),
+            ].join("\n") + "\n",
+            "2026-12-24T12:00:00.000Z"
+        );
+
+        // Started later, active earlier
+        const lateStartEarlyActive = path.join(dir, "late-start.jsonl");
+        writeWithTime(
+            lateStartEarlyActive,
+            [
+                JSON.stringify({
+                    type: "user",
+                    sessionId: "late-start",
+                    cwd,
+                    timestamp: "2026-12-23T09:00:00.000Z",
+                    message: { role: "user", content: "Started later" },
+                }),
+                JSON.stringify({
+                    type: "assistant",
+                    sessionId: "late-start",
+                    timestamp: "2026-12-23T10:00:00.000Z",
+                    message: { role: "assistant", content: [{ type: "text", text: "Active earlier" }] },
+                }),
+            ].join("\n") + "\n",
+            "2026-12-23T10:00:00.000Z"
+        );
+
+        const store = new SessionStore(() => home);
+
+        expect(
+            store.listSessions(cwd, 90, nowMs, "lastActive").map((s) => s.meta.session_id)
+        ).toEqual(["early-start", "late-start"]);
+
+        expect(
+            store.listSessions(cwd, 90, nowMs, "started").map((s) => s.meta.session_id)
+        ).toEqual(["late-start", "early-start"]);
+
+        const byStartedDate = store.listSessionsByDate(cwd, 90, nowMs, "started");
+        expect(byStartedDate.map((g) => g.sessions[0]!.meta.session_id)).toEqual([
+            "late-start",
+            "early-start",
+        ]);
+        expect(byStartedDate[0]!.dateKey).toBe(
+            formatDateKey(Date.parse("2026-12-23T09:00:00.000Z"))
+        );
+        expect(byStartedDate[1]!.dateKey).toBe(
+            formatDateKey(Date.parse("2026-12-20T09:00:00.000Z"))
+        );
+    });
+
     it("deletes Claude/Codex files and Grok session dirs safely while refusing Antigravity", () => {
         const home = makeHome();
         const store = new SessionStore(() => home);

@@ -1,7 +1,7 @@
 // 「CLI」側邊面板的 TreeDataProvider。
 //
 // 刻意用 native tree view 而不是 webview:`view/item/context` 的 `inline` group
-// 原生支援每列多顆按鈕 (claude / codex / grok),不需要自己維護 HTML 與 CSP。
+// 原生支援每列多顆按鈕 (claude / agy / git pull / git push),不需要自己維護 HTML 與 CSP。
 //
 // 樹的形狀:root (預設 `~/projects`) 本身不是節點,top level 直接是
 // `<root>/<layer1>`,展開後是 `<root>/<layer1>/<layer2>`,不再往下。
@@ -40,8 +40,10 @@ import { projectFocusedPaths } from "./focus";
 import {
     pullGitFolders,
     formatGitFolderStatus,
+    matchesSyncFilter,
     readGitFolderStatusMap,
     type GitFolderStatus,
+    type SyncFilterMode,
 } from "./gitStatus";
 import { filterRepositoryFolders } from "./repositoryDiscovery";
 import { scanRoots } from "./scan";
@@ -203,6 +205,9 @@ export type CLILauncherTreeItem = CLIEntryTreeItem | CLITerminalTreeItem;
  */
 export const AUTO_REFRESH_INTERVAL_MS = 300_000;
 
+/** 預設只顯示未同步的 repository (含未展開子路徑有未同步時的父層)。 */
+export const DEFAULT_SYNC_FILTER: SyncFilterMode = "unsynced";
+
 export class CLILauncherTreeProvider
     implements vscode.TreeDataProvider<CLILauncherTreeItem>, vscode.Disposable
 {
@@ -225,11 +230,15 @@ export class CLILauncherTreeProvider
     private refreshTimer?: ReturnType<typeof setInterval>;
     /** 是否已有一輪 pull 在跑;連按 `Refresh` 不該疊出併發連線。 */
     private pulling = false;
+    /** 同步狀態篩選模式;預設顯示未同步。 */
+    private syncFilter: SyncFilterMode;
 
     constructor(
         private readonly terminalSource: CLITerminalSource = EMPTY_TERMINAL_SOURCE,
-        private readonly autoRefreshIntervalMs: number = AUTO_REFRESH_INTERVAL_MS
+        private readonly autoRefreshIntervalMs: number = AUTO_REFRESH_INTERVAL_MS,
+        initialSyncFilter: SyncFilterMode = DEFAULT_SYNC_FILTER
     ) {
+        this.syncFilter = initialSyncFilter;
         this.terminalChangeSubscription = terminalSource.onDidChange((path) => {
             this.refreshTerminalPath(path);
         });
@@ -260,6 +269,18 @@ export class CLILauncherTreeProvider
         }, this.autoRefreshIntervalMs);
         // 週期 timer 不得成為讓孤兒 extension host 活著的那個 handle。
         (this.refreshTimer as { unref?: () => void }).unref?.();
+    }
+
+    getSyncFilter(): SyncFilterMode {
+        return this.syncFilter;
+    }
+
+    setSyncFilter(mode: SyncFilterMode): void {
+        if (this.syncFilter === mode) {
+            return;
+        }
+        this.syncFilter = mode;
+        this.refresh();
     }
 
     refresh(): void {
@@ -381,13 +402,27 @@ export class CLILauncherTreeProvider
         );
 
         // 一次把這一層要顯示的路徑全部問完,再分配給各列;逐列 await 會把數十次
-        // git 呼叫串成序列,面板要等最後一個才畫得出來。
-        const status = await readGitFolderStatusMap([
+        // git 呼叫串成序列,面板要等最後一個才畫得出來。開啟同步篩選時,一併查詢
+        // 第二層子路徑,才能判斷 category container 底下有沒有符合條件的 repo。
+        const pathsToQuery = [
             ...projection.entries.map(({ entry }) => entry.path),
             ...projection.folders.map((folder) => folder.entry.path),
-        ]);
+            ...(this.syncFilter === "all"
+                ? []
+                : projection.folders.flatMap((folder) =>
+                      folder.children.map((child) => child.path)
+                  )),
+        ];
+        const status = await readGitFolderStatusMap(pathsToQuery);
 
-        const items = projection.entries.map(({ entry, source }) => {
+        const visibleEntries =
+            this.syncFilter === "all"
+                ? projection.entries
+                : projection.entries.filter(({ entry }) =>
+                      matchesSyncFilter(status.get(entry.path), this.syncFilter)
+                  );
+
+        const items = visibleEntries.map(({ entry, source }) => {
             const counts = this.terminalCounts(entry.path);
             const baseContextValue =
                 source === "literal"
@@ -408,6 +443,20 @@ export class CLILauncherTreeProvider
         });
 
         for (const folder of projection.folders) {
+            let children = folder.children;
+            if (this.syncFilter !== "all") {
+                const matchingChildren = folder.children.filter((child) =>
+                    matchesSyncFilter(status.get(child.path), this.syncFilter)
+                );
+                const selfMatches = matchesSyncFilter(
+                    status.get(folder.entry.path),
+                    this.syncFilter
+                );
+                if (!selfMatches && matchingChildren.length === 0) {
+                    continue;
+                }
+                children = matchingChildren;
+            }
             const counts = this.terminalCounts(folder.entry.path);
             items.push(
                 this.registerPathItem(
@@ -417,7 +466,7 @@ export class CLILauncherTreeProvider
                             FOLDER_CONTEXT_VALUE,
                             this.focusedPaths.has(folder.entry.path)
                         ),
-                        children: folder.children,
+                        children,
                         git: status.get(folder.entry.path),
                         terminalCount: counts.own,
                         totalTerminalCount: counts.total,

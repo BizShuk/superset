@@ -345,7 +345,7 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | `Dynamic Entry`        | `entries` Regex 從兩層 scan candidates 選出的 path，排在一般掃描結果之前，但仍是 scan-derived row，受 Hidden Rule 控制。 |
 | `Regex Path Rule`      | `{regex, flags?}` 設定 object；以 JavaScript Regex 同時比對 normalized absolute path 與 `~/...` path。                    |
 | `Scanned Folder`       | 經 default repository discovery 保留的 Repository Row 或 Category Container，contextValue 為 `superset.cliLauncher.folder`。 |
-| `Agent Button`         | 每列固定三顆 inline button（`claude` / `codex` / `grok`），命令內容由 `agentCommands` 決定，數量與順序不可動態調整。     |
+| `Agent Button`         | 每列固定兩顆 agent inline button（`claude` / `agy`），命令內容由 `agentCommands` 決定，後面固定接 `Git Pull` 與 `Git Push` inline buttons。 |
 | `Agent Command`        | 送進 terminal 的實際命令字串，預設為同名 CLI，可含旗標。                                                                |
 | `Launch`               | 建立或重用 terminal → 送出 `cd '<path>' && <agent command>` 的一次操作；不是 spawn 一個 child process。                 |
 | `Terminal Reuse Key`   | `(path, agent)` 組合。以顯示名稱比對不算數 —— 不同路徑的 basename 會撞名。                                              |

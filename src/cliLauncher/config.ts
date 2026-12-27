@@ -164,7 +164,7 @@ export async function unhideRule(target: HiddenRule): Promise<boolean> {
     return true;
 }
 
-/** 讀取三顆 agent 按鈕實際要執行的命令。 */
+/** 讀取兩顆 agent 按鈕實際要執行的命令。 */
 export function loadAgentCommands(): AgentCommands {
     const raw = vscode.workspace
         .getConfiguration(CONFIG_SECTION)

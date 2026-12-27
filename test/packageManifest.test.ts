@@ -228,14 +228,15 @@ describe("CLI Launcher manifest contributions", () => {
         ]);
     });
 
-    it("publishes one command per agent button plus the path-list commands", () => {
+    it("publishes one command per agent button plus git sync and path-list commands", () => {
         expect(titles.get("superset.cliLauncherRunClaude")).toBe(
             "Open with Claude"
         );
-        expect(titles.get("superset.cliLauncherRunCodex")).toBe(
-            "Open with Codex"
-        );
-        expect(titles.get("superset.cliLauncherRunGrok")).toBe("Open with Grok");
+        expect(titles.get("superset.cliLauncherRunAgy")).toBe("Open with Agy");
+        expect(titles.has("superset.cliLauncherRunCodex")).toBe(false);
+        expect(titles.has("superset.cliLauncherRunGrok")).toBe(false);
+        expect(titles.get("superset.cliLauncherGitPull")).toBe("Git Pull");
+        expect(titles.get("superset.cliLauncherGitPush")).toBe("Git Push");
         expect(titles.get("superset.cliLauncherOpen")).toBe(
             "Open Terminal at Path"
         );
@@ -257,6 +258,15 @@ describe("CLI Launcher manifest contributions", () => {
         );
         expect(titles.get("superset.cliLauncherShowAllPaths")).toBe(
             "Show All Paths"
+        );
+        expect(titles.get("superset.cliLauncherSyncFilterAll")).toBe(
+            "Sync Filter: All (Switch to Synced)"
+        );
+        expect(titles.get("superset.cliLauncherSyncFilterSynced")).toBe(
+            "Sync Filter: Synced (Switch to Unsynced)"
+        );
+        expect(titles.get("superset.cliLauncherSyncFilterUnsynced")).toBe(
+            "Sync Filter: Unsynced (Switch to All)"
         );
         expect(titles.get("superset.cliLauncherRemovePath")).toBe(
             "Remove from Panel"
@@ -324,7 +334,7 @@ describe("CLI Launcher manifest contributions", () => {
             {
                 command: "superset.cliLauncherRefresh",
                 when: `view == ${VIEW_ID}`,
-                group: "navigation@5",
+                group: "navigation@6",
             },
             {
                 command: "superset.cliLauncherRefresh",
@@ -332,6 +342,25 @@ describe("CLI Launcher manifest contributions", () => {
                 group: "navigation@1",
             },
         ]);
+    });
+
+    it("offers a three-state sync filter toggle in the CLI title bar", () => {
+        const titleMenu = manifest.contributes.menus["view/title"];
+        expect(titleMenu).toContainEqual({
+            command: "superset.cliLauncherSyncFilterAll",
+            when: `view == ${VIEW_ID} && superset.cliLauncher.syncFilter == 'all'`,
+            group: "navigation@3",
+        });
+        expect(titleMenu).toContainEqual({
+            command: "superset.cliLauncherSyncFilterSynced",
+            when: `view == ${VIEW_ID} && superset.cliLauncher.syncFilter == 'synced'`,
+            group: "navigation@3",
+        });
+        expect(titleMenu).toContainEqual({
+            command: "superset.cliLauncherSyncFilterUnsynced",
+            when: `view == ${VIEW_ID} && superset.cliLauncher.syncFilter != 'all' && superset.cliLauncher.syncFilter != 'synced'`,
+            group: "navigation@3",
+        });
     });
 
     it("uses native Change title and inline actions", () => {
@@ -404,6 +433,7 @@ describe("CLI Launcher manifest contributions", () => {
             "superset.cliLauncherOpenNewWindow",
             "superset.cliLauncherOpen",
             "superset.cliLauncherRunClaude",
+            "superset.cliLauncherRunAgy",
             "superset.cliLauncherRunCodex",
             "superset.cliLauncherRunGrok",
         ];
@@ -430,13 +460,8 @@ describe("CLI Launcher manifest contributions", () => {
                 when,
             },
             {
-                command: "superset.cliLauncherRunCodex",
+                command: "superset.cliLauncherRunAgy",
                 key: "ctrl+3",
-                when,
-            },
-            {
-                command: "superset.cliLauncherRunGrok",
-                key: "ctrl+4",
                 when,
             },
         ]);
@@ -460,19 +485,23 @@ describe("CLI Launcher manifest contributions", () => {
         );
     });
 
-    it("shows the three agent buttons inline on every row kind", () => {
+    it("shows the agent and git sync buttons inline on every row kind", () => {
         const unfocusedRowKinds =
             "viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder";
         const focusedRowKinds =
             "viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused";
         const rowKinds = `${unfocusedRowKinds} || ${focusedRowKinds}`;
         const inline = manifest.contributes.menus["view/item/context"].filter(
-            (m) => m.command?.startsWith("superset.cliLauncherRun")
+            (m) =>
+                m.command?.startsWith("superset.cliLauncherRun") ||
+                m.command === "superset.cliLauncherGitPull" ||
+                m.command === "superset.cliLauncherGitPush"
         );
-        expect(inline.map((m) => m.group)).toEqual([
-            "inline@1",
-            "inline@2",
-            "inline@3",
+        expect(inline.map((m) => [m.command, m.group])).toEqual([
+            ["superset.cliLauncherRunClaude", "inline@1"],
+            ["superset.cliLauncherRunAgy", "inline@2"],
+            ["superset.cliLauncherGitPull", "inline@3"],
+            ["superset.cliLauncherGitPush", "inline@4"],
         ]);
         for (const item of inline) {
             expect(item.when).toBe(`view == ${VIEW_ID} && (${rowKinds})`);

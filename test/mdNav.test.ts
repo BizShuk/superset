@@ -30,12 +30,17 @@ function heading(
 }
 
 describe("mdNav transform", () => {
-    it("leaves TODO documents untouched", () => {
+    it("adds outline nav to # TODO documents identically to other Markdown", () => {
         const tokens: TokenLike[] = [
             ...heading(1, "TODO"),
             ...heading(2, "Backlog"),
         ];
-        expect(addMdNavPanel(tokens, make)).toBe(tokens);
+        const out = addMdNavPanel(tokens, make);
+        expect(out[0]!.type).toBe("html_block");
+        expect(out[0]!.content).toContain('id="md-nav-toggle"');
+        expect(out[0]!.content).toContain(
+            '<li class="md-nav-item md-nav-l1"><a class="md-nav-link" href="#md-nav-1" title="TODO">TODO</a></li>'
+        );
     });
 
     it("leaves documents without headings untouched", () => {

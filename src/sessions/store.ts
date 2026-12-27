@@ -19,7 +19,23 @@ import {
     parseCodexSessionFile,
     parseGrokSessionFile,
 } from "./agentSources";
-import type { SessionDateGroup, SessionRecord, SessionSummary } from "./types";
+import type {
+    SessionDateGroup,
+    SessionRecord,
+    SessionSortMode,
+    SessionSummary,
+} from "./types";
+
+export function sessionSortTimestamp(
+    session: SessionSummary,
+    sortMode: SessionSortMode
+): number {
+    if (sortMode === "started") {
+        const parsed = Date.parse(session.meta.created_at);
+        if (Number.isFinite(parsed)) return parsed;
+    }
+    return session.lastActiveMs;
+}
 
 interface CachedEntry {
     readonly sizeBytes: number;
@@ -34,11 +50,12 @@ export class SessionStore {
 
     constructor(private readonly homeDir: () => string = () => os.homedir()) {}
 
-    /** Every matching session for `workspacePath` within `maxAgeDays`, newest first. */
+    /** Every matching session for `workspacePath` within `maxAgeDays`, sorted descending. */
     listSessions(
         workspacePath: string,
         maxAgeDays: number = DEFAULT_MAX_AGE_DAYS,
-        nowMs: number = Date.now()
+        nowMs: number = Date.now(),
+        sortMode: SessionSortMode = "lastActive"
     ): SessionSummary[] {
         const home = this.homeDir();
         const cutoff = maxAgeCutoffMs(nowMs, maxAgeDays);
@@ -64,7 +81,11 @@ export class SessionStore {
             ...listCodexSessions(workspacePath, cutoff, home, readCached, remember),
         ];
 
-        sessions.sort((a, b) => b.lastActiveMs - a.lastActiveMs);
+        sessions.sort(
+            (a, b) =>
+                sessionSortTimestamp(b, sortMode) -
+                sessionSortTimestamp(a, sortMode)
+        );
         return sessions;
     }
 
@@ -72,13 +93,19 @@ export class SessionStore {
     listSessionsByDate(
         workspacePath: string,
         maxAgeDays: number = DEFAULT_MAX_AGE_DAYS,
-        nowMs: number = Date.now()
+        nowMs: number = Date.now(),
+        sortMode: SessionSortMode = "lastActive"
     ): SessionDateGroup[] {
-        const sessions = this.listSessions(workspacePath, maxAgeDays, nowMs);
+        const sessions = this.listSessions(
+            workspacePath,
+            maxAgeDays,
+            nowMs,
+            sortMode
+        );
         const byDate = new Map<string, SessionSummary[]>();
 
         for (const s of sessions) {
-            const key = formatDateKey(s.lastActiveMs);
+            const key = formatDateKey(sessionSortTimestamp(s, sortMode));
             const bucket = byDate.get(key) ?? [];
             bucket.push(s);
             byDate.set(key, bucket);

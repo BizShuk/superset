@@ -18,6 +18,7 @@ vi.mock("os", async (importOriginal) => {
 
 const vscodeMocks = vi.hoisted(() => ({
     commands: new Map<string, (...args: unknown[]) => unknown>(),
+    executeCommand: vi.fn(async () => undefined),
     showErrorMessage: vi.fn(async () => undefined),
     showInformationMessage: vi.fn(async () => undefined),
     showWarningMessage: vi.fn(async () => "Delete"),
@@ -55,7 +56,7 @@ vi.mock("vscode", () => {
             }),
         },
         commands: {
-            executeCommand: vi.fn(async () => undefined),
+            executeCommand: vscodeMocks.executeCommand,
             registerCommand: (
                 id: string,
                 callback: (...args: unknown[]) => unknown
@@ -111,6 +112,7 @@ beforeEach(() => {
     fakeHome = mkdtempSync(path.join(os.tmpdir(), "superset-sessions-cmd-"));
     testState.fakeHome = fakeHome;
     vscodeMocks.commands.clear();
+    vscodeMocks.executeCommand.mockClear();
     vscodeMocks.showErrorMessage.mockClear();
     vscodeMocks.showInformationMessage.mockClear();
     vscodeMocks.showWarningMessage.mockClear();
@@ -177,5 +179,58 @@ describe("Sessions Delete command", () => {
         expect(vscodeMocks.showErrorMessage).not.toHaveBeenCalled();
         expect(existsSync(filePath)).toBe(false);
         expect(log).toHaveBeenCalledWith(`sessions: deleted ${filePath}`);
+    });
+
+    it("syncs grouping and sorting context keys when view-title commands run", async () => {
+        const context = {
+            extensionUri: { fsPath: "/extension" } as vscode.Uri,
+            workspaceFolder: "/workspace/superset",
+            log: vi.fn(),
+            registerTreeView: vi.fn(),
+            registerResetHandler: vi.fn(),
+            registerDisposable: (disposable: vscode.Disposable) => {
+                registeredDisposables.push(disposable);
+            },
+        } as unknown as PluginContext;
+        register(context);
+
+        expect(vscodeMocks.executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.sessions.groupMode",
+            "date"
+        );
+        expect(vscodeMocks.executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.sessions.sortMode",
+            "lastActive"
+        );
+
+        await vscodeMocks.commands.get("superset.sessionsGroupByNone")?.();
+        expect(vscodeMocks.executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.sessions.groupMode",
+            "none"
+        );
+
+        await vscodeMocks.commands.get("superset.sessionsSortByStarted")?.();
+        expect(vscodeMocks.executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.sessions.sortMode",
+            "started"
+        );
+
+        await vscodeMocks.commands.get("superset.sessionsGroupByDate")?.();
+        expect(vscodeMocks.executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.sessions.groupMode",
+            "date"
+        );
+
+        await vscodeMocks.commands.get("superset.sessionsSortByLastActive")?.();
+        expect(vscodeMocks.executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.sessions.sortMode",
+            "lastActive"
+        );
     });
 });

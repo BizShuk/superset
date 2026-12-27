@@ -3,7 +3,6 @@ import { highlightPriorityTokens } from "./priorityBadge";
 import { highlightTypeTokens } from "./typeIcon";
 import {
     DEFAULT_TODO_FILTERS,
-    isTodoDoc,
     wrapSections,
     type TodoFilterState,
     type TokenFactory,
@@ -28,15 +27,13 @@ export function setTodoPreviewFilters(
 }
 
 /**
- * Build the markdown-it extension that restructures a `README.todo`-style
- * document (first heading `# TODO`) for the built-in Markdown preview:
- * collapsible sections, priority badges (`[P0]`/`[P1]`/`[P2]`), task type
- * icons (`[feature]`/`[bug]`/`[ui]`/`[perf]`/`[refactor]`/`[docs]`/`[test]`/
- * `[chore]`), and a sticky filter bar to hide completed/archived items.
+ * Build the markdown-it extension that structures every Markdown document
+ * purely by syntax: collapsible heading sections, priority badges
+ * (`[P0]`–`[P4]`), task type icons (`[feature]`/`[bug]`/`[ui]`/`[perf]`/
+ * `[refactor]`/`[docs]`/`[test]`/`[chore]`), and filter checkboxes.
  *
- * Like `treePreview` this contributes nothing but a `extendMarkdownIt` hook —
- * no TreeView, no command, no disposable. The behaviour lives entirely in
- * styles/todo-preview.css (declared via `markdown.previewStyles`).
+ * No `# TODO` title gate — README.todo and regular `.md` files use the exact
+ * same markdown-it pipeline.
  */
 export function createTodoPreviewExtension(): MarkdownItExtension {
     return {
@@ -45,9 +42,6 @@ export function createTodoPreviewExtension(): MarkdownItExtension {
                 const make: TokenFactory = (type, tag, nesting) =>
                     new state.Token(type, tag, nesting) as TokenLike;
                 const tokens = state.tokens as TokenLike[];
-                if (!isTodoDoc(tokens)) {
-                    return true;
-                }
                 highlightPriorityTokens(tokens, make);
                 highlightTypeTokens(tokens, make);
                 state.tokens = wrapSections(tokens, make, getTodoPreviewFilters());

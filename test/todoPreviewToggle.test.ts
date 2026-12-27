@@ -29,7 +29,7 @@ vi.mock("vscode", () => ({
     },
 }));
 
-const { toggleTodoPreview, MARKDOWN_PREVIEW_VIEW_TYPE } = await import(
+const { toggleTodoPreview, TODO_PREVIEW_EDITOR_VIEW_TYPE } = await import(
     "../src/todoPreview/toggle"
 );
 
@@ -43,13 +43,13 @@ describe("toggleTodoPreview", () => {
         state.activeTextEditor = undefined;
     });
 
-    it("opens the Markdown preview from the README.todo source editor", async () => {
+    it("opens the TODO Preview custom editor from the README.todo source editor", async () => {
         state.activeTextEditor = { document: { uri: todoUri }, viewColumn: 2 };
         await toggleTodoPreview();
         expect(executeCommand).toHaveBeenCalledWith(
             "vscode.openWith",
             todoUri,
-            MARKDOWN_PREVIEW_VIEW_TYPE,
+            TODO_PREVIEW_EDITOR_VIEW_TYPE,
             2
         );
         expect(close).not.toHaveBeenCalled();
@@ -57,7 +57,7 @@ describe("toggleTodoPreview", () => {
 
     it("returns to the source and closes the preview tab", async () => {
         const tab = {
-            input: new TabInputCustom(todoUri, MARKDOWN_PREVIEW_VIEW_TYPE),
+            input: new TabInputCustom(todoUri, TODO_PREVIEW_EDITOR_VIEW_TYPE),
             group: { viewColumn: 1 },
         };
         state.activeTab = tab;
@@ -91,6 +91,20 @@ describe("README.todo preview manifest", async () => {
                 "workbench.editorAssociations"
             ]["README.todo"]
         ).toBeUndefined();
+    });
+
+    it("registers superset.todoPreviewEditor as an optional custom editor for MD and TODO files", () => {
+        expect(manifest.contributes.customEditors).toContainEqual({
+            viewType: "superset.todoPreviewEditor",
+            displayName: "Superset MD/TODO Preview",
+            selector: [
+                { filenamePattern: "README.todo" },
+                { filenamePattern: "*.todo" },
+                { filenamePattern: "*.md" },
+                { filenamePattern: "*.markdown" },
+            ],
+            priority: "option",
+        });
     });
 
     it("binds the left-hand Cmd+Shift+V toggle only for README.todo", () => {

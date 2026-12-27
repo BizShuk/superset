@@ -41,6 +41,60 @@ export interface GitFolderStatus {
     behind: number;
     /** 這個分支有沒有設定 upstream;沒有的話領先／落後無從比較,整段不顯示。 */
     hasUpstream: boolean;
+    /** 是否有未提交的改動 (staged、unstaged、binary 變更或 untracked files)。 */
+    hasUncommitted?: boolean;
+}
+
+/** `Repo Path` 面板的同步狀態篩選模式。 */
+export type SyncFilterMode = "all" | "synced" | "unsynced";
+
+/** 依序循環切換同步篩選模式:`all` -> `synced` -> `unsynced` -> `all`。 */
+export function nextSyncFilterMode(current: SyncFilterMode): SyncFilterMode {
+    switch (current) {
+        case "all":
+            return "synced";
+        case "synced":
+            return "unsynced";
+        case "unsynced":
+            return "all";
+    }
+}
+
+/**
+ * 判斷 repository 是否為「未同步」:
+ * - 沒有設定 upstream
+ * - 領先 (尚未 push) 或落後 (尚未 pull) upstream
+ * - 有未提交的改動 (staged / unstaged / untracked / binary)
+ */
+export function isGitFolderUnsynced(
+    status: GitFolderStatus | undefined
+): boolean {
+    if (!status || status.branch === "") {
+        return false;
+    }
+    return (
+        !status.hasUpstream ||
+        status.ahead > 0 ||
+        status.behind > 0 ||
+        status.added > 0 ||
+        status.removed > 0 ||
+        status.hasUncommitted === true
+    );
+}
+
+/** 判斷單一路徑的 git 狀態是否符合目前的同步篩選模式。 */
+export function matchesSyncFilter(
+    status: GitFolderStatus | undefined,
+    mode: SyncFilterMode
+): boolean {
+    if (mode === "all") {
+        return true;
+    }
+    if (!status || status.branch === "") {
+        return false;
+    }
+    const unsynced = isGitFolderUnsynced(status);
+    return mode === "unsynced" ? unsynced : !unsynced;
 }
 
 /** 同時處理的資料夾數上限;一次掃描可能有數十列,不能全部一起 spawn。 */
@@ -57,6 +111,9 @@ const GIT_TIMEOUT_MS = 3000;
 
 /** `git fetch` 的逾時 (毫秒);走網路,不能沿用本地查詢的 3 秒。 */
 const GIT_FETCH_TIMEOUT_MS = 20_000;
+
+/** `git pull` / `git push` 的逾時 (毫秒);走網路與傳輸,給較充裕的時限。 */
+const GIT_SYNC_TIMEOUT_MS = 60_000;
 
 /** stdout 上限;超出代表這個 repo 大到不適合逐列顯示,直接放棄。 */
 const GIT_MAX_BUFFER = 4 * 1024 * 1024;
@@ -241,6 +298,20 @@ async function readDiffLines(dir: string): Promise<DiffLineCounts> {
 }
 
 /**
+ * 檢查是否有未提交的改動 (含 untracked files、staged/unstaged 與 binary 變更)。
+ * `--ignore-submodules=all` 與 `DIFF_ARGS` 保持一致,不把 submodule gitlink 指標算成髒改動。
+ */
+async function readHasUncommitted(dir: string): Promise<boolean> {
+    const output = await runGit(dir, [
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=normal",
+        "--ignore-submodules=all",
+    ]);
+    return output !== undefined && output.trim() !== "";
+}
+
+/**
  * 讀取單一資料夾的 git 摘要。任何失敗 (不是 repo、git 不存在、逾時、輸出過大)
  * 一律回傳 `undefined` —— 這是面板的裝飾資訊,不該讓一個壞掉的路徑變成錯誤畫面。
  */
@@ -251,11 +322,12 @@ export async function readGitFolderStatus(
         return undefined;
     }
 
-    // 三個查詢彼此沒有先後關係,一起發出;逐個 await 會讓每一列的成本加倍。
-    const [branch, lines, divergence] = await Promise.all([
+    // 四個查詢彼此沒有先後關係,一起發出;逐個 await 會讓每一列的成本加倍。
+    const [branch, lines, divergence, hasUncommitted] = await Promise.all([
         readBranch(dir),
         readDiffLines(dir),
         readAheadBehind(dir),
+        readHasUncommitted(dir),
     ]);
     if (branch === undefined) {
         return undefined;
@@ -268,6 +340,7 @@ export async function readGitFolderStatus(
         ahead: divergence.ahead,
         behind: divergence.behind,
         hasUpstream: divergence.hasUpstream,
+        hasUncommitted,
     };
 }
 
@@ -338,8 +411,7 @@ export async function pullGitFolders(dirs: readonly string[]): Promise<void> {
     });
 }
 
-/**
- * 批次讀取,並限制同時處理的資料夾數。回傳的 map 只收有結果的路徑,
+/** 批次讀取,並限制同時處理的資料夾數。回傳的 map 只收有結果的路徑,
  * 呼叫端拿到 `undefined` 就等於「這一列沒有 git 資訊」。
  */
 export async function readGitFolderStatusMap(
@@ -356,4 +428,82 @@ export async function readGitFolderStatusMap(
     });
 
     return found;
+}
+
+export type GitSyncAction = "pull" | "push";
+
+export interface GitSyncDeps {
+    readonly hasGitMarker?: (dir: string) => Promise<boolean>;
+    readonly execGit?: (
+        dir: string,
+        args: readonly string[],
+        timeoutMs: number
+    ) => Promise<{ stdout: string; stderr: string }>;
+}
+
+function extractGitErrorDetail(error: unknown): string {
+    if (error && typeof error === "object") {
+        const record = error as {
+            stderr?: unknown;
+            stdout?: unknown;
+            message?: unknown;
+        };
+        const stderr =
+            typeof record.stderr === "string" ? record.stderr.trim() : "";
+        if (stderr !== "") {
+            return stderr;
+        }
+        const stdout =
+            typeof record.stdout === "string" ? record.stdout.trim() : "";
+        if (stdout !== "") {
+            return stdout;
+        }
+        if (
+            typeof record.message === "string" &&
+            record.message.trim() !== ""
+        ) {
+            return record.message.trim();
+        }
+    }
+    return String(error);
+}
+
+/**
+ * 在指定 repository 資料夾直接執行 `git pull` 或 `git push`。
+ *
+ * 先以 `hasOwnGitMarker` 確認資料夾自己就是 Git repository,避免沿父層往上誤操作
+ * 上層 repo。失敗時拋出帶 git stderr/stdout 的錯誤,由呼叫端記錄並回報使用者。
+ */
+export async function runGitFolderSync(
+    dir: string,
+    action: GitSyncAction,
+    deps: GitSyncDeps = {}
+): Promise<string> {
+    const checkMarker = deps.hasGitMarker ?? hasOwnGitMarker;
+    if (!(await checkMarker(dir))) {
+        throw new Error("此資料夾不是 Git repository");
+    }
+
+    const execGit =
+        deps.execGit ??
+        ((cwd, args, timeoutMs) =>
+            execFileAsync("git", [...args], {
+                cwd,
+                encoding: "utf8",
+                timeout: timeoutMs,
+                maxBuffer: GIT_MAX_BUFFER,
+            }));
+
+    try {
+        const { stdout, stderr } = await execGit(
+            dir,
+            [action],
+            GIT_SYNC_TIMEOUT_MS
+        );
+        return [stdout.trim(), stderr.trim()]
+            .filter((part) => part !== "")
+            .join("\n");
+    } catch (error: unknown) {
+        throw new Error(extractGitErrorDetail(error));
+    }
 }

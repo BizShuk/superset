@@ -398,7 +398,7 @@ CLI
 │   └── sessiond   🟡 1 · master(+4,-2)  ← 第二層,leaf
 ├── tools          🟡 2 · w-cli-git(+180,-165)
 │   ├── tools · claude   running      ← CLI-created terminal,點擊可聚焦
-│   ├── tools · codex    idle
+│   ├── tools · agy      idle
 │   ├── autop
 │   └── pm2
 └── web
@@ -498,11 +498,12 @@ terminals。每列 description 顯示
    點任一 Change Item 會開啟對應狀態的 Diff Editor。
 3. 透過 group、folder 或 file actions 執行 `Stage` / `Unstage` / `Discard`；從 View title
    可執行 `Refresh`。需要 commit 時直接使用 VS Code native Source Control。
-4. Hover 任一列,右側出現三顆按鈕:`Open with Claude`、`Open with Codex`、
-   `Open with Grok`。點下去會在`編輯區`開一個 terminal 分頁,cwd 設在該路徑並執行
-   對應的 CLI。
+4. Hover 任一列,右側出現四顆按鈕:`Open with Claude`、`Open with Agy`、
+   `Git Pull`、`Git Push`。點 Claude / Agy 會在`編輯區`開一個 terminal 分頁,
+   cwd 設在該路徑並執行對應的 CLI;點 `Git Pull` / `Git Push` 會在背景直接於
+   該資料夾執行對應 git 命令,顯示進度與結果通知並刷新面板狀態。
 5. 先選取 path row 並讓面板保持焦點:`Cmd+N` 以新視窗開啟；`Ctrl+1` 開純 terminal；
-   `Ctrl+2` / `Ctrl+3` / `Ctrl+4` 分別執行 Claude / Codex / Grok。只有 item focus、沒有
+   `Ctrl+2` / `Ctrl+3` 分別執行 Claude / Agy。只有 item focus、沒有
    selection 時不會觸發。
 6. 按住 `Cmd` / `Ctrl` 多選數列再按快捷鍵,每個路徑各開一個 terminal,只有最後一個
    會搶焦點。
@@ -584,7 +585,7 @@ projection 的完整 catalog，不受目前畫面上的搜尋結果影響。
 | `superset.cliLauncher.focused` | `[]` | Focus list 的 exact paths；由 path context menu 加入或移除，不接受 Regex |
 | `superset.cliLauncher.focusedOnly` | `false` | 只投影 Focused paths 與必要的 ancestor category |
 | `superset.cliLauncher.hidden` | `[]` | literal paths 或 Regex rules;符合的掃描路徑連同其子路徑隱藏 |
-| `superset.cliLauncher.agentCommands` | `{}` | 覆寫三顆按鈕的命令,可含旗標 |
+| `superset.cliLauncher.agentCommands` | `{}` | 覆寫兩顆 agent 按鈕 (`claude` / `agy`) 的命令,可含旗標 |
 
 六個設定都是 `application` scope,寫入 User settings,不隨 workspace 切換而變。
 按鈕沒反應時,`Superset: Show Diagnostic Logs` 會列出解析到的項目與實際送進
@@ -679,7 +680,8 @@ code --install-extension superset-*.vsix
 | `Copy GitHub URL`                               | —                   | Explorer 檔案右鍵複製固定 `master` GitHub URL                                 |
 | `Superset: Install Default Project`             | —                   | 安裝 ignore files、預設 project directories 與 `AGENTS.md` symbolic link      |
 | `Superset: Projects Setup`                      | —                   | 建立 `~/projects` 並 clone 13 個 BizShuk repositories（含 submodules）        |
-| `CLI: Open with Claude` / `Codex` / `Grok`      | `Ctrl+2/3/4`(CLI 面板且已選 path) | 在選取路徑開 terminal 並執行對應 agent CLI                       |
+| `CLI: Open with Claude` / `Agy`                 | `Ctrl+2/3`(CLI 面板且已選 path) | 在選取路徑開 terminal 並執行對應 agent CLI                          |
+| `CLI: Git Pull` / `Git Push`                    | —                   | 在選取 repository 背景執行 `git pull` / `git push` 並刷新面板狀態             |
 | `CLI: Open Terminal at Path`                    | `Ctrl+1`(CLI 面板且已選 path) | 只在選取路徑開 terminal,不執行命令                                      |
 | `CLI: Open in New Window`                       | `Cmd+N`(CLI 面板且已選 path) | 以獨立 VS Code window 開啟選取路徑                                      |
 | `CLI: Create Subfolder`                         | —                   | 在每個選取路徑建立同名 direct subfolder                                       |

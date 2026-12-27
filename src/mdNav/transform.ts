@@ -1,13 +1,11 @@
 // Pure markdown-it token transform that injects a collapsible left-edge
 // outline navigation panel (linking to every heading in the document) for
-// non-TODO Markdown previews.
+// Markdown previews.
 //
 // Uses pure CSS (`:has()` + checkbox toggle) — zero preview JavaScript, so
 // VS Code's Markdown preview CSP and re-render cycles stay untouched.
 // Kept free of any `vscode` import so it can be unit-tested directly (see
 // test/mdNav.test.ts).
-
-import { isTodoDoc } from "../todoPreview/sectionWrap";
 
 export interface TokenLike {
     type: string;
@@ -113,15 +111,12 @@ function buildNavPanelHtml(headings: NavHeading[]): string {
 
 /**
  * Inject a collapsible left-edge heading outline panel and per-heading anchor
- * targets into non-TODO Markdown documents that contain at least one heading.
+ * targets into any Markdown document that contains at least one heading.
  */
 export function addMdNavPanel(
     tokens: TokenLike[],
     make: TokenFactory
 ): TokenLike[] {
-    if (isTodoDoc(tokens)) {
-        return tokens;
-    }
     const headings = extractHeadings(tokens);
     if (headings.length === 0) {
         return tokens;

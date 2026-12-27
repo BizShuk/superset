@@ -937,10 +937,10 @@ describe("TODO Preview manifest", () => {
         ]);
     });
 
-    it("puts filter, fold, and theme toggles in the README.todo preview editor title", () => {
+    it("puts filter, fold, theme, wrap, archive, and find actions in the README.todo custom editor title", () => {
         const items = contributes.menus["editor/title"].filter(
             (m: { when: string }) =>
-                m.when.includes("resourceFilename == README.todo") &&
+                m.when.includes("activeCustomEditorId == superset.todoPreviewEditor") &&
                 m.command.startsWith("superset.todoPreview")
         );
         expect(items.map((m: { command: string }) => m.command)).toEqual([
@@ -950,14 +950,17 @@ describe("TODO Preview manifest", () => {
             "superset.todoPreviewUnfoldAll",
             "superset.todoPreviewThemeAlt",
             "superset.todoPreviewThemeDefault",
+            "superset.todoPreviewNoWrap",
+            "superset.todoPreviewWrap",
             "superset.todoPreviewArchiveDone",
+            "superset.todoPreviewFind",
         ]);
     });
 
     it("adds Edit Task to the TODO Preview webview context menu", () => {
         expect(contributes.menus["webview/context"]).toContainEqual({
             command: "superset.todoPreviewEditTask",
-            when: "webviewId == superset.todoPreview && webviewSection == todoCheckboxTask",
+            when: "(webviewId == superset.todoPreview || activeCustomEditorId == superset.todoPreviewEditor) && webviewSection == todoCheckboxTask",
             group: "1_edit@1",
         });
         expect(contributes.menus.commandPalette).toContainEqual({
@@ -966,7 +969,7 @@ describe("TODO Preview manifest", () => {
         });
     });
 
-    it("binds Cmd+F / Ctrl+F to find inside the TODO Preview panel", () => {
+    it("binds Cmd+F / Ctrl+F to find inside the TODO Preview panel and custom editor", () => {
         expect(contributes.commands).toContainEqual({
             command: "superset.todoPreviewFind",
             title: "Superset: Find in TODO Preview",
@@ -977,7 +980,7 @@ describe("TODO Preview manifest", () => {
             command: "superset.todoPreviewFind",
             key: "ctrl+f",
             mac: "cmd+f",
-            when: "focusedView == superset.todoPreview",
+            when: "focusedView == superset.todoPreview || activeCustomEditorId == superset.todoPreviewEditor",
         });
     });
 

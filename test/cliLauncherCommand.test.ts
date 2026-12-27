@@ -9,8 +9,8 @@ import {
 } from "../src/cliLauncher/command";
 
 describe("AGENT_IDS", () => {
-    it("exposes exactly the three side panel buttons", () => {
-        expect([...AGENT_IDS]).toEqual(["claude", "codex", "grok"]);
+    it("exposes exactly the two side panel agent buttons", () => {
+        expect([...AGENT_IDS]).toEqual(["claude", "agy"]);
     });
 });
 
@@ -23,14 +23,24 @@ describe("resolveAgentCommands", () => {
         expect(
             resolveAgentCommands({
                 claude: "  claude --dangerously-skip-permissions  ",
-                codex: "",
-                grok: 42,
+                agy: "",
                 unknown: "ignored",
             })
         ).toEqual({
             claude: "claude --dangerously-skip-permissions",
-            codex: "codex",
-            grok: "grok",
+            agy: "agy",
+        });
+    });
+
+    it("falls back when an override is not a string", () => {
+        expect(
+            resolveAgentCommands({
+                claude: 42,
+                agy: "  agy --yolo  ",
+            })
+        ).toEqual({
+            claude: "claude",
+            agy: "agy --yolo",
         });
     });
 });
@@ -65,7 +75,7 @@ describe("buildShellCommand", () => {
 
 describe("terminalNameFor", () => {
     it("suffixes the agent so each button reuses its own terminal", () => {
-        expect(terminalNameFor("web", "codex")).toBe("web · codex");
+        expect(terminalNameFor("web", "agy")).toBe("web · agy");
     });
 
     it("uses the bare label for the default click action", () => {

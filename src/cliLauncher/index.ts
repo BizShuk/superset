@@ -1,7 +1,7 @@
 // CLI Launcher feature 的註冊入口。
 //
-// 註冊「CLI」side panel (tree view)、路徑釘選命令,以及每列三顆 agent 按鈕
-// (claude / codex / grok) 對應的啟動命令。每個步驟都寫進共用診斷日誌
+// 註冊「CLI」side panel (tree view)、路徑釘選命令,以及每列兩顆 agent 按鈕
+// (claude / agy) 與 git pull / git push 按鈕對應的命令。每個步驟都寫進共用診斷日誌
 // (`Superset: Show Diagnostic Logs`),按鈕沒反應時可以直接讀出卡在哪一步。
 
 import * as os from "node:os";
@@ -35,6 +35,11 @@ import {
 } from "./entries";
 import { buildCLILauncherCatalog } from "./catalog";
 import { projectFocusedPaths } from "./focus";
+import {
+    runGitFolderSync,
+    type GitSyncAction,
+    type SyncFilterMode,
+} from "./gitStatus";
 import { log, setCLILauncherLog } from "./log";
 import { createNativeFindHandler } from "./nativeFind";
 import { filterRepositoryFolders } from "./repositoryDiscovery";
@@ -48,6 +53,7 @@ import { CHANGE_VIEW_ID, CLIChangesTreeProvider } from "./scmTree";
 import { initTerminalTracking, launchAll } from "./terminal";
 import {
     CLILauncherTreeProvider,
+    DEFAULT_SYNC_FILTER,
     type CLILauncherTreeItem,
 } from "./tree";
 
@@ -57,11 +63,37 @@ export const VIEW_ID = "superset.cliLauncher.paths";
 export const PATH_SELECTION_CONTEXT_KEY =
     "superset.cliLauncher.hasPathSelection";
 
-/** 三顆 agent 按鈕對應的 command id,與 `package.json` 的宣告一致。 */
+/** CLI View 目前的同步狀態篩選模式 (`all` / `synced` / `unsynced`)。 */
+export const SYNC_FILTER_CONTEXT_KEY = "superset.cliLauncher.syncFilter";
+
+const SYNC_FILTER_VIEW_DESCRIPTIONS: Record<
+    SyncFilterMode,
+    string | undefined
+> = {
+    all: undefined,
+    synced: "已同步",
+    unsynced: "未同步",
+};
+
+const SYNC_FILTER_COMMANDS: Record<
+    SyncFilterMode,
+    { id: string; next: SyncFilterMode }
+> = {
+    all: { id: "superset.cliLauncherSyncFilterAll", next: "synced" },
+    synced: { id: "superset.cliLauncherSyncFilterSynced", next: "unsynced" },
+    unsynced: { id: "superset.cliLauncherSyncFilterUnsynced", next: "all" },
+};
+
+/** 兩顆 agent 按鈕對應的 command id,與 `package.json` 的宣告一致。 */
 export const AGENT_COMMAND_IDS: Record<AgentId, string> = {
     claude: "superset.cliLauncherRunClaude",
-    codex: "superset.cliLauncherRunCodex",
-    grok: "superset.cliLauncherRunGrok",
+    agy: "superset.cliLauncherRunAgy",
+};
+
+/** 每列 git pull / git push 按鈕對應的 command id,與 `package.json` 的宣告一致。 */
+export const GIT_SYNC_COMMAND_IDS: Record<GitSyncAction, string> = {
+    pull: "superset.cliLauncherGitPull",
+    push: "superset.cliLauncherGitPush",
 };
 
 export function register(ctx: PluginContext): void {
@@ -70,6 +102,7 @@ export function register(ctx: PluginContext): void {
     ctx.registerDisposable({
         dispose: () => {
             void setPathSelectionContext(false);
+            void setSyncFilterContext(DEFAULT_SYNC_FILTER);
             setCLILauncherLog(undefined);
         },
     });
@@ -94,7 +127,7 @@ export function register(ctx: PluginContext): void {
             diffProvider
         );
     const openNativeFind = createNativeFindHandler(VIEW_ID);
-    // 多選:inline 按鈕仍作用在單列,但選取多列後的命令 (含 Cmd+N / Ctrl+1–4)
+    // 多選:inline 按鈕仍作用在單列,但選取多列後的命令 (含 Cmd+N / Ctrl+1–3)
     // 會一次啟動全部。keybinding 觸發時沒有命令參數,只能靠 `view.selection`。
     const view = vscode.window.createTreeView<CLILauncherTreeItem>(VIEW_ID, {
         treeDataProvider: provider,
@@ -106,7 +139,9 @@ export function register(ctx: PluginContext): void {
         showCollapseAll: true,
     });
     changesView.message = changesProvider.message;
+    view.description = SYNC_FILTER_VIEW_DESCRIPTIONS[DEFAULT_SYNC_FILTER];
     void setPathSelectionContext(false);
+    void setSyncFilterContext(DEFAULT_SYNC_FILTER);
 
     // 面板可見時才每 5 分鐘重掃一次;git 狀態沒有事件來源,只能定期重讀。
     const visibilitySub = registerViewVisibility(view, (visible) =>
@@ -246,6 +281,15 @@ export function register(ctx: PluginContext): void {
                 await updateFocusedOnly(false);
             }
         ),
+        ...(["all", "synced", "unsynced"] as const).map((mode) => {
+            const { id, next } = SYNC_FILTER_COMMANDS[mode];
+            return vscode.commands.registerCommand(id, async () => {
+                provider.setSyncFilter(next);
+                view.description = SYNC_FILTER_VIEW_DESCRIPTIONS[next];
+                await setSyncFilterContext(next);
+                log(`${id}: switched sync filter ${mode} -> ${next}`);
+            });
+        }),
         vscode.commands.registerCommand(
             "superset.cliLauncherCreateSubfolder",
             async (target: unknown, targets?: unknown[]) => {
@@ -318,6 +362,25 @@ export function register(ctx: PluginContext): void {
                 }
             )
         ),
+        ...(["pull", "push"] as const).map((action) =>
+            vscode.commands.registerCommand(
+                GIT_SYNC_COMMAND_IDS[action],
+                async (target: unknown, targets?: unknown[]) => {
+                    await runCommand(
+                        GIT_SYNC_COMMAND_IDS[action],
+                        { target, targets, view },
+                        async (entries) => {
+                            await runGitSyncForEntries(
+                                entries,
+                                action,
+                                provider,
+                                changesProvider
+                            );
+                        }
+                    );
+                }
+            )
+        ),
     ];
 
     for (const disposable of disposables) {
@@ -338,12 +401,15 @@ export function register(ctx: PluginContext): void {
             "superset.cliLauncherRemovePathFromFocus",
             "superset.cliLauncherShowFocusedOnly",
             "superset.cliLauncherShowAllPaths",
+            ...Object.values(SYNC_FILTER_COMMANDS).map(({ id }) => id),
             "superset.cliLauncherCreateSubfolder",
             "superset.cliLauncherRemovePath",
             "superset.cliLauncherRestoreHidden",
             "superset.cliLauncherOpen",
             "superset.cliLauncherOpenNewWindow",
             ...AGENT_IDS.map((agent) => AGENT_COMMAND_IDS[agent]),
+            GIT_SYNC_COMMAND_IDS.pull,
+            GIT_SYNC_COMMAND_IDS.push,
         ].join(", ")}`
     );
 
@@ -354,6 +420,14 @@ function setPathSelectionContext(active: boolean): Thenable<unknown> {
         "setContext",
         PATH_SELECTION_CONTEXT_KEY,
         active
+    );
+}
+
+function setSyncFilterContext(mode: SyncFilterMode): Thenable<unknown> {
+    return vscode.commands.executeCommand(
+        "setContext",
+        SYNC_FILTER_CONTEXT_KEY,
+        mode
     );
 }
 
@@ -416,7 +490,7 @@ function describeError(error: unknown): string {
  * 解析命令要作用在哪些項目,優先序:
  *  1. 多選命令參數 (`targets`) —— 右鍵一份選取時 VS Code 會帶進來
  *  2. 單一命令參數 (`target`) —— inline 按鈕只作用在被點到的那一列
- *  3. tree view 目前的選取 —— Cmd+N / Ctrl+1–4 等 keybinding 沒有參數
+ *  3. tree view 目前的選取 —— Cmd+N / Ctrl+1–3 等 keybinding 沒有參數
  *  4. quick pick (`fallback`) —— 從 Command Palette 呼叫且面板沒有選取
  *
  * 啟動與移除共用同一份解析:選了幾列,動作就套用在那幾列,不會只處理游標下的
@@ -774,4 +848,73 @@ async function restoreHiddenInteractively(): Promise<void> {
         await unhideRule(item.rule);
     }
     log(`superset.cliLauncherRestoreHidden: restored ${picked.length} paths`);
+}
+
+async function runGitSyncForEntries(
+    entries: readonly CLIEntry[],
+    action: GitSyncAction,
+    provider: CLILauncherTreeProvider,
+    changesProvider: CLIChangesTreeProvider
+): Promise<void> {
+    const commandLabel = `git ${action}`;
+    const commandID = GIT_SYNC_COMMAND_IDS[action];
+    const progressTitle =
+        entries.length === 1
+            ? `CLI: ${commandLabel} (${entries[0].label})`
+            : `CLI: ${commandLabel} (${entries.length} 個路徑)`;
+
+    const failures: Array<{ entry: CLIEntry; reason: string }> = [];
+    try {
+        await vscode.window.withProgress(
+            {
+                location: vscode.ProgressLocation.Window,
+                title: progressTitle,
+            },
+            async () => {
+                for (const entry of entries) {
+                    try {
+                        const output = await runGitFolderSync(
+                            entry.path,
+                            action
+                        );
+                        log(
+                            `${commandID}: ${entry.path} ok${
+                                output === "" ? "" : ` — ${output}`
+                            }`
+                        );
+                    } catch (error: unknown) {
+                        const reason = describeError(error);
+                        log(`${commandID}: ${entry.path} failed — ${reason}`);
+                        failures.push({ entry, reason });
+                    }
+                }
+            }
+        );
+    } finally {
+        provider.refresh();
+        void changesProvider.refresh();
+    }
+
+    if (failures.length === 0) {
+        await vscode.window.showInformationMessage(
+            entries.length === 1
+                ? `CLI: ${commandLabel} 完成 (${entries[0].label})。`
+                : `CLI: ${commandLabel} 完成 (${entries.length} 個路徑)。`
+        );
+        return;
+    }
+
+    if (entries.length === 1) {
+        await vscode.window.showErrorMessage(
+            `CLI: ${commandLabel} 失敗 (${failures[0].entry.label}) — ${failures[0].reason}`
+        );
+        return;
+    }
+
+    const summary = failures
+        .map(({ entry, reason }) => `${entry.label}: ${reason}`)
+        .join("; ");
+    await vscode.window.showErrorMessage(
+        `CLI: ${commandLabel} 失敗 (${failures.length}/${entries.length}) — ${summary}`
+    );
 }

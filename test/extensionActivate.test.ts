@@ -298,8 +298,9 @@ describe("extension activation via PluginManager", () => {
             .__commands;
         for (const id of [
             "superset.cliLauncherRunClaude",
-            "superset.cliLauncherRunCodex",
-            "superset.cliLauncherRunGrok",
+            "superset.cliLauncherRunAgy",
+            "superset.cliLauncherGitPull",
+            "superset.cliLauncherGitPush",
             "superset.cliLauncherOpen",
             "superset.cliLauncherOpenNewWindow",
             "superset.cliLauncherCreateSubfolder",
@@ -308,6 +309,9 @@ describe("extension activation via PluginManager", () => {
             "superset.cliLauncherRemovePathFromFocus",
             "superset.cliLauncherShowFocusedOnly",
             "superset.cliLauncherShowAllPaths",
+            "superset.cliLauncherSyncFilterAll",
+            "superset.cliLauncherSyncFilterSynced",
+            "superset.cliLauncherSyncFilterUnsynced",
             "superset.cliLauncherRemovePath",
             "superset.cliLauncherRestoreHidden",
             "superset.cliLauncherCopyAllPaths",
@@ -322,6 +326,8 @@ describe("extension activation via PluginManager", () => {
                 true
             );
         }
+        expect(cmds.has("superset.cliLauncherRunCodex")).toBe(false);
+        expect(cmds.has("superset.cliLauncherRunGrok")).toBe(false);
         expect(cmds.has("superset.cliLauncherCommitStaged")).toBe(false);
         expect(cmds.has("superset.cliLauncherGenerateCommitMessage")).toBe(
             false

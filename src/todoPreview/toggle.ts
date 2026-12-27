@@ -1,15 +1,15 @@
-// Toggle a `README.todo` between its rendered Markdown preview and the
+// Toggle a `README.todo` between its Custom Editor TODO preview and the
 // source text editor. `README.todo` opens as source by default; this command
-// switches to the preview and back to the source.
+// switches to the shared `superset.todoPreviewEditor` preview and back.
 
 import * as path from "path";
 import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
+import { TODO_PREVIEW_EDITOR_VIEW_TYPE } from "./editorProvider";
 
 export const TODO_TOGGLE_PREVIEW_COMMAND = "superset.todoTogglePreview";
 export const TODO_FILE_NAME = "README.todo";
-/** Built-in Markdown preview custom editor contributed by VS Code. */
-export const MARKDOWN_PREVIEW_VIEW_TYPE = "vscode.markdown.preview.editor";
+export { TODO_PREVIEW_EDITOR_VIEW_TYPE };
 
 export function isTodoFile(uri: vscode.Uri): boolean {
     return path.basename(uri.path) === TODO_FILE_NAME;
@@ -20,7 +20,7 @@ function activeTodoPreviewTab(): vscode.Tab | undefined {
     const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
     const input = tab?.input;
     return input instanceof vscode.TabInputCustom &&
-        input.viewType === MARKDOWN_PREVIEW_VIEW_TYPE &&
+        input.viewType === TODO_PREVIEW_EDITOR_VIEW_TYPE &&
         isTodoFile(input.uri)
         ? tab
         : undefined;
@@ -54,7 +54,7 @@ export async function toggleTodoPreview(uri?: vscode.Uri): Promise<void> {
     await vscode.commands.executeCommand(
         "vscode.openWith",
         resource,
-        MARKDOWN_PREVIEW_VIEW_TYPE,
+        TODO_PREVIEW_EDITOR_VIEW_TYPE,
         vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.Active
     );
 }

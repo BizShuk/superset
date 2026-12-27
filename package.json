@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.95.2",
+    "version": "0.100.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -43,6 +43,7 @@
     ],
     "activationEvents": [
         "onStartupFinished",
+        "onCustomEditor:superset.todoPreviewEditor",
         "onCustomEditor:superset.htmlPreview",
         "onCustomEditor:superset.mediaPreview"
     ],
@@ -206,17 +207,13 @@
                                 "type": "string",
                                 "default": "claude"
                             },
-                            "codex": {
+                            "agy": {
                                 "type": "string",
-                                "default": "codex"
-                            },
-                            "grok": {
-                                "type": "string",
-                                "default": "grok"
+                                "default": "agy"
                             }
                         },
                         "additionalProperties": false,
-                        "markdownDescription": "三顆 agent 按鈕送進 terminal 的命令,可含旗標(例如 `claude --dangerously-skip-permissions`)。非字串或空白值 fallback 回同名 CLI。"
+                        "markdownDescription": "兩顆 agent 按鈕送進 terminal 的命令,可含旗標(例如 `claude --dangerously-skip-permissions`)。非字串或空白值 fallback 回同名 CLI。"
                     }
                 }
             },
@@ -517,6 +514,30 @@
                 "icon": "$(refresh)"
             },
             {
+                "command": "superset.sessionsGroupByNone",
+                "title": "Sessions: Show Flat List (No Grouping)",
+                "shortTitle": "No Grouping",
+                "icon": "$(calendar)"
+            },
+            {
+                "command": "superset.sessionsGroupByDate",
+                "title": "Sessions: Group by Date",
+                "shortTitle": "Group by Date",
+                "icon": "$(list-flat)"
+            },
+            {
+                "command": "superset.sessionsSortByStarted",
+                "title": "Sessions: Sort by Started Date (Desc)",
+                "shortTitle": "Sort by Started",
+                "icon": "$(clock)"
+            },
+            {
+                "command": "superset.sessionsSortByLastActive",
+                "title": "Sessions: Sort by Last Active (Desc)",
+                "shortTitle": "Sort by Last Active",
+                "icon": "$(history)"
+            },
+            {
                 "command": "superset.sessionsOpenSummary",
                 "title": "Open Session Summary"
             },
@@ -567,6 +588,24 @@
                 "title": "Show All Paths",
                 "category": "CLI",
                 "icon": "$(filter-filled)"
+            },
+            {
+                "command": "superset.cliLauncherSyncFilterAll",
+                "title": "Sync Filter: All (Switch to Synced)",
+                "category": "CLI",
+                "icon": "$(sync)"
+            },
+            {
+                "command": "superset.cliLauncherSyncFilterSynced",
+                "title": "Sync Filter: Synced (Switch to Unsynced)",
+                "category": "CLI",
+                "icon": "$(pass-filled)"
+            },
+            {
+                "command": "superset.cliLauncherSyncFilterUnsynced",
+                "title": "Sync Filter: Unsynced (Switch to All)",
+                "category": "CLI",
+                "icon": "$(warning)"
             },
             {
                 "command": "superset.cliLauncherCreateSubfolder",
@@ -641,16 +680,22 @@
                 "icon": "$(sparkle)"
             },
             {
-                "command": "superset.cliLauncherRunCodex",
-                "title": "Open with Codex",
+                "command": "superset.cliLauncherRunAgy",
+                "title": "Open with Agy",
                 "category": "CLI",
                 "icon": "$(rocket)"
             },
             {
-                "command": "superset.cliLauncherRunGrok",
-                "title": "Open with Grok",
+                "command": "superset.cliLauncherGitPull",
+                "title": "Git Pull",
                 "category": "CLI",
-                "icon": "$(zap)"
+                "icon": "$(repo-pull)"
+            },
+            {
+                "command": "superset.cliLauncherGitPush",
+                "title": "Git Push",
+                "category": "CLI",
+                "icon": "$(repo-push)"
             },
             {
                 "command": "superset.htmlTogglePreview",
@@ -841,9 +886,29 @@
                     "group": "navigation"
                 },
                 {
+                    "command": "superset.sessionsGroupByNone",
+                    "when": "view == superset.sessions && superset.sessions.groupMode != 'none'",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "superset.sessionsGroupByDate",
+                    "when": "view == superset.sessions && superset.sessions.groupMode == 'none'",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "superset.sessionsSortByStarted",
+                    "when": "view == superset.sessions && superset.sessions.sortMode != 'started'",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "superset.sessionsSortByLastActive",
+                    "when": "view == superset.sessions && superset.sessions.sortMode == 'started'",
+                    "group": "navigation@2"
+                },
+                {
                     "command": "superset.sessionsRefresh",
                     "when": "view == superset.sessions",
-                    "group": "navigation"
+                    "group": "navigation@3"
                 },
                 {
                     "command": "superset.topologyScan",
@@ -916,19 +981,34 @@
                     "group": "navigation@2"
                 },
                 {
-                    "command": "superset.cliLauncherAddPath",
-                    "when": "view == superset.cliLauncher.paths",
+                    "command": "superset.cliLauncherSyncFilterAll",
+                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.syncFilter == 'all'",
                     "group": "navigation@3"
                 },
                 {
-                    "command": "superset.cliLauncherCopyAllPaths",
+                    "command": "superset.cliLauncherSyncFilterSynced",
+                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.syncFilter == 'synced'",
+                    "group": "navigation@3"
+                },
+                {
+                    "command": "superset.cliLauncherSyncFilterUnsynced",
+                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.syncFilter != 'all' && superset.cliLauncher.syncFilter != 'synced'",
+                    "group": "navigation@3"
+                },
+                {
+                    "command": "superset.cliLauncherAddPath",
                     "when": "view == superset.cliLauncher.paths",
                     "group": "navigation@4"
                 },
                 {
-                    "command": "superset.cliLauncherRefresh",
+                    "command": "superset.cliLauncherCopyAllPaths",
                     "when": "view == superset.cliLauncher.paths",
                     "group": "navigation@5"
+                },
+                {
+                    "command": "superset.cliLauncherRefresh",
+                    "when": "view == superset.cliLauncher.paths",
+                    "group": "navigation@6"
                 },
                 {
                     "command": "superset.cliLauncherRefresh",
@@ -1088,14 +1168,19 @@
                     "group": "inline@1"
                 },
                 {
-                    "command": "superset.cliLauncherRunCodex",
+                    "command": "superset.cliLauncherRunAgy",
                     "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
                     "group": "inline@2"
                 },
                 {
-                    "command": "superset.cliLauncherRunGrok",
+                    "command": "superset.cliLauncherGitPull",
                     "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
                     "group": "inline@3"
+                },
+                {
+                    "command": "superset.cliLauncherGitPush",
+                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
+                    "group": "inline@4"
                 },
                 {
                     "command": "superset.cliLauncherOpen",
@@ -1173,43 +1258,58 @@
             "editor/title": [
                 {
                     "command": "superset.todoPreviewShowAll",
-                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && superset.todoPreview.hideDone",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor && superset.todoPreview.hideDone",
                     "group": "navigation@1"
                 },
                 {
                     "command": "superset.todoPreviewHideDone",
-                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && !superset.todoPreview.hideDone",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor && !superset.todoPreview.hideDone",
                     "group": "navigation@1"
                 },
                 {
                     "command": "superset.todoPreviewFoldAll",
-                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && !superset.todoPreview.foldAll",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor && !superset.todoPreview.foldAll",
                     "group": "navigation@2"
                 },
                 {
                     "command": "superset.todoPreviewUnfoldAll",
-                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && superset.todoPreview.foldAll",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor && superset.todoPreview.foldAll",
                     "group": "navigation@2"
                 },
                 {
                     "command": "superset.todoPreviewThemeAlt",
-                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && !superset.todoPreview.themeAlt",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor && !superset.todoPreview.themeAlt",
                     "group": "navigation@3"
                 },
                 {
                     "command": "superset.todoPreviewThemeDefault",
-                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview) && superset.todoPreview.themeAlt",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor && superset.todoPreview.themeAlt",
                     "group": "navigation@3"
                 },
                 {
-                    "command": "superset.todoPreviewArchiveDone",
-                    "when": "resourceFilename == README.todo && (activeCustomEditorId == vscode.markdown.preview.editor || activeWebviewPanelId == markdown.preview)",
+                    "command": "superset.todoPreviewNoWrap",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor && superset.todoPreview.wrap",
                     "group": "navigation@4"
+                },
+                {
+                    "command": "superset.todoPreviewWrap",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor && !superset.todoPreview.wrap",
+                    "group": "navigation@4"
+                },
+                {
+                    "command": "superset.todoPreviewArchiveDone",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor",
+                    "group": "navigation@5"
+                },
+                {
+                    "command": "superset.todoPreviewFind",
+                    "when": "activeCustomEditorId == superset.todoPreviewEditor",
+                    "group": "navigation@6"
                 },
                 {
                     "command": "superset.todoTogglePreview",
                     "when": "resourceFilename == README.todo",
-                    "group": "navigation@5"
+                    "group": "navigation@7"
                 },
                 {
                     "command": "superset.htmlTogglePreview",
@@ -1238,7 +1338,7 @@
             "webview/context": [
                 {
                     "command": "superset.todoPreviewEditTask",
-                    "when": "webviewId == superset.todoPreview && webviewSection == todoCheckboxTask",
+                    "when": "(webviewId == superset.todoPreview || activeCustomEditorId == superset.todoPreviewEditor) && webviewSection == todoCheckboxTask",
                     "group": "1_edit@1"
                 }
             ],
@@ -1311,13 +1411,8 @@
                 "when": "focusedView == superset.cliLauncher.paths && superset.cliLauncher.hasPathSelection && !inputFocus"
             },
             {
-                "command": "superset.cliLauncherRunCodex",
+                "command": "superset.cliLauncherRunAgy",
                 "key": "ctrl+3",
-                "when": "focusedView == superset.cliLauncher.paths && superset.cliLauncher.hasPathSelection && !inputFocus"
-            },
-            {
-                "command": "superset.cliLauncherRunGrok",
-                "key": "ctrl+4",
                 "when": "focusedView == superset.cliLauncher.paths && superset.cliLauncher.hasPathSelection && !inputFocus"
             },
             {
@@ -1341,10 +1436,29 @@
                 "command": "superset.todoPreviewFind",
                 "key": "ctrl+f",
                 "mac": "cmd+f",
-                "when": "focusedView == superset.todoPreview"
+                "when": "focusedView == superset.todoPreview || activeCustomEditorId == superset.todoPreviewEditor"
             }
         ],
         "customEditors": [
+            {
+                "viewType": "superset.todoPreviewEditor",
+                "displayName": "Superset MD/TODO Preview",
+                "selector": [
+                    {
+                        "filenamePattern": "README.todo"
+                    },
+                    {
+                        "filenamePattern": "*.todo"
+                    },
+                    {
+                        "filenamePattern": "*.md"
+                    },
+                    {
+                        "filenamePattern": "*.markdown"
+                    }
+                ],
+                "priority": "option"
+            },
             {
                 "viewType": "superset.htmlPreview",
                 "displayName": "Superset HTML Preview",

@@ -347,8 +347,8 @@ describe("launch", () => {
             path: "/opt/webhooks",
         };
         await launch(ENTRY, "claude", { agent: "claude" });
-        await launch(nested, "codex", { agent: "codex" });
-        await launch(sibling, "grok", { agent: "grok" });
+        await launch(nested, "agy", { agent: "agy" });
+        await launch(sibling, "agy", { agent: "agy" });
 
         expect(tracker.countUnderPath("/opt/web")).toBe(2);
         expect(tracker.countUnderPath("/opt/web/api")).toBe(1);
@@ -373,18 +373,16 @@ describe("launch", () => {
 
     it("keeps each agent on its own terminal, separate from the plain open", async () => {
         await launch(ENTRY, "claude", { agent: "claude" });
-        await launch(ENTRY, "codex", { agent: "codex" });
-        await launch(ENTRY, "grok", { agent: "grok" });
+        await launch(ENTRY, "agy", { agent: "agy" });
         await launch(ENTRY, "");
 
         expect(terminals.map((terminal) => terminal.name)).toEqual([
             "web · claude",
-            "web · codex",
-            "web · grok",
+            "web · agy",
             "web",
         ]);
-        expect(terminals[2].sendText).toHaveBeenCalledWith(
-            `cd '/opt/web' && grok`,
+        expect(terminals[1].sendText).toHaveBeenCalledWith(
+            `cd '/opt/web' && agy`,
             true
         );
     });
@@ -459,7 +457,7 @@ describe("launchAll", () => {
     });
 
     it("reveals only the last terminal so the earlier ones do not steal focus", async () => {
-        await launchAll(ENTRIES, "codex", "codex");
+        await launchAll(ENTRIES, "agy", "agy");
 
         expect(terminals[0].show).not.toHaveBeenCalled();
         expect(terminals[1].show).not.toHaveBeenCalled();
@@ -467,7 +465,7 @@ describe("launchAll", () => {
     });
 
     it("does nothing for an empty selection", async () => {
-        await expect(launchAll([], "grok", "grok")).resolves.toEqual([]);
+        await expect(launchAll([], "agy", "agy")).resolves.toEqual([]);
         expect(createTerminal).not.toHaveBeenCalled();
     });
 

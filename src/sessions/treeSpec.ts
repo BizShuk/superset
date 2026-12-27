@@ -11,13 +11,14 @@ export interface SessionRowSpec {
     readonly description: string;
     readonly tooltip: string;
     readonly iconId: string;
+    readonly iconColor?: string;
 }
 
-const AGENT_ICONS: Record<string, string> = {
-    claude: "sparkle",
-    codex: "robot",
-    grok: "zap",
-    antigravity: "rocket",
+const AGENT_ICONS: Record<string, { readonly id: string; readonly color: string }> = {
+    claude: { id: "sparkle", color: "charts.orange" },
+    codex: { id: "robot", color: "charts.green" },
+    grok: { id: "zap", color: "charts.yellow" },
+    antigravity: { id: "rocket", color: "charts.blue" },
 };
 
 export function buildSessionRow(
@@ -26,6 +27,7 @@ export function buildSessionRow(
 ): SessionRowSpec {
     const { meta, turnCount } = record;
     const turnLabel = `${turnCount} turn${turnCount === 1 ? "" : "s"}`;
+    const icon = AGENT_ICONS[meta.agent];
 
     return {
         label: meta.title || meta.session_id,
@@ -44,6 +46,7 @@ export function buildSessionRow(
         ]
             .filter(Boolean)
             .join("\n"),
-        iconId: AGENT_ICONS[meta.agent] ?? "circle-outline",
+        iconId: icon?.id ?? "circle-outline",
+        iconColor: icon?.color,
     };
 }

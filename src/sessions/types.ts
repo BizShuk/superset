@@ -4,6 +4,9 @@
 
 export type SessionAgent = "claude" | "codex" | "grok" | "antigravity";
 
+export type SessionGroupMode = "date" | "none";
+export type SessionSortMode = "lastActive" | "started";
+
 /** How to resume a session in a terminal. */
 export interface SessionResume {
     readonly kind: string; // "terminal"
