@@ -436,7 +436,7 @@ export async function readGitFolderStatusMap(
     return found;
 }
 
-export type GitSyncAction = "pull" | "push";
+export type GitSyncAction = "pull" | "push" | "sync";
 
 export interface GitSyncDeps {
     readonly hasGitMarker?: (dir: string) => Promise<boolean>;
@@ -475,7 +475,7 @@ function extractGitErrorDetail(error: unknown): string {
 }
 
 /**
- * 在指定 repository 資料夾直接執行 `git pull` 或 `git push`。
+ * 在指定 repository 資料夾直接執行 `git pull`、`git push` 或依序執行 `pull` + `push` (`sync`)。
  *
  * 先以 `hasOwnGitMarker` 確認資料夾自己就是 Git repository,避免沿父層往上誤操作
  * 上層 repo。失敗時拋出帶 git stderr/stdout 的錯誤,由呼叫端記錄並回報使用者。
@@ -500,15 +500,25 @@ export async function runGitFolderSync(
                 maxBuffer: GIT_MAX_BUFFER,
             }));
 
+    const steps: readonly ("pull" | "push")[] =
+        action === "sync" ? ["pull", "push"] : [action];
+    const outputs: string[] = [];
+
     try {
-        const { stdout, stderr } = await execGit(
-            dir,
-            [action],
-            GIT_SYNC_TIMEOUT_MS
-        );
-        return [stdout.trim(), stderr.trim()]
-            .filter((part) => part !== "")
-            .join("\n");
+        for (const step of steps) {
+            const { stdout, stderr } = await execGit(
+                dir,
+                [step],
+                GIT_SYNC_TIMEOUT_MS
+            );
+            const combined = [stdout.trim(), stderr.trim()]
+                .filter((part) => part !== "")
+                .join("\n");
+            if (combined !== "") {
+                outputs.push(combined);
+            }
+        }
+        return outputs.join("\n");
     } catch (error: unknown) {
         throw new Error(extractGitErrorDetail(error));
     }

@@ -106,10 +106,11 @@ export const AGENT_COMMAND_IDS: Record<AgentId, string> = {
     agy: "superset.cliLauncherRunAgy",
 };
 
-/** 每列 git pull / git push 按鈕對應的 command id,與 `package.json` 的宣告一致。 */
+/** 每列 git pull / git push / git sync 按鈕對應的 command id,與 `package.json` 的宣告一致。 */
 export const GIT_SYNC_COMMAND_IDS: Record<GitSyncAction, string> = {
     pull: "superset.cliLauncherGitPull",
     push: "superset.cliLauncherGitPush",
+    sync: "superset.cliLauncherGitSync",
 };
 
 export function register(ctx: PluginContext): void {
@@ -428,7 +429,7 @@ export function register(ctx: PluginContext): void {
                 }
             )
         ),
-        ...(["pull", "push"] as const).map((action) =>
+        ...(["pull", "push", "sync"] as const).map((action) =>
             vscode.commands.registerCommand(
                 GIT_SYNC_COMMAND_IDS[action],
                 async (target: unknown, targets?: unknown[]) => {
@@ -477,6 +478,7 @@ export function register(ctx: PluginContext): void {
             ...AGENT_IDS.map((agent) => AGENT_COMMAND_IDS[agent]),
             GIT_SYNC_COMMAND_IDS.pull,
             GIT_SYNC_COMMAND_IDS.push,
+            GIT_SYNC_COMMAND_IDS.sync,
         ].join(", ")}`
     );
 
@@ -930,7 +932,8 @@ async function runGitSyncForEntries(
     provider: CLILauncherTreeProvider,
     changesProvider: CLIChangesTreeProvider
 ): Promise<void> {
-    const commandLabel = `git ${action}`;
+    const commandLabel =
+        action === "sync" ? "git sync (pull & push)" : `git ${action}`;
     const commandID = GIT_SYNC_COMMAND_IDS[action];
 
     const failures: Array<{ entry: CLIEntry; reason: string }> = [];

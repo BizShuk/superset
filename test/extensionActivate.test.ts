@@ -315,6 +315,7 @@ describe("extension activation via PluginManager", () => {
             "superset.cliLauncherRunAgy",
             "superset.cliLauncherGitPull",
             "superset.cliLauncherGitPush",
+            "superset.cliLauncherGitSync",
             "superset.cliLauncherOpen",
             "superset.cliLauncherOpenNewWindow",
             "superset.cliLauncherCreateSubfolder",

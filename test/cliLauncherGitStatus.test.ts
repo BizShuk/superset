@@ -176,6 +176,53 @@ describe("runGitFolderSync", () => {
         expect(output).toBe("Everything up-to-date");
     });
 
+    it("runs git pull then git push for sync and combines outputs", async () => {
+        const execGit = vi
+            .fn()
+            .mockResolvedValueOnce({
+                stdout: "Already up to date.\n",
+                stderr: "",
+            })
+            .mockResolvedValueOnce({
+                stdout: "",
+                stderr: "Everything up-to-date\n",
+            });
+
+        const output = await runGitFolderSync("/opt/repo", "sync", {
+            hasGitMarker: async () => true,
+            execGit,
+        });
+
+        expect(execGit).toHaveBeenNthCalledWith(
+            1,
+            "/opt/repo",
+            ["pull"],
+            60_000
+        );
+        expect(execGit).toHaveBeenNthCalledWith(
+            2,
+            "/opt/repo",
+            ["push"],
+            60_000
+        );
+        expect(output).toBe("Already up to date.\nEverything up-to-date");
+    });
+
+    it("stops sync before git push when git pull fails", async () => {
+        const execGit = vi.fn().mockRejectedValueOnce({
+            stderr: "error: cannot pull with rebase\n",
+            message: "Command failed",
+        });
+
+        await expect(
+            runGitFolderSync("/opt/repo", "sync", {
+                hasGitMarker: async () => true,
+                execGit,
+            })
+        ).rejects.toThrow("error: cannot pull with rebase");
+        expect(execGit).toHaveBeenCalledTimes(1);
+    });
+
     it("rejects folders without their own .git marker without invoking git", async () => {
         const execGit = vi.fn();
 

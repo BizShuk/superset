@@ -243,6 +243,9 @@ describe("CLI Launcher manifest contributions", () => {
         expect(titles.has("superset.cliLauncherRunGrok")).toBe(false);
         expect(titles.get("superset.cliLauncherGitPull")).toBe("Git Pull");
         expect(titles.get("superset.cliLauncherGitPush")).toBe("Git Push");
+        expect(titles.get("superset.cliLauncherGitSync")).toBe(
+            "Git Sync (Pull & Push)"
+        );
         expect(titles.get("superset.cliLauncherOpen")).toBe(
             "Open Terminal at Path"
         );
@@ -526,15 +529,13 @@ describe("CLI Launcher manifest contributions", () => {
         const rowKinds = `${unfocusedRowKinds} || ${focusedRowKinds}`;
         const inline = manifest.contributes.menus["view/item/context"].filter(
             (m) =>
-                m.command?.startsWith("superset.cliLauncherRun") ||
-                m.command === "superset.cliLauncherGitPull" ||
-                m.command === "superset.cliLauncherGitPush"
+                m.group?.startsWith("inline@") &&
+                m.when?.startsWith(`view == ${VIEW_ID} `)
         );
         expect(inline.map((m) => [m.command, m.group])).toEqual([
-            ["superset.cliLauncherRunClaude", "inline@1"],
+            ["superset.cliLauncherOpenNewWindow", "inline@1"],
             ["superset.cliLauncherRunAgy", "inline@2"],
-            ["superset.cliLauncherGitPull", "inline@3"],
-            ["superset.cliLauncherGitPush", "inline@4"],
+            ["superset.cliLauncherGitSync", "inline@3"],
         ]);
         for (const item of inline) {
             expect(item.when).toBe(`view == ${VIEW_ID} && (${rowKinds})`);
@@ -588,7 +589,9 @@ describe("CLI Launcher manifest contributions", () => {
         const openNewWindow = manifest.contributes.menus[
             "view/item/context"
         ].find(
-            (m) => m.command === "superset.cliLauncherOpenNewWindow"
+            (m) =>
+                m.command === "superset.cliLauncherOpenNewWindow" &&
+                m.group === "1_run@2"
         );
         expect(openNewWindow).toEqual({
             command: "superset.cliLauncherOpenNewWindow",

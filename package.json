@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.107.5",
+    "version": "0.108.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -718,6 +718,12 @@
                 "icon": "$(repo-push)"
             },
             {
+                "command": "superset.cliLauncherGitSync",
+                "title": "Git Sync (Pull & Push)",
+                "category": "CLI",
+                "icon": "$(sync)"
+            },
+            {
                 "command": "superset.htmlTogglePreview",
                 "title": "Superset: Toggle HTML Preview",
                 "icon": "$(open-preview)"
@@ -1173,7 +1179,7 @@
                     "group": "1_focus"
                 },
                 {
-                    "command": "superset.cliLauncherRunClaude",
+                    "command": "superset.cliLauncherOpenNewWindow",
                     "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
                     "group": "inline@1"
                 },
@@ -1183,14 +1189,9 @@
                     "group": "inline@2"
                 },
                 {
-                    "command": "superset.cliLauncherGitPull",
+                    "command": "superset.cliLauncherGitSync",
                     "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
                     "group": "inline@3"
-                },
-                {
-                    "command": "superset.cliLauncherGitPush",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
-                    "group": "inline@4"
                 },
                 {
                     "command": "superset.cliLauncherOpen",
