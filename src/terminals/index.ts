@@ -2,12 +2,9 @@ import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { TerminalRegistry } from "./terminalRegistry";
 import { OutputWatcher } from "./outputWatcher";
-import { TerminalTreeProvider } from "./treeProvider";
 import { HighlightPresenter } from "./highlightPresenter";
 import { shouldTrackTerminal } from "./terminalFilter";
-import { GroupStore } from "./groupStore";
 import { WatchedTerminalTracker } from "./watchedTerminalTracker";
-import { createTerminalDragAndDropController } from "./dragAndDrop";
 import {
     createShellExecutionSource,
     createVscodeLifecycleSubscribers,
@@ -16,16 +13,12 @@ import { ActivityCoordinator } from "./activitySource";
 import { createShellIntegrationActivitySource } from "./shellIntegrationActivitySource";
 import { createProcessActivitySource } from "./processActivitySource";
 import { runPsSnapshot, resolveTerminalPid } from "./processSnapshot";
-import {
-    registerTerminalCommands,
-    registerGroupCommands,
-} from "./commands";
+import { registerTerminalCommands } from "./commands";
 import {
     installTerminalOpenTracker,
     installEditorFocusBridge,
 } from "./lifecycle";
 import { registerMermaidPreviewCommand } from "../mermaid/mermaidPreviewCommand";
-import { registerViewVisibility } from "../plugin/viewVisibility";
 import {
     captureSnapshot,
     renderActivityMarkdown,
@@ -38,7 +31,6 @@ export function register(
 ): void {
     const log = ctx.log;
     const registry = new TerminalRegistry();
-    const groupStore = new GroupStore();
     ctx.registerDiagnosticsProvider(() => ({
         [DIAGNOSTIC_METRIC.terminalCount]: registry.getAll().length,
         [DIAGNOSTIC_METRIC.unseenTerminalCount]: registry.getUnseen().length,
@@ -49,20 +41,15 @@ export function register(
         initial: vscode.window.activeTerminal,
     });
 
-    // Pre-populate registry and group store with already-open terminals.
+    // Pre-populate registry with already-open terminals.
     for (const terminal of vscode.window.terminals) {
         if (!shouldTrackTerminal(terminal.name)) {
             log(`[skip-track] "${terminal.name}": agent-owned (excluded from panel)`);
             continue;
         }
         registry.add(terminal);
-        groupStore.assignDefaultGroup(terminal);
     }
     log(`pre-populated ${vscode.window.terminals.length} terminal(s)`);
-
-    // Wire TerminalTreeProvider to a TreeView.
-    const treeProvider = new TerminalTreeProvider(registry, groupStore);
-    treeProvider.start();
 
     // Diagnostic: log every registry change.
     registry.onDidChange((change) => {
@@ -76,35 +63,6 @@ export function register(
             log(`registry.removed: "${change.terminal.name}"`);
         }
     });
-
-    const treeView = vscode.window.createTreeView("superset.terminals", {
-        treeDataProvider: treeProvider,
-        dragAndDropController: createTerminalDragAndDropController(
-            groupStore,
-            treeProvider
-        ),
-        showCollapseAll: true,
-    });
-    treeView.message = `Window: ${vscode.env.sessionId.slice(0, 8)}`;
-
-    // Wire into the cross-panel TreeViewRegistry so the
-    // `superset.revealInTree` command and the `superset.revealTerminal`
-    // shortcut can walk this panel's tree. The returned disposable
-    // lives in the panel's `disposables` chain so deactivation evicts
-    // the registry entry (see `disposables` near the end of register()).
-    ctx.registerTreeView(
-        "superset.terminals",
-        treeView,
-        treeProvider
-    );
-
-    // Report active view for panel-layout persistence (plan §3). Only
-    // `visible: true` transitions matter — when the panel hides, another
-    // panel will report its own `true`, which becomes the new active.
-    const visibilitySub = registerViewVisibility(
-        treeView,
-        (visible) => treeProvider.setVisible(visible)
-    );
 
     // Wire HighlightPresenter against the shared status bar.
     const presenter = new HighlightPresenter({
@@ -246,16 +204,11 @@ export function register(
     const commandSubs = [
         ...registerTerminalCommands({
             registry,
-            treeProvider,
+            treeProvider: { refresh: () => undefined },
             spawnTerminal: ctx.createTerminal,
             getCwd,
-            revealTerminal: (terminal) =>
-                ctx.revealInTree(
-                    "superset.terminals",
-                    (item) => item === terminal
-                ),
+            revealTerminal: async () => false,
         }),
-        ...registerGroupCommands(groupStore),
         activitySummaryCmd,
     ];
 
@@ -265,8 +218,6 @@ export function register(
     // disposable pool.
 
     const disposables: vscode.Disposable[] = [
-        treeView,
-        { dispose: () => treeProvider.stop() },
         { dispose: () => presenter.stop() },
         { dispose: () => activity.stop() },
         { dispose: () => watcher?.stop() },
@@ -274,7 +225,6 @@ export function register(
         closeSub,
         activeChangeSub,
         editorFocusSub,
-        visibilitySub,
         offMermaidPreviewCmd,
         ...commandSubs,
     ];

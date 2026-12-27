@@ -107,10 +107,10 @@ Tree Item 可依功能包含以下元素：
 | `superset.topology`      | `Topology`       | Tree View                          | `SuperSet` View Container |
 | `superset.sessions`      | `Sessions`       | Tree View                          | `SuperSet` View Container |
 | `superset.todo`          | `TODO`           | Tree View                          | `SuperSet` View Container |
-| `todoPreview`            | `TODO Preview`   | View Container                     | Secondary Side Bar        |
-| `superset.todoPreview`   | `README.todo`    | Webview View                       | `TODO Preview` View Container |
+| `todoPreview`            | `Markdown Preview` | View Container                   | Secondary Side Bar        |
+| `superset.todoPreview`   | `Markdown`       | Webview View                       | `Markdown Preview` View Container |
 | `cli`                    | `CLI`            | View Container / Activity Bar Item | Primary Side Bar          |
-| `superset.cliLauncher.paths` | `Repo Path`  | Tree View                          | `CLI` View Container      |
+| `superset.cliLauncher.paths` | `Repo`       | Tree View                          | `CLI` View Container      |
 | `superset.cliLauncher.changes` | `Change`   | Tree View                          | `CLI` View Container      |
 
 `src/projects/` 具有 `projectsPlugin` adapter，但目前未列入 composition root，也沒有對應的
@@ -330,8 +330,8 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | 術語                   | 定義                                                                                                                    |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `CLI View Container`   | Activity Bar 上獨立的 `cli` container，標題為 `CLI`；不屬於 `superset` 或 `superset-overall`。                          |
-| `Repo Path View`       | `superset.cliLauncher.paths` Tree View；列出 path、Git summary 與 CLI-owned terminals。                                 |
-| `Change View`          | `superset.cliLauncher.changes` native Tree View；跟隨 Repo Path View 的單一 selection 顯示 repository changes。       |
+| `Repo View`            | `superset.cliLauncher.paths` Tree View；列出 path、Git summary 與 CLI-owned terminals。                                 |
+| `Change View`          | `superset.cliLauncher.changes` native Tree View；跟隨 Repo View 的單一 selection 顯示 repository changes。            |
 | `Change Group`         | Change View 的非空 top-level Tree Item：`Staged Changes`、`Unstaged Changes`、`Untracked Changes`。                    |
 | `Change Item`          | Change Group 內 compact folder hierarchy 的 file Tree Item；同一 path 可同時出現在 staged 與 unstaged，點擊後開啟對應狀態的 VS Code Diff Editor。 |
 | `Change Marker`        | Change Item 的單字元狀態：`U` updated、`A` newly added、`!` conflict、`D` deleted。                                      |
@@ -355,7 +355,7 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | `Path Terminal Indicator` | Path description 最前面的 `🟡 <count>`；只在 count 大於零時顯示，後方才接 git summary。                              |
 | `CLI Terminal State`   | Terminal child row 的二態 description：內部 `pending` / `running` 顯示 `running`，內部 `idle` 顯示 `idle`。              |
 | `Hidden Rule`          | `superset.cliLauncher.hidden` 中的一個 literal path 或 Regex Path Rule；命中 path 與 descendants 都不列出，只影響面板。 |
-| `Focus List`           | `superset.cliLauncher.focused` 的 application-scoped exact path list；由 Repo Path context menu 加入或移除，不接受 Regex。 |
+| `Focus List`           | `superset.cliLauncher.focused` 的 application-scoped exact path list；由 Repo context menu 加入或移除，不接受 Regex。      |
 | `Focused Path`         | Focus List 內 exact match 的 path；其 row context value 在原 row kind 後加 `.focused`。                                |
 | `Focus-only Mode`      | `superset.cliLauncher.focusedOnly` 啟用的 shared projection；只保留 Focused Paths 與抵達 focused child 所需的 ancestor category。 |
 | `Remove from Panel`    | `superset.cliLauncherRemovePath` 的顯示名稱。Pinned Path 會移出 `entries`；Scanned Folder / Dynamic Entry 會寫入 `hidden`。 |
@@ -376,12 +376,12 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | `Directory Entry`      | 名稱以 `/` 結尾、預覽顯示 folder icon 的 tree line。                                                 |
 | `File Entry`           | 名稱不以 `/` 結尾、預覽顯示 file icon 的 tree line。                                                 |
 | `Tree Inline Comment`  | tree line 第一個 `#` 起的 trailing comment，預覽以 dim style 顯示。                                  |
-| `TODO Preview`         | 只對 first heading 精確為 `# TODO` 的 Markdown document 啟用的互動式 preview enhancement。           |
+| `Markdown Preview`     | Secondary Side Bar 的預覽面板與 optional Custom Editor（支援 `README.todo`、`*.todo`、`*.md`、`*.markdown`）；內建於 built-in preview 的 enhancement gate 則檢查 `# TODO`。 |
 | `TODO Preview Gate`    | 檢查第一個 heading 是否為 top-level `# TODO`；不符合時 token stream 原樣返回。                       |
-| `Section Wrapper`      | TODO Preview 將 heading-led content 包裝成可摺疊 `<section>` 的 transform。                          |
-| `Filter Bar`           | TODO Preview 頂端的 sticky CSS controls。                                                            |
-| `Hide Done`            | TODO Preview 隱藏 completed/archive content 的 CSS-only control。                                    |
-| `Fold All`             | TODO Preview 統一收合或展開 sections 的 CSS-only control。                                           |
+| `Section Wrapper`      | Markdown Preview 將 heading-led content 包裝成可摺疊 `<section>` 的 transform。                      |
+| `Filter Bar`           | Markdown Preview 頂端的 sticky CSS controls。                                                        |
+| `Hide Done`            | Markdown Preview 隱藏 completed/archive content 的 CSS-only control。                                |
+| `Fold All`             | Markdown Preview 統一收合或展開 sections 的 CSS-only control。                                       |
 | `Markdown-it Chain`    | PluginManager 依 activation order 組合所有 Markdown Contributors 的 renderer chain。                 |
 
 ## Git 術語

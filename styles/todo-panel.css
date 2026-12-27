@@ -5,12 +5,13 @@
  */
 
 body.todo-panel {
+    --md-base-font-size: 18px;
     max-width: none;
     margin: 0;
     padding: 8px 14px 32px;
     color: var(--vscode-foreground);
     font-family: var(--vscode-font-family);
-    font-size: var(--vscode-font-size, 13px);
+    font-size: calc(var(--md-base-font-size) * var(--md-text-scale, 1));
     line-height: 1.62;
     overflow-wrap: anywhere;
 }
@@ -23,15 +24,15 @@ body.todo-panel {
 }
 
 .todo-panel .todo-preview .sec-head > h1 {
-    font-size: 1.45em;
+    font-size: calc(var(--md-base-font-size) * 1.45);
 }
 
 .todo-panel .todo-preview .sec-head > h2 {
-    font-size: 1.18em;
+    font-size: calc(var(--md-base-font-size) * 1.18);
 }
 
 .todo-panel .todo-preview .sec-head > h3 {
-    font-size: 1.05em;
+    font-size: calc(var(--md-base-font-size) * 1.05);
 }
 
 .todo-panel .todo-preview .sec-body {

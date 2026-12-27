@@ -152,9 +152,9 @@ describe("CLIChangesTreeProvider", () => {
         provider.dispose();
     });
 
-    it("starts as an empty native tree with a Repo Path selection message", async () => {
+    it("starts as an empty native tree with a Repo selection message", async () => {
         expect(CHANGE_VIEW_ID).toBe("superset.cliLauncher.changes");
-        expect(provider.message).toContain("Repo Path");
+        expect(provider.message).toContain("Repo");
         await expect(provider.getChildren()).resolves.toEqual([]);
     });
 

@@ -902,19 +902,19 @@ describe("TODO Preview manifest", () => {
     it("adds a Secondary Side Bar button backed by a webview view", () => {
         expect(contributes.viewsContainers.secondarySidebar).toContainEqual({
             id: "todoPreview",
-            title: "TODO Preview",
+            title: "Markdown Preview",
             icon: "pkg/resources/todo-preview.svg",
         });
         expect(contributes.views.todoPreview).toEqual([
             {
                 type: "webview",
                 id: "superset.todoPreview",
-                name: "README.todo",
-                contextualTitle: "TODO Preview",
+                name: "Markdown",
+                contextualTitle: "Markdown Preview",
             },
             {
                 id: "superset.todoPreviewBadge",
-                name: "TODO Preview Badge",
+                name: "Markdown Preview Badge",
                 when: "false",
             },
         ]);
@@ -972,7 +972,7 @@ describe("TODO Preview manifest", () => {
     it("binds Cmd+F / Ctrl+F to find inside the TODO Preview panel and custom editor", () => {
         expect(contributes.commands).toContainEqual({
             command: "superset.todoPreviewFind",
-            title: "Superset: Find in TODO Preview",
+            title: "Superset: Find in Markdown Preview",
             shortTitle: "Find",
             icon: "$(search)",
         });

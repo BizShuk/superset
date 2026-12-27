@@ -44,8 +44,8 @@ function byName(left: string, right: string): number {
  * 列出 `dir` 底下的直屬子目錄 (絕對路徑,依名稱排序)。
  *
  * 讀取失敗 (不存在、無權限) 一律回傳空陣列 —— 設定裡有個打錯的 root 不該讓
- * 整個面板變成錯誤畫面。symlink 需額外 `stat` 確認指向目錄,`Dirent.isDirectory()`
- * 對 symlink 一律回傳 false。
+ * 整個面板變成錯誤畫面。symbolic link 一律略過 (`Dirent.isDirectory()` 對
+ * symlink 一律回傳 false)。
  */
 export async function listSubdirectories(dir: string): Promise<string[]> {
     let items: Dirent[];
@@ -60,23 +60,12 @@ export async function listSubdirectories(dir: string): Promise<string[]> {
         if (!isListableDirectory(item.name)) {
             continue;
         }
-        const target = path.join(dir, item.name);
         if (item.isDirectory()) {
-            found.push(target);
-        } else if (item.isSymbolicLink() && (await isDirectory(target))) {
-            found.push(target);
+            found.push(path.join(dir, item.name));
         }
     }
 
     return found.sort(byName);
-}
-
-async function isDirectory(target: string): Promise<boolean> {
-    try {
-        return (await fs.stat(target)).isDirectory();
-    } catch {
-        return false;
-    }
 }
 
 /**

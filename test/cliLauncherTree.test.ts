@@ -35,6 +35,11 @@ vi.mock("vscode", () => {
         ThemeColor: class ThemeColor {
             constructor(public id: string) {}
         },
+        workspace: {
+            get workspaceFolders() {
+                return workspaceFolders;
+            },
+        },
     };
 });
 
@@ -59,8 +64,8 @@ let scanned: ScannedFolder[] = [];
 let hidden: HiddenRule[] = [];
 /** `superset.cliLauncher.focused` 的 normalized exact paths。 */
 let focused: string[] = [];
-/** Focus-only title toggle 的 persistent state。 */
-let focusedOnly = false;
+/** 預設 workspace folders mock。 */
+let workspaceFolders: Array<{ uri: { fsPath: string } }> = [];
 /** 預設 discovery 中具備自身 `.git` marker 的路徑。 */
 let repositoryPaths = new Set<string>();
 /** 路徑 → git 分支與行數增減;沒有列出的路徑代表不是 repository。 */
@@ -113,23 +118,24 @@ class FakeTerminalSource {
 type ProviderWithTerminalSource = new (
     source: FakeTerminalSource,
     intervalMs?: number,
-    initialSyncFilter?: "all" | "synced" | "unsynced"
+    initialSyncFilter?: "all" | "synced" | "unsynced",
+    initialScope?: "current" | "focused" | "all"
 ) => InstanceType<typeof CLILauncherTreeProvider>;
 
 function allModeProvider() {
-    return new CLILauncherTreeProvider(undefined, undefined, "all");
+    return new CLILauncherTreeProvider(undefined, undefined, "all", "all");
 }
 
 function providerWith(source: FakeTerminalSource) {
     const Provider =
         CLILauncherTreeProvider as unknown as ProviderWithTerminalSource;
-    return new Provider(source, undefined, "all");
+    return new Provider(source, undefined, "all", "all");
 }
 
 /** 自動重刷測試用:縮短間隔,不必等真正的 5 分鐘。 */
 function withInterval(intervalMs: number) {
     const Provider = CLILauncherTreeProvider as unknown as ProviderWithTerminalSource;
-    return new Provider(new FakeTerminalSource(), intervalMs, "all");
+    return new Provider(new FakeTerminalSource(), intervalMs, "all", "all");
 }
 
 function tracked(
@@ -152,7 +158,6 @@ vi.mock("../src/cliLauncher/config", () => ({
     loadRoots: () => [`${HOME}/projects`],
     loadHiddenRules: () => hidden,
     loadFocusedPaths: () => focused,
-    loadFocusedOnly: () => focusedOnly,
 }));
 
 vi.mock("../src/cliLauncher/scan", () => ({
@@ -169,6 +174,8 @@ vi.mock("../src/cliLauncher/repositoryDiscovery", () => ({
                 ? [{ entry: folder.entry, children }]
                 : [];
         }),
+    scanCurrentWorkspaceRepositories: async (wsPaths: readonly string[]) =>
+        scanned.filter((folder) => wsPaths.includes(folder.entry.path)),
 }));
 
 // 只換掉會 spawn `git` 的那一支;格式化仍走真實實作,description 的字串格式
@@ -226,10 +233,24 @@ beforeEach(() => {
     pulled = [];
     hidden = [];
     focused = [];
-    focusedOnly = false;
+    workspaceFolders = [{ uri: { fsPath: `${HOME}/projects/platform` } }];
 });
 
 describe("CLILauncherTreeProvider", () => {
+    it("defaults to current workspace path repo and sub repos, collapsed", async () => {
+        const provider = new CLILauncherTreeProvider();
+        expect(provider.getScope()).toBe("current");
+        expect(provider.getSyncFilter()).toBe("all");
+
+        const items = await provider.getChildren();
+        expect(items.map((item) => item.label)).toEqual(["platform"]);
+        expect(items[0].collapsibleState).toBe(1); // Collapsed
+        expect(
+            (await provider.getChildren(items[0])).map((item) => item.label)
+        ).toEqual(["superset", "gateway"]);
+        provider.dispose();
+    });
+
     it("lists pinned entries before scanned folders", async () => {
         const provider = allModeProvider();
 
@@ -244,8 +265,12 @@ describe("CLILauncherTreeProvider", () => {
 
     it("shows only Focused paths while retaining an unfocused ancestor category", async () => {
         focused = [`${HOME}/projects/platform/superset`];
-        focusedOnly = true;
-        const provider = allModeProvider();
+        const provider = new CLILauncherTreeProvider(
+            undefined,
+            undefined,
+            "all",
+            "focused"
+        );
 
         const items = await provider.getChildren();
         expect(items.map((item) => item.label)).toEqual(["platform"]);
@@ -706,7 +731,7 @@ describe("CLILauncherTreeProvider", () => {
         provider.dispose();
     });
 
-    it("defaults to unsynced and keeps parents with unexpanded unsynced children visible", async () => {
+    it("filters unsynced and synced while keeping parents with matching unexpanded children visible", async () => {
         const clean = {
             branch: "master",
             added: 0,
@@ -735,14 +760,19 @@ describe("CLILauncherTreeProvider", () => {
         gitStatus.set(`${HOME}/projects/ai`, ahead);
         gitStatus.set(`${HOME}/projects/ai/sessiond`, clean);
 
-        const provider = new CLILauncherTreeProvider();
+        const provider = new CLILauncherTreeProvider(
+            undefined,
+            undefined,
+            "unsynced",
+            "all"
+        );
         expect(provider.getSyncFilter()).toBe("unsynced");
 
-        // default unsynced: platform still shows because unexpanded child superset is dirty;
+        // unsynced: platform still shows because unexpanded child superset is dirty;
         // ai shows because ai itself is ahead; synced Ops CLI is hidden.
         const unsyncedItems = await provider.getChildren();
         expect(unsyncedItems.map((i) => i.label)).toEqual(["platform", "ai"]);
-        expect(unsyncedItems[0].collapsibleState).toBe(1); // Collapsed
+        expect(unsyncedItems[0].collapsibleState).toBe(1); // Collapsed by default
         expect(
             (await provider.getChildren(unsyncedItems[0])).map((i) => i.label)
         ).toEqual(["superset"]);

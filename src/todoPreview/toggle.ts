@@ -1,6 +1,6 @@
-// Toggle a `README.todo` between its Custom Editor TODO preview and the
-// source text editor. `README.todo` opens as source by default; this command
-// switches to the shared `superset.todoPreviewEditor` preview and back.
+// Toggle a Markdown or TODO file (`README.todo`, `*.todo`, `*.md`, `*.markdown`)
+// between the shared `superset.todoPreviewEditor` Custom Editor preview and the
+// source text editor. Files still open as source by default.
 
 import * as path from "path";
 import * as vscode from "vscode";
@@ -9,13 +9,18 @@ import { TODO_PREVIEW_EDITOR_VIEW_TYPE } from "./editorProvider";
 
 export const TODO_TOGGLE_PREVIEW_COMMAND = "superset.todoTogglePreview";
 export const TODO_FILE_NAME = "README.todo";
+const PREVIEWABLE_EXTENSIONS = new Set([".todo", ".md", ".markdown"]);
 export { TODO_PREVIEW_EDITOR_VIEW_TYPE };
 
 export function isTodoFile(uri: vscode.Uri): boolean {
-    return path.basename(uri.path) === TODO_FILE_NAME;
+    const base = path.basename(uri.path);
+    if (base === TODO_FILE_NAME) {
+        return true;
+    }
+    return PREVIEWABLE_EXTENSIONS.has(path.extname(base).toLowerCase());
 }
 
-/** Active tab when it is the Markdown preview of a `README.todo`. */
+/** Active tab when it is the Custom Editor preview of a supported file. */
 function activeTodoPreviewTab(): vscode.Tab | undefined {
     const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
     const input = tab?.input;

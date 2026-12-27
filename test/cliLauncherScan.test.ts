@@ -62,19 +62,18 @@ describe("filesystem scanning", () => {
     });
 
     describe("listSubdirectories", () => {
-        it("lists only directories, sorted, skipping dotfiles and node_modules", async () => {
+        it("lists only directories, sorted, skipping dotfiles, node_modules, and symlinks", async () => {
             const found = await listSubdirectories(root);
             expect(found.map((item) => path.basename(item))).toEqual([
                 "empty",
-                "linked",
                 "stock",
                 "tools",
             ]);
         });
 
-        it("follows directory symlinks but not file symlinks", async () => {
+        it("skips both directory symlinks and file symlinks", async () => {
             const found = await listSubdirectories(root);
-            expect(found).toContain(path.join(root, "linked"));
+            expect(found).not.toContain(path.join(root, "linked"));
             expect(found).not.toContain(path.join(root, "link.md"));
         });
 
@@ -91,7 +90,6 @@ describe("filesystem scanning", () => {
 
             expect(folders.map((folder) => folder.entry.label)).toEqual([
                 "empty",
-                "linked",
                 "stock",
                 "tools",
             ]);
@@ -132,7 +130,7 @@ describe("filesystem scanning", () => {
                 [root, root, path.join(root, "nope")],
                 "/Users/tester"
             );
-            expect(folders).toHaveLength(4);
+            expect(folders).toHaveLength(3);
         });
 
         it("returns an empty list when no roots are configured", async () => {
@@ -146,7 +144,6 @@ describe("filesystem scanning", () => {
 
             expect(folders.map((folder) => folder.entry.label)).toEqual([
                 "empty",
-                "linked",
                 "stock",
             ]);
             expect(JSON.stringify(folders)).not.toContain("superset");

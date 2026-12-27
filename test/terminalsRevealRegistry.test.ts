@@ -119,13 +119,11 @@ describe("terminals plugin — reveal-in-tree wiring", () => {
         registry = new TreeViewRegistry();
     });
 
-    it("registers the superset.terminals viewId into the cross-panel TreeViewRegistry on activate", () => {
-        expect(registry.get("superset.terminals")).toBeUndefined();
-
+    it("does not register the removed superset.terminals viewId on activate", () => {
         terminalsPlugin.activate(fakePluginContext());
 
-        expect(registry.get("superset.terminals")).toBeDefined();
-        expect(registry.listViewIds()).toContain("superset.terminals");
+        expect(registry.get("superset.terminals")).toBeUndefined();
+        expect(registry.listViewIds()).not.toContain("superset.terminals");
     });
 
     it("exposes the expected plugin id", () => {

@@ -17,13 +17,11 @@ import {
     loadAgentCommands,
     loadEntrySelectors,
     loadEntries,
-    loadFocusedOnly,
     loadFocusedPaths,
     loadHiddenRules,
     loadRoots,
     removeFocusedPath,
     removeEntry,
-    setFocusedOnly,
     unhideRule,
 } from "./config";
 import {
@@ -42,7 +40,10 @@ import {
 } from "./gitStatus";
 import { log, setCLILauncherLog } from "./log";
 import { createNativeFindHandler } from "./nativeFind";
-import { filterRepositoryFolders } from "./repositoryDiscovery";
+import {
+    filterRepositoryFolders,
+    scanCurrentWorkspaceRepositories,
+} from "./repositoryDiscovery";
 import { scanRoots } from "./scan";
 import { createSubfolder, validateSubfolderName } from "./subfolder";
 import { SCMActionService } from "./scmActions";
@@ -52,9 +53,12 @@ import { trashSCMFile } from "./scmTrash";
 import { CHANGE_VIEW_ID, CLIChangesTreeProvider } from "./scmTree";
 import { initTerminalTracking, launchAll } from "./terminal";
 import {
+    CLIEntryTreeItem,
     CLILauncherTreeProvider,
+    DEFAULT_SCOPE_MODE,
     DEFAULT_SYNC_FILTER,
     type CLILauncherTreeItem,
+    type ScopeMode,
 } from "./tree";
 
 export const VIEW_ID = "superset.cliLauncher.paths";
@@ -65,6 +69,15 @@ export const PATH_SELECTION_CONTEXT_KEY =
 
 /** CLI View 目前的同步狀態篩選模式 (`all` / `synced` / `unsynced`)。 */
 export const SYNC_FILTER_CONTEXT_KEY = "superset.cliLauncher.syncFilter";
+
+/** CLI View 目前的路徑範圍模式 (`current` / `focused` / `all`)。 */
+export const SCOPE_CONTEXT_KEY = "superset.cliLauncher.scope";
+
+const SCOPE_COMMANDS: Record<ScopeMode, { id: string; next: ScopeMode }> = {
+    current: { id: "superset.cliLauncherScopeCurrent", next: "focused" },
+    focused: { id: "superset.cliLauncherScopeFocused", next: "all" },
+    all: { id: "superset.cliLauncherScopeAll", next: "current" },
+};
 
 const SYNC_FILTER_VIEW_DESCRIPTIONS: Record<
     SyncFilterMode,
@@ -103,6 +116,7 @@ export function register(ctx: PluginContext): void {
         dispose: () => {
             void setPathSelectionContext(false);
             void setSyncFilterContext(DEFAULT_SYNC_FILTER);
+            void setScopeContext(DEFAULT_SCOPE_MODE);
             setCLILauncherLog(undefined);
         },
     });
@@ -142,6 +156,7 @@ export function register(ctx: PluginContext): void {
     view.description = SYNC_FILTER_VIEW_DESCRIPTIONS[DEFAULT_SYNC_FILTER];
     void setPathSelectionContext(false);
     void setSyncFilterContext(DEFAULT_SYNC_FILTER);
+    void setScopeContext(DEFAULT_SCOPE_MODE);
 
     // 面板可見時才每 5 分鐘重掃一次;git 狀態沒有事件來源,只能定期重讀。
     const visibilitySub = registerViewVisibility(view, (visible) =>
@@ -236,7 +251,7 @@ export function register(ctx: PluginContext): void {
         vscode.commands.registerCommand(
             "superset.cliLauncherCopyAllPaths",
             async () => {
-                await copyAllPathsToClipboard();
+                await copyAllPathsToClipboard(provider.getScope());
             }
         ),
         vscode.commands.registerCommand(
@@ -269,16 +284,31 @@ export function register(ctx: PluginContext): void {
                 );
             }
         ),
+        ...(["current", "focused", "all"] as const).map((mode) => {
+            const { id, next } = SCOPE_COMMANDS[mode];
+            return vscode.commands.registerCommand(id, async () => {
+                provider.setScope(next);
+                await setScopeContext(next);
+                log(`${id}: switched scope ${mode} -> ${next}`);
+            });
+        }),
         vscode.commands.registerCommand(
-            "superset.cliLauncherShowFocusedOnly",
+            "superset.cliLauncherExpandAll",
             async () => {
-                await updateFocusedOnly(true);
-            }
-        ),
-        vscode.commands.registerCommand(
-            "superset.cliLauncherShowAllPaths",
-            async () => {
-                await updateFocusedOnly(false);
+                const items = await provider.getChildren();
+                for (const item of items) {
+                    if (
+                        item instanceof CLIEntryTreeItem &&
+                        item.collapsibleState !==
+                            vscode.TreeItemCollapsibleState.None
+                    ) {
+                        await view.reveal(item, {
+                            expand: true,
+                            focus: false,
+                            select: false,
+                        });
+                    }
+                }
             }
         ),
         ...(["all", "synced", "unsynced"] as const).map((mode) => {
@@ -399,8 +429,8 @@ export function register(ctx: PluginContext): void {
             "superset.cliLauncherAddPath",
             "superset.cliLauncherAddPathToFocus",
             "superset.cliLauncherRemovePathFromFocus",
-            "superset.cliLauncherShowFocusedOnly",
-            "superset.cliLauncherShowAllPaths",
+            ...Object.values(SCOPE_COMMANDS).map(({ id }) => id),
+            "superset.cliLauncherExpandAll",
             ...Object.values(SYNC_FILTER_COMMANDS).map(({ id }) => id),
             "superset.cliLauncherCreateSubfolder",
             "superset.cliLauncherRemovePath",
@@ -427,6 +457,14 @@ function setSyncFilterContext(mode: SyncFilterMode): Thenable<unknown> {
     return vscode.commands.executeCommand(
         "setContext",
         SYNC_FILTER_CONTEXT_KEY,
+        mode
+    );
+}
+
+function setScopeContext(mode: ScopeMode): Thenable<unknown> {
+    return vscode.commands.executeCommand(
+        "setContext",
+        SCOPE_CONTEXT_KEY,
         mode
     );
 }
@@ -536,7 +574,19 @@ function dedupe(values: readonly unknown[]): CLIEntry[] {
  * quick pick 的候選 = literal / Regex entries + 預設 Git repository tree，順序與面板一致。
  * 從 Command Palette 呼叫時才會走到這裡。
  */
-async function listAllEntries(): Promise<CLIEntry[]> {
+async function listAllEntries(scope: ScopeMode = "all"): Promise<CLIEntry[]> {
+    if (scope === "current") {
+        const workspacePaths = (vscode.workspace.workspaceFolders ?? []).map(
+            (folder) => folder.uri.fsPath
+        );
+        const folders = await scanCurrentWorkspaceRepositories(workspacePaths);
+        const entries: CLIEntry[] = [];
+        for (const folder of folders) {
+            entries.push(folder.entry, ...folder.children);
+        }
+        return entries;
+    }
+
     const home = os.homedir();
     const catalog = buildCLILauncherCatalog(
         loadEntrySelectors(),
@@ -549,7 +599,7 @@ async function listAllEntries(): Promise<CLIEntry[]> {
         catalog.entries,
         defaultFolders,
         loadFocusedPaths(),
-        loadFocusedOnly()
+        scope === "focused"
     );
     const entries = projection.entries.map(({ entry }) => entry);
 
@@ -590,32 +640,11 @@ async function updateFocusList(
     }
 }
 
-async function updateFocusedOnly(active: boolean): Promise<void> {
-    const commandID = active
-        ? "superset.cliLauncherShowFocusedOnly"
-        : "superset.cliLauncherShowAllPaths";
-    try {
-        const changed = await setFocusedOnly(active);
-        log(`${commandID}: ${changed ? "updated" : "no change"}`);
-    } catch (error: unknown) {
-        log(`${commandID}: failed — ${describeError(error)}`);
-        await vscode.window.showErrorMessage(
-            `CLI: 切換 Focus 顯示失敗 — ${describeError(error)}`
-        );
-    }
-}
-
-/**
- * `Copy All Paths`:把目前 Focus projection 的每一個項目 (釘選 + 掃描兩層,與
- * tree view 的基礎順序一致) 的絕對路徑各佔一行寫進剪貼簿。不看選取狀態 ——
- * 這是「複製全部」,不是「複製選取」。native Find Control 的 query 由 VS Code
- * 擁有,因此這裡不套用 native query。
- */
-async function copyAllPathsToClipboard(): Promise<void> {
+async function copyAllPathsToClipboard(scope: ScopeMode): Promise<void> {
     const commandID = "superset.cliLauncherCopyAllPaths";
     log(`${commandID}: invoked`);
     try {
-        const entries = await listAllEntries();
+        const entries = await listAllEntries(scope);
         if (entries.length === 0) {
             log(`${commandID}: no entries to copy`);
             await vscode.window.showInformationMessage(

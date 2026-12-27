@@ -145,7 +145,7 @@ export class CLIChangesTreeProvider
     private nextNodeID = 0;
     private busy = false;
     private _message: string | undefined =
-        "請在 Repo Path 選取一個 repository。";
+        "請在 Repo 選取一個 repository。";
 
     constructor(
         private readonly repository: GitSCMRepository,
@@ -183,7 +183,7 @@ export class CLIChangesTreeProvider
             this.revision += 1;
             this.clearTree();
             this.selected = undefined;
-            this.setMessage("請在 Repo Path 選取一個 repository。");
+            this.setMessage("請在 Repo 選取一個 repository。");
             return;
         }
         if (unique.length > 1) {
@@ -191,7 +191,7 @@ export class CLIChangesTreeProvider
             this.clearTree();
             this.selected = undefined;
             this.setMessage(
-                "一次只能檢視一個 repository，請在 Repo Path 保留單一選取。"
+                "一次只能檢視一個 repository，請在 Repo 保留單一選取。"
             );
             return;
         }

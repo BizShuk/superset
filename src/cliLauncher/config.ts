@@ -32,7 +32,6 @@ const ENTRIES_KEY = "entries";
 const ROOTS_KEY = "roots";
 const HIDDEN_KEY = "hidden";
 const FOCUSED_KEY = "focused";
-const FOCUSED_ONLY_KEY = "focusedOnly";
 const AGENT_COMMANDS_KEY = "agentCommands";
 
 /** 預設掃描 `~/projects`,對齊「兩層佈局」的目錄慣例。 */
@@ -88,15 +87,6 @@ export function loadFocusedPaths(): string[] {
     return normalizeFocusedPaths(rawFocused(), homeDir());
 }
 
-/** 是否只投影 Focused paths。 */
-export function loadFocusedOnly(): boolean {
-    return (
-        vscode.workspace
-            .getConfiguration(CONFIG_SECTION)
-            .get<unknown>(FOCUSED_ONLY_KEY, false) === true
-    );
-}
-
 async function writeFocused(next: string[]): Promise<void> {
     await vscode.workspace
         .getConfiguration(CONFIG_SECTION)
@@ -120,21 +110,6 @@ export async function removeFocusedPath(targetPath: string): Promise<boolean> {
         return false;
     }
     await writeFocused(next);
-    return true;
-}
-
-/** 切換 Focus-only projection；狀態相同時不寫設定。 */
-export async function setFocusedOnly(active: boolean): Promise<boolean> {
-    if (loadFocusedOnly() === active) {
-        return false;
-    }
-    await vscode.workspace
-        .getConfiguration(CONFIG_SECTION)
-        .update(
-            FOCUSED_ONLY_KEY,
-            active,
-            vscode.ConfigurationTarget.Global
-        );
     return true;
 }
 

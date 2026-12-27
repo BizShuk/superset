@@ -198,22 +198,26 @@ describe("sync filter helpers", () => {
         expect(nextSyncFilterMode("unsynced")).toBe("all");
     });
 
-    it("classifies clean upstream-synced repos as synced", () => {
-        const clean = status({ hasUncommitted: false });
-        expect(isGitFolderUnsynced(clean)).toBe(false);
-        expect(matchesSyncFilter(clean, "synced")).toBe(true);
-        expect(matchesSyncFilter(clean, "unsynced")).toBe(false);
-        expect(matchesSyncFilter(clean, "all")).toBe(true);
+    it("classifies clean upstream-synced and clean no-upstream repos as synced", () => {
+        for (const clean of [
+            status({ hasUncommitted: false }),
+            status({ hasUpstream: false, hasUncommitted: false }),
+        ]) {
+            expect(isGitFolderUnsynced(clean)).toBe(false);
+            expect(matchesSyncFilter(clean, "synced")).toBe(true);
+            expect(matchesSyncFilter(clean, "unsynced")).toBe(false);
+            expect(matchesSyncFilter(clean, "all")).toBe(true);
+        }
     });
 
-    it("classifies behind, ahead, no-upstream, diff lines, and uncommitted repos as unsynced", () => {
+    it("classifies behind, ahead, diff lines, and uncommitted repos as unsynced (including no-upstream with changes)", () => {
         const cases: Array<Partial<GitFolderStatus>> = [
             { behind: 1 },
             { ahead: 2 },
-            { hasUpstream: false },
             { added: 3 },
             { removed: 1 },
             { hasUncommitted: true },
+            { hasUpstream: false, hasUncommitted: true },
         ];
         for (const partial of cases) {
             const s = status(partial);

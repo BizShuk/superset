@@ -83,6 +83,7 @@ let findOpen = false;
 let findQuery = "";
 let findMatches = [];
 let findIndex = -1;
+let textScale = 1;
 const autoOpenedDetails = new Set();
 const saved = api.getState();
 if (saved && saved.file === file) {
@@ -92,6 +93,11 @@ if (saved && saved.file === file) {
     if (saved.findOpen && typeof saved.findQuery === "string") {
         findOpen = true;
         findQuery = saved.findQuery;
+    }
+    if (typeof saved.textScale === "number" && Number.isFinite(saved.textScale)) {
+        textScale = saved.textScale;
+        window.__supersetMdTextScale = textScale;
+        document.documentElement.style.setProperty("--md-text-scale", String(textScale));
     }
     window.scrollTo(0, saved.scroll);
 }
@@ -104,9 +110,17 @@ const save = () => {
         cursor,
         findOpen,
         findQuery,
+        textScale,
         boxes: Object.fromEntries(boxes.filter((b) => b.id).map((box) => [box.id, box.checked])),
     });
 };
+window.addEventListener("superset.mdTextScaleChange", (event) => {
+    const next = event && event.detail && event.detail.scale;
+    if (typeof next === "number" && Number.isFinite(next)) {
+        textScale = next;
+        save();
+    }
+});
 const setCursor = (el, scroll = true) => {
     if (activeEl && activeEl !== el) activeEl.classList.remove("kb-focus");
     activeEl = el || null;
@@ -338,13 +352,13 @@ const findBar = document.createElement("div");
 findBar.className = "todo-find-bar";
 findBar.hidden = true;
 findBar.setAttribute("role", "search");
-findBar.setAttribute("aria-label", "Find in TODO Preview");
+findBar.setAttribute("aria-label", "Find in Markdown Preview");
 
 const findInput = document.createElement("input");
 findInput.type = "text";
 findInput.className = "todo-find-input";
 findInput.placeholder = "Find";
-findInput.setAttribute("aria-label", "Find in TODO Preview");
+findInput.setAttribute("aria-label", "Find in Markdown Preview");
 
 const findCount = document.createElement("span");
 findCount.className = "todo-find-count";

@@ -252,6 +252,17 @@ describe("extension activation via PluginManager", () => {
         expect(cmds.has("superset.todoNew")).toBe(false);
     });
 
+    it("does not register the removed Terminals TreeView", async () => {
+        const ext = fakeExtCtx();
+        const createTreeView = vi.mocked(vscode.window.createTreeView);
+        createTreeView.mockClear();
+
+        await activate(ext);
+
+        const viewIds = createTreeView.mock.calls.map((call) => call[0]);
+        expect(viewIds).not.toContain("superset.terminals");
+    });
+
     it("does not register the removed left-panel TODO TreeView", async () => {
         const ext = fakeExtCtx();
         const createTreeView = vi.mocked(vscode.window.createTreeView);
@@ -307,8 +318,10 @@ describe("extension activation via PluginManager", () => {
             "superset.cliLauncherAddPath",
             "superset.cliLauncherAddPathToFocus",
             "superset.cliLauncherRemovePathFromFocus",
-            "superset.cliLauncherShowFocusedOnly",
-            "superset.cliLauncherShowAllPaths",
+            "superset.cliLauncherScopeCurrent",
+            "superset.cliLauncherScopeFocused",
+            "superset.cliLauncherScopeAll",
+            "superset.cliLauncherExpandAll",
             "superset.cliLauncherSyncFilterAll",
             "superset.cliLauncherSyncFilterSynced",
             "superset.cliLauncherSyncFilterUnsynced",
@@ -448,7 +461,7 @@ describe("extension activation via PluginManager", () => {
         expect(contextValues()).toEqual([false, true, false, false]);
     });
 
-    it("forwards Repo Path selection and Refresh to the Change provider", async () => {
+    it("forwards Repo selection and Refresh to the Change provider", async () => {
         const createTreeView = vi.mocked(vscode.window.createTreeView);
         createTreeView.mockClear();
         await activate(fakeExtCtx());

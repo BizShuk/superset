@@ -71,9 +71,28 @@ describe("toggleTodoPreview", () => {
         expect(close).toHaveBeenCalledWith(tab);
     });
 
-    it("ignores files other than README.todo", async () => {
+    it("opens the Custom Editor preview from a .md, .markdown, or .todo source editor", async () => {
+        for (const filePath of [
+            "/repo/README.md",
+            "/repo/notes.markdown",
+            "/repo/tasks.todo",
+        ]) {
+            executeCommand.mockClear();
+            const uri = { path: filePath };
+            state.activeTextEditor = { document: { uri }, viewColumn: 1 };
+            await toggleTodoPreview();
+            expect(executeCommand).toHaveBeenCalledWith(
+                "vscode.openWith",
+                uri,
+                TODO_PREVIEW_EDITOR_VIEW_TYPE,
+                1
+            );
+        }
+    });
+
+    it("ignores non-markdown/non-todo files", async () => {
         state.activeTextEditor = {
-            document: { uri: { path: "/repo/README.md" } },
+            document: { uri: { path: "/repo/index.ts" } },
             viewColumn: 1,
         };
         await toggleTodoPreview();
@@ -96,7 +115,7 @@ describe("README.todo preview manifest", async () => {
     it("registers superset.todoPreviewEditor as an optional custom editor for MD and TODO files", () => {
         expect(manifest.contributes.customEditors).toContainEqual({
             viewType: "superset.todoPreviewEditor",
-            displayName: "Superset MD/TODO Preview",
+            displayName: "Superset Markdown Preview",
             selector: [
                 { filenamePattern: "README.todo" },
                 { filenamePattern: "*.todo" },
@@ -107,12 +126,12 @@ describe("README.todo preview manifest", async () => {
         });
     });
 
-    it("binds the left-hand Cmd+Shift+V toggle only for README.todo", () => {
+    it("binds the left-hand Cmd+Shift+V toggle for README.todo, *.todo, *.md, *.markdown and the custom editor", () => {
         expect(manifest.contributes.keybindings).toContainEqual({
             command: "superset.todoTogglePreview",
             key: "shift+ctrl+v",
             mac: "shift+cmd+v",
-            when: "resourceFilename == README.todo",
+            when: "resourceFilename == README.todo || resourceExtname == .todo || resourceExtname == .md || resourceExtname == .markdown || activeCustomEditorId == superset.todoPreviewEditor",
         });
     });
 });

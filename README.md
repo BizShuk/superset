@@ -22,7 +22,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
 | `Projects Setup`          | 建立 `~/projects` 並 clone BizShuk aggregation repositories | 初始化開發工作區的人                 |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |
-| `CLI` 面板                | 以 `Repo Path` 與 Focus list 選 repository、啟動 agent CLI，並在 `Change` View 管理變更與檢視 Diff | 常在多個專案間切換跑 agent CLI 的人 |
+| `CLI` 面板                | 以 `Repo` 與 Focus list 選 repository、啟動 agent CLI，並在 `Change` View 管理變更與檢視 Diff | 常在多個專案間切換跑 agent CLI 的人 |
 
 ---
 
@@ -303,9 +303,9 @@ subtype 與 TTL 也有固定上限，避免持續廣播造成 extension host 無
 3. 預覽畫面:
     - 每個 `## Section` 標題旁有 `▸` / `▾` 三角 icon → 點擊摺疊/展開
     - 右上分頁列 icon 按鈕:切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`、`Switch Theme` / `Default Theme`,以及 `Archive Done` (把非 `## Archive` 區塊內已完成的 task 移入 `## Archive`)
-4. Editor preview 為純 CSS 互動,不會直接寫回 checkbox;需要從預覽標記完成、調整優先級、切換類型或搬移區塊,請改用右側 `TODO Preview` 面板的 `d` / `p` / `t` / `s` 快捷鍵,或按 `Cmd+Shift+V` 切回原始檔編輯。
+4. Editor preview 為純 CSS 互動,不會直接寫回 checkbox;需要從預覽標記完成、調整優先級、切換類型或搬移區塊,請改用右側 `Markdown Preview` 面板的 `d` / `p` / `t` / `s` 快捷鍵,或按 `Cmd+Shift+V` 切回原始檔編輯。
 
-**右側面板**:按 `Ctrl+Shift+T`(Windows/Linux: `Ctrl+Shift+Alt+T`)或點 Secondary Side Bar 的 `TODO Preview` 圖示,不離開目前 editor 就能看同樣的預覽;面板顯示時再按一次快捷鍵會關閉右側欄。預設顯示 workspace root 的 `README.todo`,標題列按鈕可切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`、`Switch Theme`、`Disable Wrap` / `Enable Wrap`、一鍵 `Archive Done`,以及改選其他 `README.todo`;檔案變更時自動更新。面板聚焦時按 `Cmd+F`(Windows/Linux: `Ctrl+F`)或 `/` 可開啟搜尋框,即時高亮符合項目(`Enter` / `Shift+Enter` 切換上下一筆,`Esc` 關閉),並暫時展開含符合項目的摺疊區塊與 nested list(不改變原本摺疊狀態)。面板支援鍵盤導覽與寫回原檔:`d` 切換完成狀態、`p` 循環切換優先級、`t` 循環切換任務類型、`s` 搬移任務到其他 `##` 區塊、`r` 移除任務、`c` 複製任務;對 checkbox task **點擊兩下**或**右鍵 `Edit Task`** 可直接編輯原文 (`Enter` 或失焦儲存寫回檔案,`Esc` 取消並離開輸入框焦點)。`Plans` 列表項目右側亦提供複製按鈕(或按 `c`),僅複製 plan 的相對路徑,不提供 `d` / `r` 狀態切換或移除操作。需要 VS Code 1.107 以上。
+**右側面板**:按 `Ctrl+Shift+T`(Windows/Linux: `Ctrl+Shift+Alt+T`)或點 Secondary Side Bar 的 `Markdown Preview` 圖示,不離開目前 editor 就能看同樣的預覽;面板顯示時再按一次快捷鍵會關閉右側欄。預設顯示 workspace root 的 `README.todo`,標題列按鈕可切換 `Show All` / `Hide Done`、`Fold All` / `Unfold All`、`Switch Theme`、`Disable Wrap` / `Enable Wrap`、一鍵 `Archive Done`,以及改選其他 `README.todo`;檔案變更時自動更新。面板聚焦時按 `Cmd+F`(Windows/Linux: `Ctrl+F`)或 `/` 可開啟搜尋框,即時高亮符合項目(`Enter` / `Shift+Enter` 切換上下一筆,`Esc` 關閉),並暫時展開含符合項目的摺疊區塊與 nested list(不改變原本摺疊狀態)。面板支援鍵盤導覽與寫回原檔:`d` 切換完成狀態、`p` 循環切換優先級、`t` 循環切換任務類型、`s` 搬移任務到其他 `##` 區塊、`r` 移除任務、`c` 複製任務;對 checkbox task **點擊兩下**或**右鍵 `Edit Task`** 可直接編輯原文 (`Enter` 或失焦儲存寫回檔案,`Esc` 取消並離開輸入框焦點)。`Plans` 列表項目右側亦提供複製按鈕(或按 `c`),僅複製 plan 的相對路徑,不提供 `d` / `r` 狀態切換或移除操作。需要 VS Code 1.107 以上。
 
 ---
 
@@ -389,8 +389,8 @@ Git hooks 由 `platform/inf` 擁有，Superset 不再安裝。在 repo 根目錄
 
 ### 12. `CLI` — 路徑啟動器
 
-Activity Bar 上獨立的 `CLI` 圖示，container 內有 `Repo Path` 與 `Change` 兩個 View。
-`Repo Path` 以`兩層`樹狀列出 `~/projects` 底下的 Git repositories：
+Activity Bar 上獨立的 `CLI` 圖示，container 內有 `Repo` 與 `Change` 兩個 View。
+`Repo` 以`兩層`樹狀列出 `~/projects` 底下的 Git repositories：
 
 ```text
 CLI
@@ -415,7 +415,7 @@ Regex 明確加入。
 
 #### Change View
 
-在 `Repo Path` 單選一個 Git repository，`Change` View 會以 `Staged Changes`、
+在 `Repo` 單選一個 Git repository，`Change` View 會以 `Staged Changes`、
 `Unstaged Changes`、`Untracked Changes` 三個非空 top-level Tree Items 顯示變更，下一層
 使用 compact folder/file hierarchy，整體沿用 VS Code native Tree View 與 File Icon Theme。
 多選時不會猜測 repository，必須保留單一選取；explicit non-repository path 也會明確
@@ -438,7 +438,7 @@ Superset 不建立重複 workflow。Change action 失敗時會顯示原因。
 點擊 Change Item 會在 Editor 區域開啟 VS Code Diff Editor：staged change 比較
 `HEAD → index`，unstaged change 比較 `index → working tree`，untracked change 比較
 `empty → working tree`；刪除與 rename 仍保留正確的空白 side 或 original path。
-`Refresh` 可同時重讀 `Repo Path` Git summary 與目前 `Change` list。
+`Refresh` 可同時重讀 `Repo` Git summary 與目前 `Change` list。
 
 #### git 分支、遠端落差與行數增減
 
@@ -494,7 +494,7 @@ terminals。每列 description 顯示
 #### 逐步操作
 
 1. 點 Activity Bar 的 `CLI` 圖示打開面板。
-2. 在 `Repo Path` 單選 repository，於 `Change` View 檢查三個 categories 與 marker；
+2. 在 `Repo` 單選 repository，於 `Change` View 檢查三個 categories 與 marker；
    點任一 Change Item 會開啟對應狀態的 Diff Editor。
 3. 透過 group、folder 或 file actions 執行 `Stage` / `Unstage` / `Discard`；從 View title
    可執行 `Refresh`。需要 commit 時直接使用 VS Code native Source Control。
@@ -502,8 +502,8 @@ terminals。每列 description 顯示
    `Git Pull`、`Git Push`。點 Claude / Agy 會在`編輯區`開一個 terminal 分頁,
    cwd 設在該路徑並執行對應的 CLI;點 `Git Pull` / `Git Push` 會在背景直接於
    該資料夾執行對應 git 命令,顯示進度與結果通知並刷新面板狀態。
-5. 先選取 path row 並讓面板保持焦點:`Cmd+N` 以新視窗開啟；`Ctrl+1` 開純 terminal；
-   `Ctrl+2` / `Ctrl+3` 分別執行 Claude / Agy。只有 item focus、沒有
+5. 先選取 path row 並讓面板保持焦點:`Cmd+N` 以新視窗開啟；`Ctrl+1` / `Ctrl+2` 分別執行
+   `Git Pull` / `Git Push`；`Ctrl+3` 執行 Agy；`Ctrl+4` 執行 Claude。只有 item focus、沒有
    selection 時不會觸發。
 6. 按住 `Cmd` / `Ctrl` 多選數列再按快捷鍵,每個路徑各開一個 terminal,只有最後一個
    會搶焦點。
@@ -667,11 +667,11 @@ code --install-extension superset-*.vsix
 | `Superset: New Terminal`                        | `Ctrl+Shift+``      | 開新 terminal                                                                 |
 | `Superset: New Group`                           | —                   | 新增 terminal 群組                                                            |
 | `Superset: Rename` / `Rename Group`             | `F2`(terminal 面板) | 重新命名                                                                      |
-| `Superset: Toggle TODO Preview Panel`           | `Ctrl+Shift+T`(mac) / `Ctrl+Shift+Alt+T` | 開啟 / 關閉 Secondary Side Bar 的 `TODO Preview`            |
-| `Superset: Find in TODO Preview`                | `Cmd+F`(mac) / `Ctrl+F` 或 `/`(`TODO Preview` 聚焦時) | 在 `TODO Preview` 面板內搜尋並高亮符合項目 |
-| `Superset: Select README.todo for Preview Panel` | —                  | 選擇右側面板要顯示的 `README.todo`                                            |
+| `Superset: Toggle Markdown Preview Panel`           | `Ctrl+Shift+T`(mac) / `Ctrl+Shift+Alt+T` | 開啟 / 關閉 Secondary Side Bar 的 `Markdown Preview`            |
+| `Superset: Find in Markdown Preview`                | `Cmd+F`(mac) / `Ctrl+F` 或 `/`(`Markdown Preview` 聚焦時) | 在 `Markdown Preview` 面板內搜尋並高亮符合項目 |
+| `Superset: Select File for Markdown Preview Panel` | —                  | 選擇右側面板要顯示的 `README.todo`                                            |
 | `Superset: Open README.todo`                    | —                   | 以預覽開啟專案 `README.todo`,多份時先選                                       |
-| `Superset: Toggle README.todo Preview`          | `Cmd+Shift+V`(`README.todo`) | 在 `README.todo` 預覽與原始碼之間切換                                 |
+| `Superset: Toggle Markdown Preview`          | `Cmd+Shift+V`(`README.todo` / `*.todo` / `*.md` / `*.markdown`) | 在 Markdown 預覽與原始碼之間切換                                 |
 | `Superset: Toggle Todo`                         | —                   | 切換該列完成狀態                                                              |
 | `Superset: Focus Panel`                         | —                   | 聚焦側欄面板                                                                  |
 | `Superset: Open Settings`                       | —                   | 開啟並過濾 Superset 的 native Settings                                        |
@@ -680,9 +680,9 @@ code --install-extension superset-*.vsix
 | `Copy GitHub URL`                               | —                   | Explorer 檔案右鍵複製固定 `master` GitHub URL                                 |
 | `Superset: Install Default Project`             | —                   | 安裝 ignore files、預設 project directories 與 `AGENTS.md` symbolic link      |
 | `Superset: Projects Setup`                      | —                   | 建立 `~/projects` 並 clone 13 個 BizShuk repositories（含 submodules）        |
-| `CLI: Open with Claude` / `Agy`                 | `Ctrl+2/3`(CLI 面板且已選 path) | 在選取路徑開 terminal 並執行對應 agent CLI                          |
-| `CLI: Git Pull` / `Git Push`                    | —                   | 在選取 repository 背景執行 `git pull` / `git push` 並刷新面板狀態             |
-| `CLI: Open Terminal at Path`                    | `Ctrl+1`(CLI 面板且已選 path) | 只在選取路徑開 terminal,不執行命令                                      |
+| `CLI: Open with Claude` / `Agy`                 | `Ctrl+4/3`(CLI 面板且已選 path) | 在選取路徑開 terminal 並執行對應 agent CLI                          |
+| `CLI: Git Pull` / `Git Push`                    | `Ctrl+1/2`(CLI 面板且已選 path) | 在選取 repository 背景執行 `git pull` / `git push` 並刷新面板狀態             |
+| `CLI: Open Terminal at Path`                    | —                   | 只在選取路徑開 terminal,不執行命令                                      |
 | `CLI: Open in New Window`                       | `Cmd+N`(CLI 面板且已選 path) | 以獨立 VS Code window 開啟選取路徑                                      |
 | `CLI: Create Subfolder`                         | —                   | 在每個選取路徑建立同名 direct subfolder                                       |
 | `CLI: Pin Path` / `Unpin Path`                  | —                   | 釘選/取消釘選 root 以外的路徑                                                 |

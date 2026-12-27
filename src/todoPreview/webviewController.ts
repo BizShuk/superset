@@ -32,7 +32,7 @@ export const TODO_STYLE_FILES = [
     "md-nav.css",
     "todo-panel.css",
 ] as const;
-export const TODO_SCRIPT_FILES = ["md-nav.js"] as const;
+export const TODO_SCRIPT_FILES = ["md-nav.js", "md-scale.js"] as const;
 
 export interface TodoEditRange {
     lineIndex: number;

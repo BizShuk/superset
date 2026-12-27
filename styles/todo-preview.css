@@ -217,6 +217,7 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
     border-radius: 6px;
     padding: 4px 0;
     margin-left: 0;
+    font-size: var(--md-base-font-size, 18px);
     transition: background-color 120ms ease;
 }
 
@@ -274,7 +275,7 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
     width: auto;
     padding: 0;
     background: transparent;
-    font-size: 1.9em;
+    font-size: calc(var(--md-base-font-size, 18px) * 1.9);
     line-height: 1.2;
 }
 
@@ -284,7 +285,7 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
     padding: 0.24em 0.56em;
     border-radius: 5px;
     background: var(--md-h2-bg, color-mix(in srgb, #3fb9a0 12%, transparent));
-    font-size: 1.32em;
+    font-size: calc(var(--md-base-font-size, 18px) * 1.32);
     line-height: 1.26;
 }
 
@@ -295,7 +296,7 @@ body.vscode-light .todo-preview:has(#theme-alt:checked) .tree-block {
     padding: 0.14em 0.45em;
     border-radius: 4px;
     background: var(--md-h3-bg, color-mix(in srgb, #d29922 15%, transparent));
-    font-size: 1.12em;
+    font-size: calc(var(--md-base-font-size, 18px) * 1.12);
     line-height: 1.3;
 }
 

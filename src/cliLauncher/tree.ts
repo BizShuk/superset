@@ -30,7 +30,6 @@ import * as vscode from "vscode";
 import { buildCLILauncherCatalog } from "./catalog";
 import {
     loadEntrySelectors,
-    loadFocusedOnly,
     loadFocusedPaths,
     loadHiddenRules,
     loadRoots,
@@ -45,7 +44,10 @@ import {
     type GitFolderStatus,
     type SyncFilterMode,
 } from "./gitStatus";
-import { filterRepositoryFolders } from "./repositoryDiscovery";
+import {
+    filterRepositoryFolders,
+    scanCurrentWorkspaceRepositories,
+} from "./repositoryDiscovery";
 import { scanRoots } from "./scan";
 import type { TrackedCLITerminal } from "./terminalTracker";
 
@@ -115,6 +117,7 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
     readonly children: readonly CLIEntry[];
     /** 分支、領先／落後與行數增減;不是 repository 時是空字串。 */
     private readonly gitSummary: string;
+    private readonly defaultExpanded: boolean;
 
     constructor(
         readonly entry: CLIEntry,
@@ -128,20 +131,26 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
             terminalCount?: number;
             /** 含子孫路徑的總數;省略時等於自己的數量。 */
             totalTerminalCount?: number;
+            /** 是否預設展開;未同步篩選模式下預設展開。 */
+            expanded?: boolean;
         }
     ) {
         const children = options.children ?? [];
         const terminalCount = options.terminalCount ?? 0;
         const hasChildren = children.length > 0 || terminalCount > 0;
+        const defaultExpanded = options.expanded ?? false;
         super(
             entry.label,
-            hasChildren
-                ? vscode.TreeItemCollapsibleState.Collapsed
-                : vscode.TreeItemCollapsibleState.None
+            !hasChildren
+                ? vscode.TreeItemCollapsibleState.None
+                : defaultExpanded
+                  ? vscode.TreeItemCollapsibleState.Expanded
+                  : vscode.TreeItemCollapsibleState.Collapsed
         );
 
         this.children = children;
         this.gitSummary = formatGitFolderStatus(options.git);
+        this.defaultExpanded = defaultExpanded;
         this.id = options.id;
         this.iconPath = FOLDER_ICON;
         this.updateTerminalCount({
@@ -161,7 +170,9 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
         const hasChildren = this.children.length > 0 || counts.own > 0;
         this.collapsibleState = !hasChildren
             ? vscode.TreeItemCollapsibleState.None
-            : vscode.TreeItemCollapsibleState.Collapsed;
+            : this.defaultExpanded
+              ? vscode.TreeItemCollapsibleState.Expanded
+              : vscode.TreeItemCollapsibleState.Collapsed;
         this.description = formatPathDescription(this.gitSummary, counts);
         // tooltip 只回答兩件事:這個路徑現在的 git 狀態,以及開了幾個 CLI terminal。
         this.tooltip = new vscode.MarkdownString(
@@ -205,8 +216,14 @@ export type CLILauncherTreeItem = CLIEntryTreeItem | CLITerminalTreeItem;
  */
 export const AUTO_REFRESH_INTERVAL_MS = 300_000;
 
-/** 預設只顯示未同步的 repository (含未展開子路徑有未同步時的父層)。 */
-export const DEFAULT_SYNC_FILTER: SyncFilterMode = "unsynced";
+/** 預設顯示所有 repository,讓目前 workspace repo 與 sub-repos 一打開就看得見。 */
+export const DEFAULT_SYNC_FILTER: SyncFilterMode = "all";
+
+/** 路徑範圍模式:`current` (目前 workspace repo 與 sub-repos) / `focused` / `all`。 */
+export type ScopeMode = "current" | "focused" | "all";
+
+/** 預設只顯示目前 workspace path 的 repo 與其下 sub-repos。 */
+export const DEFAULT_SCOPE_MODE: ScopeMode = "current";
 
 export class CLILauncherTreeProvider
     implements vscode.TreeDataProvider<CLILauncherTreeItem>, vscode.Disposable
@@ -230,15 +247,19 @@ export class CLILauncherTreeProvider
     private refreshTimer?: ReturnType<typeof setInterval>;
     /** 是否已有一輪 pull 在跑;連按 `Refresh` 不該疊出併發連線。 */
     private pulling = false;
-    /** 同步狀態篩選模式;預設顯示未同步。 */
+    /** 同步狀態篩選模式;預設顯示全部。 */
     private syncFilter: SyncFilterMode;
+    /** 路徑範圍篩選模式;預設顯示目前 workspace path 與 sub-repos。 */
+    private scope: ScopeMode;
 
     constructor(
         private readonly terminalSource: CLITerminalSource = EMPTY_TERMINAL_SOURCE,
         private readonly autoRefreshIntervalMs: number = AUTO_REFRESH_INTERVAL_MS,
-        initialSyncFilter: SyncFilterMode = DEFAULT_SYNC_FILTER
+        initialSyncFilter: SyncFilterMode = DEFAULT_SYNC_FILTER,
+        initialScope: ScopeMode = DEFAULT_SCOPE_MODE
     ) {
         this.syncFilter = initialSyncFilter;
+        this.scope = initialScope;
         this.terminalChangeSubscription = terminalSource.onDidChange((path) => {
             this.refreshTerminalPath(path);
         });
@@ -280,6 +301,18 @@ export class CLILauncherTreeProvider
             return;
         }
         this.syncFilter = mode;
+        this.refresh();
+    }
+
+    getScope(): ScopeMode {
+        return this.scope;
+    }
+
+    setScope(mode: ScopeMode): void {
+        if (this.scope === mode) {
+            return;
+        }
+        this.scope = mode;
         this.refresh();
     }
 
@@ -384,32 +417,48 @@ export class CLILauncherTreeProvider
 
     private async topLevelItems(): Promise<CLIEntryTreeItem[]> {
         this.pathItems.clear();
-        const home = os.homedir();
-        const catalog = buildCLILauncherCatalog(
-            loadEntrySelectors(),
-            await scanRoots(loadRoots(), home),
-            loadHiddenRules(),
-            home
-        );
-        const defaultFolders = await filterRepositoryFolders(catalog.folders);
         const focusedPaths = loadFocusedPaths();
         this.focusedPaths = new Set(focusedPaths);
-        const projection = projectFocusedPaths(
-            catalog.entries,
-            defaultFolders,
-            focusedPaths,
-            loadFocusedOnly()
-        );
+
+        let entries: Array<{ source: "literal" | "regex"; entry: CLIEntry }> =
+            [];
+        let folders: Array<{ entry: CLIEntry; children: CLIEntry[] }> = [];
+
+        if (this.scope === "current") {
+            const workspacePaths = (
+                vscode.workspace.workspaceFolders ?? []
+            ).map((folder) => folder.uri.fsPath);
+            folders = await scanCurrentWorkspaceRepositories(workspacePaths);
+        } else {
+            const home = os.homedir();
+            const catalog = buildCLILauncherCatalog(
+                loadEntrySelectors(),
+                await scanRoots(loadRoots(), home),
+                loadHiddenRules(),
+                home
+            );
+            const defaultFolders = await filterRepositoryFolders(
+                catalog.folders
+            );
+            const projection = projectFocusedPaths(
+                catalog.entries,
+                defaultFolders,
+                focusedPaths,
+                this.scope === "focused"
+            );
+            entries = projection.entries;
+            folders = projection.folders;
+        }
 
         // 一次把這一層要顯示的路徑全部問完,再分配給各列;逐列 await 會把數十次
         // git 呼叫串成序列,面板要等最後一個才畫得出來。開啟同步篩選時,一併查詢
         // 第二層子路徑,才能判斷 category container 底下有沒有符合條件的 repo。
         const pathsToQuery = [
-            ...projection.entries.map(({ entry }) => entry.path),
-            ...projection.folders.map((folder) => folder.entry.path),
+            ...entries.map(({ entry }) => entry.path),
+            ...folders.map((folder) => folder.entry.path),
             ...(this.syncFilter === "all"
                 ? []
-                : projection.folders.flatMap((folder) =>
+                : folders.flatMap((folder) =>
                       folder.children.map((child) => child.path)
                   )),
         ];
@@ -417,8 +466,8 @@ export class CLILauncherTreeProvider
 
         const visibleEntries =
             this.syncFilter === "all"
-                ? projection.entries
-                : projection.entries.filter(({ entry }) =>
+                ? entries
+                : entries.filter(({ entry }) =>
                       matchesSyncFilter(status.get(entry.path), this.syncFilter)
                   );
 
@@ -442,7 +491,7 @@ export class CLILauncherTreeProvider
             );
         });
 
-        for (const folder of projection.folders) {
+        for (const folder of folders) {
             let children = folder.children;
             if (this.syncFilter !== "all") {
                 const matchingChildren = folder.children.filter((child) =>
@@ -470,6 +519,7 @@ export class CLILauncherTreeProvider
                         git: status.get(folder.entry.path),
                         terminalCount: counts.own,
                         totalTerminalCount: counts.total,
+                        expanded: false,
                     })
                 )
             );

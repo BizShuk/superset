@@ -95,7 +95,7 @@ describe("Removed Overall panel", () => {
             manifest.contributes.viewsContainers.activitybar.map(
                 (c: { id: string }) => c.id
             )
-        ).toEqual(["superset", "cli", "npmScripts"]);
+        ).toEqual(["superset", "npmScripts"]);
     });
 
     it("declares no superset.projectsTodo* command or menu entry", () => {
@@ -160,24 +160,27 @@ describe("Superset view layout manifest contributions", () => {
     it("declares the requested initial visibility and relative size for every view", () => {
         expect(manifest.contributes.views.superset).toEqual([
             {
-                id: "superset.terminals",
-                name: "Terminals",
+                id: "superset.cliLauncher.paths",
+                name: "Repo",
                 contextualTitle: "SuperSet",
-                visibility: "visible",
-                initialSize: 1,
+            },
+            {
+                id: "superset.cliLauncher.changes",
+                name: "Change",
+                contextualTitle: "SuperSet",
             },
             {
                 id: "superset.mdns",
                 name: "MDNS",
                 contextualTitle: "SuperSet",
-                visibility: "collapsed",
+                visibility: "hidden",
                 initialSize: 3,
             },
             {
                 id: "superset.topology",
                 name: "Topology",
                 contextualTitle: "SuperSet",
-                visibility: "collapsed",
+                visibility: "hidden",
                 initialSize: 3,
             },
             {
@@ -196,6 +199,20 @@ describe("Superset view layout manifest contributions", () => {
             },
         ]);
     });
+
+    it("binds ctrl+cmd+s on macOS to focus the Superset view", () => {
+        const containers = manifest.contributes.viewsContainers as {
+            activitybar: { id: string; title: string; icon: string }[];
+        };
+        expect(
+            containers.activitybar.find((c) => c.id === "superset")?.title
+        ).toBe("SuperSet (⌃⌘S)");
+        expect(manifest.contributes.keybindings).toContainEqual({
+            command: "superset.focusView",
+            key: "ctrl+alt+s",
+            mac: "ctrl+cmd+s",
+        });
+    });
 });
 
 describe("CLI Launcher manifest contributions", () => {
@@ -209,21 +226,20 @@ describe("CLI Launcher manifest contributions", () => {
         manifest.contributes.commands.map((c) => [c.command, c.title])
     );
 
-    it("gives the panel its own activity-bar container backed by a pkg/resources icon", () => {
+    it("places Repo and Change as the first two panels in the Superset container", () => {
         const containers = manifest.contributes.viewsContainers as {
             activitybar: { id: string; title: string; icon: string }[];
         };
-        expect(containers.activitybar).toContainEqual({
-            id: "cli",
-            title: "CLI",
-            icon: "pkg/resources/cli.png",
-        });
-        expect(manifest.contributes.views.cli).toEqual([
-            { id: VIEW_ID, name: "Repo Path", contextualTitle: "CLI" },
+        expect(
+            containers.activitybar.find((c) => c.id === "cli")
+        ).toBeUndefined();
+        expect(manifest.contributes.views.cli).toBeUndefined();
+        expect(manifest.contributes.views.superset.slice(0, 2)).toEqual([
+            { id: VIEW_ID, name: "Repo", contextualTitle: "SuperSet" },
             {
                 id: "superset.cliLauncher.changes",
                 name: "Change",
-                contextualTitle: "CLI",
+                contextualTitle: "SuperSet",
             },
         ]);
     });
@@ -253,12 +269,16 @@ describe("CLI Launcher manifest contributions", () => {
         expect(titles.get("superset.cliLauncherRemovePathFromFocus")).toBe(
             "Remove from Focus List"
         );
-        expect(titles.get("superset.cliLauncherShowFocusedOnly")).toBe(
-            "Show Focused Paths Only"
+        expect(titles.get("superset.cliLauncherScopeCurrent")).toBe(
+            "Scope: Current Path (Switch to Focused)"
         );
-        expect(titles.get("superset.cliLauncherShowAllPaths")).toBe(
-            "Show All Paths"
+        expect(titles.get("superset.cliLauncherScopeFocused")).toBe(
+            "Scope: Focused Paths (Switch to All)"
         );
+        expect(titles.get("superset.cliLauncherScopeAll")).toBe(
+            "Scope: All Paths (Switch to Current Path)"
+        );
+        expect(titles.get("superset.cliLauncherExpandAll")).toBe("Expand All");
         expect(titles.get("superset.cliLauncherSyncFilterAll")).toBe(
             "Sync Filter: All (Switch to Synced)"
         );
@@ -297,36 +317,40 @@ describe("CLI Launcher manifest contributions", () => {
 
     });
 
-    it("offers one native Filter action in the CLI title bar", () => {
+    it("keeps native Filter bound to cmd+f without a title-bar button", () => {
         const titleMenu = manifest.contributes.menus["view/title"].filter(
             (m) => m.command?.startsWith("superset.cliLauncher")
         );
-        const filter = titleMenu.find(
-            (m) => m.command === "superset.cliLauncherFilter"
-        );
-        expect(filter?.when).toBe(`view == ${VIEW_ID}`);
-
-        const clear = titleMenu.find(
-            (m) => m.command === "superset.cliLauncherClearFilter"
-        );
-        expect(clear).toBeUndefined();
+        expect(
+            titleMenu.find((m) => m.command === "superset.cliLauncherFilter")
+        ).toBeUndefined();
+        expect(
+            titleMenu.find(
+                (m) => m.command === "superset.cliLauncherClearFilter"
+            )
+        ).toBeUndefined();
     });
 
-    it("offers one persistent Focus toggle in the CLI title bar", () => {
+    it("offers a three-state Scope toggle in the CLI title bar", () => {
         const titleMenu = manifest.contributes.menus["view/title"];
         expect(titleMenu).toContainEqual({
-            command: "superset.cliLauncherShowFocusedOnly",
-            when: `view == ${VIEW_ID} && config.superset.cliLauncher.focusedOnly != true`,
+            command: "superset.cliLauncherScopeCurrent",
+            when: `view == ${VIEW_ID} && superset.cliLauncher.scope == 'current'`,
             group: "navigation@2",
         });
         expect(titleMenu).toContainEqual({
-            command: "superset.cliLauncherShowAllPaths",
-            when: `view == ${VIEW_ID} && config.superset.cliLauncher.focusedOnly == true`,
+            command: "superset.cliLauncherScopeFocused",
+            when: `view == ${VIEW_ID} && superset.cliLauncher.scope == 'focused'`,
+            group: "navigation@2",
+        });
+        expect(titleMenu).toContainEqual({
+            command: "superset.cliLauncherScopeAll",
+            when: `view == ${VIEW_ID} && superset.cliLauncher.scope != 'current' && superset.cliLauncher.scope != 'focused'`,
             group: "navigation@2",
         });
     });
 
-    it("offers Refresh from both Repo Path and Change views", () => {
+    it("offers Expand All and Refresh from Repo view", () => {
         const refreshEntries = manifest.contributes.menus["view/title"].filter(
             (item) => item.command === "superset.cliLauncherRefresh"
         );
@@ -334,7 +358,7 @@ describe("CLI Launcher manifest contributions", () => {
             {
                 command: "superset.cliLauncherRefresh",
                 when: `view == ${VIEW_ID}`,
-                group: "navigation@6",
+                group: "navigation@7",
             },
             {
                 command: "superset.cliLauncherRefresh",
@@ -342,6 +366,11 @@ describe("CLI Launcher manifest contributions", () => {
                 group: "navigation@1",
             },
         ]);
+        expect(manifest.contributes.menus["view/title"]).toContainEqual({
+            command: "superset.cliLauncherExpandAll",
+            when: `view == ${VIEW_ID}`,
+            group: "navigation@6",
+        });
     });
 
     it("offers a three-state sync filter toggle in the CLI title bar", () => {
@@ -431,6 +460,8 @@ describe("CLI Launcher manifest contributions", () => {
             .keybindings as ManifestKeybinding[];
         const cliCommands = [
             "superset.cliLauncherOpenNewWindow",
+            "superset.cliLauncherGitPull",
+            "superset.cliLauncherGitPush",
             "superset.cliLauncherOpen",
             "superset.cliLauncherRunClaude",
             "superset.cliLauncherRunAgy",
@@ -450,18 +481,23 @@ describe("CLI Launcher manifest contributions", () => {
                 when,
             },
             {
-                command: "superset.cliLauncherOpen",
+                command: "superset.cliLauncherGitPull",
                 key: "ctrl+1",
                 when,
             },
             {
-                command: "superset.cliLauncherRunClaude",
+                command: "superset.cliLauncherGitPush",
                 key: "ctrl+2",
                 when,
             },
             {
                 command: "superset.cliLauncherRunAgy",
                 key: "ctrl+3",
+                when,
+            },
+            {
+                command: "superset.cliLauncherRunClaude",
+                key: "ctrl+4",
                 when,
             },
         ]);
@@ -571,7 +607,7 @@ describe("CLI Launcher manifest contributions", () => {
         expect(restore?.when).toBe(`view == ${VIEW_ID}`);
     });
 
-    it("declares the six application-scoped settings", () => {
+    it("declares the five application-scoped settings", () => {
         const configuration = manifest.contributes
             .configuration as ManifestConfigBlock[];
         const block = configuration.find(
@@ -582,7 +618,6 @@ describe("CLI Launcher manifest contributions", () => {
             "superset.cliLauncher.agentCommands",
             "superset.cliLauncher.entries",
             "superset.cliLauncher.focused",
-            "superset.cliLauncher.focusedOnly",
             "superset.cliLauncher.hidden",
             "superset.cliLauncher.roots",
         ]);
@@ -611,13 +646,6 @@ describe("CLI Launcher manifest contributions", () => {
             items?: { type?: string };
             markdownDescription?: string;
         };
-        const focusedOnly = block!.properties[
-            "superset.cliLauncher.focusedOnly"
-        ] as {
-            type?: string;
-            default?: unknown;
-            markdownDescription?: string;
-        };
         expect(entries.items?.oneOf).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ required: ["path"] }),
@@ -642,14 +670,6 @@ describe("CLI Launcher manifest contributions", () => {
             })
         );
         expect(focused.markdownDescription).toContain("exact paths");
-        expect(focusedOnly).toEqual(
-            expect.objectContaining({
-                type: "boolean",
-                scope: "application",
-                default: false,
-            })
-        );
-        expect(focusedOnly.markdownDescription).toContain("ancestor category");
     });
 });
 

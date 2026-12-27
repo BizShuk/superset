@@ -45,7 +45,7 @@ export interface GitFolderStatus {
     hasUncommitted?: boolean;
 }
 
-/** `Repo Path` 面板的同步狀態篩選模式。 */
+/** `Repo` 面板的同步狀態篩選模式。 */
 export type SyncFilterMode = "all" | "synced" | "unsynced";
 
 /** 依序循環切換同步篩選模式:`all` -> `synced` -> `unsynced` -> `all`。 */
@@ -62,9 +62,9 @@ export function nextSyncFilterMode(current: SyncFilterMode): SyncFilterMode {
 
 /**
  * 判斷 repository 是否為「未同步」:
- * - 沒有設定 upstream
  * - 領先 (尚未 push) 或落後 (尚未 pull) upstream
  * - 有未提交的改動 (staged / unstaged / untracked / binary)
+ * 沒有設定 upstream 且沒有未提交改動的 repository 視為正常 (不列為未同步)。
  */
 export function isGitFolderUnsynced(
     status: GitFolderStatus | undefined
@@ -73,7 +73,6 @@ export function isGitFolderUnsynced(
         return false;
     }
     return (
-        !status.hasUpstream ||
         status.ahead > 0 ||
         status.behind > 0 ||
         status.added > 0 ||

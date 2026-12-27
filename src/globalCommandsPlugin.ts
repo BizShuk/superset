@@ -57,7 +57,7 @@ export const globalCommandsPlugin: ExtensionPlugin = {
                         "workbench.view.extension.superset"
                     );
                     await vscode.commands.executeCommand(
-                        "superset.terminals.focus"
+                        "superset.cliLauncher.paths.focus"
                     );
                 }
             )
@@ -75,9 +75,11 @@ export const globalCommandsPlugin: ExtensionPlugin = {
                     "workbench.view.extension.superset"
                 );
                 const panelOrder = [
-                    "superset.terminals",
+                    "superset.cliLauncher.paths",
+                    "superset.cliLauncher.changes",
                     "superset.mdns",
                     "superset.topology",
+                    "superset.sessions",
                 ];
                 for (const viewId of panelOrder) {
                     try {
