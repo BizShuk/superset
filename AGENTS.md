@@ -140,7 +140,6 @@ Superset 是 VS Code 擴充功能，提供終端機活動偵測與高亮、TODO 
 ## 設計與問題索引 (Design and Problem Index)
 
 - 現行設計與已遇到的問題：[`docs/specs/2026-08-06-summary.md`](docs/specs/2026-08-06-summary.md)
-- 尚未完成的驗收與目前問題：[`plans/2026-08-06-refresh.md`](plans/2026-08-06-refresh.md)
 - Session JSONL 格式與 hook 事件：隨 `sessiond` 專案移至 [BizShuk/sessiond](https://github.com/BizShuk/sessiond)（[本地 `~/projects/tools/sessiond/docs/session/`](../../tools/sessiond/docs/session/)）
 
 外部 API：
