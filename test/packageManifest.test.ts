@@ -748,6 +748,9 @@ describe("Editor Layout removal", () => {
 
     it("opens generated Mermaid files in Markdown Preview and images in Superset Image Preview by default", () => {
         expect(manifest.contributes.configurationDefaults).toEqual({
+            "terminal.integrated.commandsToSkipShell": [
+                "superset.todoPreviewToggle",
+            ],
             "workbench.editorAssociations": {
                 "superset-mermaid-*.md": "vscode.markdown.preview.editor",
                 "*.jpg": "superset.imagePreview",

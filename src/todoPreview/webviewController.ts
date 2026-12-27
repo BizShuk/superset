@@ -24,7 +24,8 @@ import {
 import { removeTaskBlockInMarkdown } from "./taskRemove";
 import { cycleTaskTypeInMarkdown } from "./typeCycle";
 
-export const EMPTY_TODO_BODY = "<p>No README.todo in this workspace.</p>";
+export const EMPTY_TODO_BODY =
+    '<div class="todo-empty"><p>No <code>README.todo</code> found in the root folder.</p><button type="button" class="todo-select-btn">Select other README.todo</button></div>';
 export const TODO_STYLE_FILES = [
     "markdown-preview.css",
     "tree.css",
@@ -196,6 +197,7 @@ export interface TodoWebviewHost {
     focusView(): Promise<void>;
     requestRefresh(): Promise<void>;
     markPendingRefocus(): void;
+    selectFile?(): Promise<void>;
 }
 
 /** Handles all interactive webview messages for a single README.todo surface. */
@@ -260,6 +262,10 @@ export class TodoWebviewController {
         }
         if (type === "editTaskText") {
             await this.editTaskText(message);
+            return;
+        }
+        if (type === "selectTodoFile") {
+            await this.host.selectFile?.();
             return;
         }
         await this.openLink(message);

@@ -1081,6 +1081,13 @@ document.addEventListener("click", (event) => {
     if (event.target.closest && event.target.closest(".todo-find-bar, .task-edit-input")) {
         return;
     }
+    const selectBtn = event.target.closest(".todo-select-btn");
+    if (selectBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        api.postMessage({ type: "selectTodoFile" });
+        return;
+    }
     const copyBtn = event.target.closest(".task-copy-btn");
     if (copyBtn) {
         event.preventDefault();

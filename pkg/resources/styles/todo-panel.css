@@ -381,3 +381,32 @@ body.todo-panel:focus {
 .todo-panel .todo-preview li.has-find-hit:has(> .fold-ctl > .fold-tgl:checked) > .fold-ctl > .fold-btn::before {
     transform: translateY(-1px) rotate(45deg);
 }
+
+/* Empty state when the workspace root has no README.todo. */
+.todo-panel .todo-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 0;
+    color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+}
+
+.todo-panel .todo-empty p {
+    margin: 0;
+}
+
+.todo-panel .todo-select-btn {
+    padding: 5px 12px;
+    border: none;
+    border-radius: 3px;
+    background: var(--vscode-button-background, #0e639c);
+    color: var(--vscode-button-foreground, #ffffff);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.todo-panel .todo-select-btn:hover {
+    background: var(--vscode-button-hoverBackground, #1177bb);
+}

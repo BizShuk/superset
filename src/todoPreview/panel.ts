@@ -44,7 +44,21 @@ const FILTER_COMMANDS: Record<string, Partial<TodoPanelFilters>> = {
 };
 const REFRESH_DELAY_MS = 200;
 
-/** Root first, then alphabetical: the default file is the workspace's own. */
+/** Only the workspace root README.todo is loaded by default. */
+async function findRootTodoFile(
+    workspaceFolder: string
+): Promise<string | undefined> {
+    const dirs = await scanWorkspaceTodoDirs(workspaceFolder, 0, true);
+    return dirs[0] ? path.join(dirs[0], TODO_FILE_NAME) : undefined;
+}
+
+/** Check whether an explicitly selected README.todo still exists (case-exact). */
+async function hasTodoFile(filePath: string): Promise<boolean> {
+    const dirs = await scanWorkspaceTodoDirs(path.dirname(filePath), 0, true);
+    return dirs.length > 0;
+}
+
+/** Root first, then alphabetical: used when the user explicitly selects a file. */
 async function findTodoFiles(workspaceFolder: string): Promise<string[]> {
     const maxDepth = vscode.workspace
         .getConfiguration("superset.todo")
@@ -95,6 +109,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             markPendingRefocus: () => {
                 this.pendingRefocus = true;
             },
+            selectFile: () => this.selectFile(),
         });
     }
 
@@ -108,9 +123,11 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         if (this.disposed || this.watchers.length > 0) {
             return;
         }
+        const rootFile = path.join(this.ctx.workspaceFolder, TODO_FILE_NAME);
         const schedule = (uri: vscode.Uri) => {
-            // Without a shown file, any README.todo may become the default.
-            if (this.file && uri.fsPath !== this.file) {
+            // Without a selected file, only the root README.todo becomes the default.
+            const target = this.file ?? rootFile;
+            if (uri.fsPath !== target) {
                 return;
             }
             clearTimeout(this.timer);
@@ -246,8 +263,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 ? uri.fsPath
                 : (this.editorProvider?.getActiveFile() ?? this.file);
         if (!file) {
-            const files = await findTodoFiles(this.ctx.workspaceFolder);
-            file = files[0];
+            file = await findRootTodoFile(this.ctx.workspaceFolder);
         }
         if (!file) {
             void vscode.window.showInformationMessage(
@@ -317,14 +333,19 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 : undefined;
     }
 
+    private async resolveTargetFile(): Promise<string | undefined> {
+        if (this.file && (await hasTodoFile(this.file))) {
+            return this.file;
+        }
+        return await findRootTodoFile(this.ctx.workspaceFolder);
+    }
+
     private async refreshBadge(): Promise<void> {
         const generation = ++this.badgeGeneration;
         let file: string | undefined;
         let unfinished = 0;
         try {
-            const files = await findTodoFiles(this.ctx.workspaceFolder);
-            file =
-                this.file && files.includes(this.file) ? this.file : files[0];
+            file = await this.resolveTargetFile();
             if (file) {
                 const markdown = await readTodo(file);
                 unfinished = countUnfinishedTasks(markdown);
@@ -346,9 +367,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         let body = EMPTY_TODO_BODY;
         let file: string | undefined;
         try {
-            const files = await findTodoFiles(this.ctx.workspaceFolder);
-            file =
-                this.file && files.includes(this.file) ? this.file : files[0];
+            file = await this.resolveTargetFile();
             if (file) {
                 const markdown = await readTodo(file);
                 const unfinished = countUnfinishedTasks(markdown);

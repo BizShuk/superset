@@ -221,7 +221,38 @@ describe("TodoPreviewPanel", () => {
         await rm(path.join(root, "README.todo"));
         await rm(path.join(root, "a"), { recursive: true });
         resolve();
-        await shows("No README.todo in this workspace");
+        await shows("No <code>README.todo</code> found in the root folder.");
+        expect(view.webview.html).toContain("todo-select-btn");
+        expect(view.description).toBeUndefined();
+    });
+
+    it("does not auto-load subdirectory README.todo when root has none, and lets the user select one", async () => {
+        await rm(path.join(root, "README.todo"));
+        await writeFile(
+            path.join(root, "a", "README.todo"),
+            "# CHILD\n- [ ] [P0] [bug] urgent\n"
+        );
+        panel.start();
+        resolve();
+        await shows("No <code>README.todo</code> found in the root folder.");
+        expect(view.webview.html).toContain("Select other README.todo");
+        expect(view.description).toBeUndefined();
+        expect(badgeView.badge).toBeUndefined();
+
+        showQuickPick.mockImplementationOnce(async (items) => items[0]);
+        await view.send({ type: "selectTodoFile" });
+        expect(showQuickPick).toHaveBeenCalledWith(
+            [{ label: path.join("a", "README.todo"), file: path.join(root, "a", "README.todo") }],
+            { placeHolder: "Select a README.todo to preview" }
+        );
+        await shows("urgent");
+        expect(view.description).toBe(path.join("a", "README.todo"));
+        await vi.waitFor(() =>
+            expect(badgeView.badge).toEqual({
+                value: 1,
+                tooltip: "1 unfinished P0–P2 task",
+            })
+        );
     });
 
     it("rewrites relative image src paths for the webview", async () => {
