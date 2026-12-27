@@ -97,6 +97,7 @@ const DESCENDANT_TERMINAL_MARK = "🔵";
 const ITEM_ICON_COLOR = new vscode.ThemeColor("charts.blue");
 
 const FOLDER_ICON = new vscode.ThemeIcon("folder", ITEM_ICON_COLOR);
+const FOLDER_SYNCING_ICON = new vscode.ThemeIcon("sync~spin", ITEM_ICON_COLOR);
 const TERMINAL_ICON = new vscode.ThemeIcon("terminal", ITEM_ICON_COLOR);
 
 /**
@@ -133,6 +134,8 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
             totalTerminalCount?: number;
             /** 是否預設展開;未同步篩選模式下預設展開。 */
             expanded?: boolean;
+            /** 是否正在執行 git pull / push;為 true 時顯示旋轉圖示。 */
+            syncing?: boolean;
         }
     ) {
         const children = options.children ?? [];
@@ -152,7 +155,7 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
         this.gitSummary = formatGitFolderStatus(options.git);
         this.defaultExpanded = defaultExpanded;
         this.id = options.id;
-        this.iconPath = FOLDER_ICON;
+        this.setSyncing(options.syncing ?? false);
         this.updateTerminalCount({
             own: terminalCount,
             total: options.totalTerminalCount ?? terminalCount,
@@ -160,6 +163,10 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
         this.contextValue = options.contextValue;
         // 刻意不設 `this.command`:點擊只做選取／展開,不會直接開 terminal。
         // 要開空的 terminal 請用右鍵選單的 `Open Terminal at Path`。
+    }
+
+    setSyncing(syncing: boolean): void {
+        this.iconPath = syncing ? FOLDER_SYNCING_ICON : FOLDER_ICON;
     }
 
     /**
@@ -234,6 +241,7 @@ export class CLILauncherTreeProvider
     private readonly terminalChangeSubscription: vscode.Disposable;
     private readonly pathItems = new Map<string, Set<CLIEntryTreeItem>>();
     private readonly terminalItems = new Map<string, CLITerminalTreeItem>();
+    private readonly syncingPaths = new Map<string, number>();
     private readonly folderChildren = new WeakMap<
         CLIEntryTreeItem,
         Promise<CLIEntryTreeItem[]>
@@ -316,6 +324,29 @@ export class CLILauncherTreeProvider
         this.refresh();
     }
 
+    setPathSyncing(path: string, syncing: boolean): void {
+        const prev = this.syncingPaths.get(path) ?? 0;
+        const next = syncing ? prev + 1 : Math.max(0, prev - 1);
+        if (next === 0) {
+            this.syncingPaths.delete(path);
+        } else {
+            this.syncingPaths.set(path, next);
+        }
+        const wasSyncing = prev > 0;
+        const isSyncing = next > 0;
+        if (wasSyncing === isSyncing) {
+            return;
+        }
+        const items = this.pathItems.get(path);
+        if (!items || items.size === 0) {
+            return;
+        }
+        for (const item of items) {
+            item.setSyncing(isSyncing);
+        }
+        this.changed.fire([...items]);
+    }
+
     refresh(): void {
         this.pathItems.clear();
         this.terminalItems.clear();
@@ -376,6 +407,7 @@ export class CLILauncherTreeProvider
         this.terminalChangeSubscription.dispose();
         this.pathItems.clear();
         this.terminalItems.clear();
+        this.syncingPaths.clear();
         this.changed.dispose();
     }
 
@@ -410,6 +442,7 @@ export class CLILauncherTreeProvider
                     git: status.get(child.path),
                     terminalCount: counts.own,
                     totalTerminalCount: counts.total,
+                    syncing: this.syncingPaths.has(child.path),
                 })
             );
         });
@@ -487,6 +520,7 @@ export class CLILauncherTreeProvider
                     git: status.get(entry.path),
                     terminalCount: counts.own,
                     totalTerminalCount: counts.total,
+                    syncing: this.syncingPaths.has(entry.path),
                 })
             );
         });
@@ -520,6 +554,7 @@ export class CLILauncherTreeProvider
                         terminalCount: counts.own,
                         totalTerminalCount: counts.total,
                         expanded: false,
+                        syncing: this.syncingPaths.has(folder.entry.path),
                     })
                 )
             );

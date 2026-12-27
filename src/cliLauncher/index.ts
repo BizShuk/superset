@@ -887,38 +887,26 @@ async function runGitSyncForEntries(
 ): Promise<void> {
     const commandLabel = `git ${action}`;
     const commandID = GIT_SYNC_COMMAND_IDS[action];
-    const progressTitle =
-        entries.length === 1
-            ? `CLI: ${commandLabel} (${entries[0].label})`
-            : `CLI: ${commandLabel} (${entries.length} 個路徑)`;
 
     const failures: Array<{ entry: CLIEntry; reason: string }> = [];
     try {
-        await vscode.window.withProgress(
-            {
-                location: vscode.ProgressLocation.Window,
-                title: progressTitle,
-            },
-            async () => {
-                for (const entry of entries) {
-                    try {
-                        const output = await runGitFolderSync(
-                            entry.path,
-                            action
-                        );
-                        log(
-                            `${commandID}: ${entry.path} ok${
-                                output === "" ? "" : ` — ${output}`
-                            }`
-                        );
-                    } catch (error: unknown) {
-                        const reason = describeError(error);
-                        log(`${commandID}: ${entry.path} failed — ${reason}`);
-                        failures.push({ entry, reason });
-                    }
-                }
+        for (const entry of entries) {
+            provider.setPathSyncing(entry.path, true);
+            try {
+                const output = await runGitFolderSync(entry.path, action);
+                log(
+                    `${commandID}: ${entry.path} ok${
+                        output === "" ? "" : ` — ${output}`
+                    }`
+                );
+            } catch (error: unknown) {
+                const reason = describeError(error);
+                log(`${commandID}: ${entry.path} failed — ${reason}`);
+                failures.push({ entry, reason });
+            } finally {
+                provider.setPathSyncing(entry.path, false);
             }
-        );
+        }
     } finally {
         provider.refresh();
         void changesProvider.refresh();

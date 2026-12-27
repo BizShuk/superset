@@ -803,4 +803,44 @@ describe("CLILauncherTreeProvider", () => {
 
         provider.dispose();
     });
+
+    it("shows a spinner icon on the repo item while syncing", async () => {
+        const provider = allModeProvider();
+        const changedEvents: unknown[] = [];
+        const sub = provider.onDidChangeTreeData((event) => {
+            changedEvents.push(event);
+        });
+
+        const platformPath = `${HOME}/projects/platform`;
+        const items = await provider.getChildren();
+        const platform = items[1];
+        expect((platform.iconPath as { id: string }).id).toBe("folder");
+
+        // Starting sync switches icon to sync~spin and fires only that item.
+        provider.setPathSyncing(platformPath, true);
+        expect((platform.iconPath as { id: string }).id).toBe("sync~spin");
+        expect(changedEvents).toEqual([[platform]]);
+
+        // Overlapping sync keeps spinning until all complete.
+        provider.setPathSyncing(platformPath, true);
+        expect(changedEvents).toHaveLength(1);
+
+        // Spinner stays active across a full re-render.
+        const refreshed = await provider.getChildren();
+        expect((refreshed[1].iconPath as { id: string }).id).toBe("sync~spin");
+
+        // First completion keeps spinning.
+        provider.setPathSyncing(platformPath, false);
+        expect((refreshed[1].iconPath as { id: string }).id).toBe("sync~spin");
+        expect(changedEvents).toHaveLength(1);
+
+        // Final completion restores folder icon.
+        provider.setPathSyncing(platformPath, false);
+        expect((refreshed[1].iconPath as { id: string }).id).toBe("folder");
+        expect(changedEvents).toHaveLength(2);
+        expect(changedEvents[1]).toEqual([refreshed[1]]);
+
+        sub.dispose();
+        provider.dispose();
+    });
 });
