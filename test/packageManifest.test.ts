@@ -268,7 +268,9 @@ describe("CLI Launcher manifest contributions", () => {
         expect(titles.get("superset.cliLauncherScopeAll")).toBe(
             "Scope: All Paths (Switch to Current Path)"
         );
-        expect(titles.get("superset.cliLauncherExpandAll")).toBe("Expand All");
+        expect(titles.get("superset.cliLauncherUnfoldAll")).toBe("Unfold All");
+        expect(titles.get("superset.cliLauncherFoldAll")).toBe("Fold All");
+        expect(titles.has("superset.cliLauncherExpandAll")).toBe(false);
         expect(titles.get("superset.cliLauncherSyncFilterAll")).toBe(
             "Sync Filter: All (Switch to Synced)"
         );
@@ -340,7 +342,7 @@ describe("CLI Launcher manifest contributions", () => {
         });
     });
 
-    it("offers Expand All and Refresh from Repo view", () => {
+    it("offers a Fold/Unfold toggle and Refresh from Repo view", () => {
         const refreshEntries = manifest.contributes.menus["view/title"].filter(
             (item) => item.command === "superset.cliLauncherRefresh"
         );
@@ -357,8 +359,13 @@ describe("CLI Launcher manifest contributions", () => {
             },
         ]);
         expect(manifest.contributes.menus["view/title"]).toContainEqual({
-            command: "superset.cliLauncherExpandAll",
-            when: `view == ${VIEW_ID}`,
+            command: "superset.cliLauncherUnfoldAll",
+            when: `view == ${VIEW_ID} && !superset.cliLauncher.allExpanded`,
+            group: "navigation@6",
+        });
+        expect(manifest.contributes.menus["view/title"]).toContainEqual({
+            command: "superset.cliLauncherFoldAll",
+            when: `view == ${VIEW_ID} && superset.cliLauncher.allExpanded`,
             group: "navigation@6",
         });
     });

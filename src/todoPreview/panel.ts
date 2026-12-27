@@ -25,6 +25,7 @@ import {
 
 export const TODO_PREVIEW_VIEW_ID = "superset.todoPreview";
 export const TODO_PREVIEW_BADGE_VIEW_ID = "superset.todoPreviewBadge";
+export const TODO_PREVIEW_TITLE = "Markdown Preview";
 export const TODO_PREVIEW_SELECT_COMMAND = "superset.todoPreviewSelect";
 export const TODO_PREVIEW_TOGGLE_COMMAND = "superset.todoPreviewToggle";
 export const TODO_PREVIEW_FIND_COMMAND = "superset.todoPreviewFind";
@@ -141,6 +142,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
 
     public resolveWebviewView(view: vscode.WebviewView): void {
         this.view = view;
+        view.title = TODO_PREVIEW_TITLE;
         view.webview.options = {
             enableScripts: true,
             localResourceRoots: [

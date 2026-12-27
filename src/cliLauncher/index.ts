@@ -73,6 +73,9 @@ export const SYNC_FILTER_CONTEXT_KEY = "superset.cliLauncher.syncFilter";
 /** CLI View 目前的路徑範圍模式 (`current` / `focused` / `all`)。 */
 export const SCOPE_CONTEXT_KEY = "superset.cliLauncher.scope";
 
+/** CLI View 目前的展開／收合切換狀態 (`true` 表示已展開、按鈕顯示 Fold All)。 */
+export const ALL_EXPANDED_CONTEXT_KEY = "superset.cliLauncher.allExpanded";
+
 const SCOPE_COMMANDS: Record<ScopeMode, { id: string; next: ScopeMode }> = {
     current: { id: "superset.cliLauncherScopeCurrent", next: "focused" },
     focused: { id: "superset.cliLauncherScopeFocused", next: "all" },
@@ -117,6 +120,7 @@ export function register(ctx: PluginContext): void {
             void setPathSelectionContext(false);
             void setSyncFilterContext(DEFAULT_SYNC_FILTER);
             void setScopeContext(DEFAULT_SCOPE_MODE);
+            void setAllExpandedContext(false);
             setCLILauncherLog(undefined);
         },
     });
@@ -146,7 +150,6 @@ export function register(ctx: PluginContext): void {
     // 會一次啟動全部。keybinding 觸發時沒有命令參數,只能靠 `view.selection`。
     const view = vscode.window.createTreeView<CLILauncherTreeItem>(VIEW_ID, {
         treeDataProvider: provider,
-        showCollapseAll: true,
         canSelectMany: true,
     });
     const changesView = vscode.window.createTreeView(CHANGE_VIEW_ID, {
@@ -158,6 +161,7 @@ export function register(ctx: PluginContext): void {
     void setPathSelectionContext(false);
     void setSyncFilterContext(DEFAULT_SYNC_FILTER);
     void setScopeContext(DEFAULT_SCOPE_MODE);
+    void setAllExpandedContext(false);
 
     // 面板可見時才每 5 分鐘重掃一次,並在顯示時補刷期間發生的變更。
     const visibilitySub = registerViewVisibility(view, (visible) =>
@@ -311,9 +315,10 @@ export function register(ctx: PluginContext): void {
             });
         }),
         vscode.commands.registerCommand(
-            "superset.cliLauncherExpandAll",
+            "superset.cliLauncherUnfoldAll",
             async () => {
                 const items = await provider.getChildren();
+                let expandedAny = false;
                 for (const item of items) {
                     if (
                         item instanceof CLIEntryTreeItem &&
@@ -325,8 +330,21 @@ export function register(ctx: PluginContext): void {
                             focus: false,
                             select: false,
                         });
+                        expandedAny = true;
                     }
                 }
+                if (expandedAny) {
+                    await setAllExpandedContext(true);
+                }
+            }
+        ),
+        vscode.commands.registerCommand(
+            "superset.cliLauncherFoldAll",
+            async () => {
+                await vscode.commands.executeCommand(
+                    `workbench.actions.treeView.${VIEW_ID}.collapseAll`
+                );
+                await setAllExpandedContext(false);
             }
         ),
         ...(["all", "synced", "unsynced"] as const).map((mode) => {
@@ -448,7 +466,8 @@ export function register(ctx: PluginContext): void {
             "superset.cliLauncherAddPathToFocus",
             "superset.cliLauncherRemovePathFromFocus",
             ...Object.values(SCOPE_COMMANDS).map(({ id }) => id),
-            "superset.cliLauncherExpandAll",
+            "superset.cliLauncherUnfoldAll",
+            "superset.cliLauncherFoldAll",
             ...Object.values(SYNC_FILTER_COMMANDS).map(({ id }) => id),
             "superset.cliLauncherCreateSubfolder",
             "superset.cliLauncherRemovePath",
@@ -484,6 +503,14 @@ function setScopeContext(mode: ScopeMode): Thenable<unknown> {
         "setContext",
         SCOPE_CONTEXT_KEY,
         mode
+    );
+}
+
+function setAllExpandedContext(expanded: boolean): Thenable<unknown> {
+    return vscode.commands.executeCommand(
+        "setContext",
+        ALL_EXPANDED_CONTEXT_KEY,
+        expanded
     );
 }
 

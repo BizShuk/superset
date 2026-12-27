@@ -96,6 +96,7 @@ vi.mock("vscode", () => {
                         selectionEmitter.fire({ selection: next });
                     },
                     title: "",
+                    reveal: vi.fn(async () => undefined),
                     dispose: noop,
                 };
             }),
@@ -112,6 +113,7 @@ vi.mock("vscode", () => {
             onDidStartTerminalShellExecution: () => noopDisposable,
             onDidEndTerminalShellExecution: () => noopDisposable,
             onDidChangeTerminalShellIntegration: () => noopDisposable,
+            onDidChangeWindowState: () => noopDisposable,
             // `Refresh` 把 fetch 那一段掛在 window progress 上;mock 直接跑 task。
             withProgress: async (
                 _options: unknown,
@@ -124,6 +126,7 @@ vi.mock("vscode", () => {
             onDidChangeWorkspaceFolders: () => noopDisposable,
             onDidChangeConfiguration: () => noopDisposable,
             onDidChangeTextDocument: () => noopDisposable,
+            onDidSaveTextDocument: () => noopDisposable,
             createFileSystemWatcher: () => ({
                 onDidChange: () => noopDisposable,
                 onDidCreate: () => noopDisposable,
@@ -170,6 +173,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as vscode from "vscode";
 
 const { activate, deactivate } = await import("../src/extension");
+const { CLIEntryTreeItem } = await import("../src/cliLauncher/tree");
 
 function fakeExtCtx(): vscode.ExtensionContext {
     return {
@@ -320,7 +324,8 @@ describe("extension activation via PluginManager", () => {
             "superset.cliLauncherScopeCurrent",
             "superset.cliLauncherScopeFocused",
             "superset.cliLauncherScopeAll",
-            "superset.cliLauncherExpandAll",
+            "superset.cliLauncherUnfoldAll",
+            "superset.cliLauncherFoldAll",
             "superset.cliLauncherSyncFilterAll",
             "superset.cliLauncherSyncFilterSynced",
             "superset.cliLauncherSyncFilterUnsynced",
@@ -348,6 +353,7 @@ describe("extension activation via PluginManager", () => {
         expect(cmds.has("superset.gitResetSoft")).toBe(false);
         expect(cmds.has("superset.gitResetHard")).toBe(false);
         expect(cmds.has("superset.cliLauncherClearFilter")).toBe(false);
+        expect(cmds.has("superset.cliLauncherExpandAll")).toBe(false);
     });
 
     it("registers the NPM Scripts view and its commands", async () => {
@@ -642,6 +648,97 @@ describe("extension activation via PluginManager", () => {
             error.mockRestore();
             await rm(sandbox, { recursive: true, force: true });
         }
+    });
+
+    it("toggles Repo view Fold All / Unfold All without native showCollapseAll", async () => {
+        const createTreeView = vi.mocked(vscode.window.createTreeView);
+        createTreeView.mockClear();
+
+        await activate(fakeExtCtx());
+        const testApi = vscode as unknown as {
+            __commands: Map<string, (...args: unknown[]) => unknown>;
+            __executedCommands: Array<[string, ...unknown[]]>;
+        };
+
+        const cliIndex = createTreeView.mock.calls.findIndex(
+            ([viewID]) => viewID === "superset.cliLauncher.paths"
+        );
+        const changeIndex = createTreeView.mock.calls.findIndex(
+            ([viewID]) => viewID === "superset.cliLauncher.changes"
+        );
+        expect(cliIndex).toBeGreaterThanOrEqual(0);
+        expect(createTreeView.mock.calls[cliIndex]?.[1].showCollapseAll).toBeUndefined();
+        expect(createTreeView.mock.calls[changeIndex]?.[1].showCollapseAll).toBe(true);
+        expect(testApi.__executedCommands).toContainEqual([
+            "setContext",
+            "superset.cliLauncher.allExpanded",
+            false,
+        ]);
+
+        const cliView = createTreeView.mock.results[cliIndex]?.value as {
+            reveal: ReturnType<typeof vi.fn>;
+        };
+        const provider = createTreeView.mock.calls[cliIndex]?.[1]
+            .treeDataProvider as {
+            getChildren(): Promise<unknown[]>;
+        };
+        const collapsible = new CLIEntryTreeItem(
+            { label: "platform", path: "/tmp/platform" },
+            {
+                id: "scan:/tmp/platform",
+                contextValue: "superset.cliLauncher.folder",
+                children: [{ label: "superset", path: "/tmp/platform/superset" }],
+            }
+        );
+        const leaf = new CLIEntryTreeItem(
+            { label: "solo", path: "/tmp/solo" },
+            {
+                id: "scan:/tmp/solo",
+                contextValue: "superset.cliLauncher.folder",
+            }
+        );
+        const getChildren = vi
+            .spyOn(provider, "getChildren")
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([collapsible, leaf]);
+
+        const unfoldAll = testApi.__commands.get("superset.cliLauncherUnfoldAll");
+        const foldAll = testApi.__commands.get("superset.cliLauncherFoldAll");
+        expect(unfoldAll).toBeDefined();
+        expect(foldAll).toBeDefined();
+
+        // Empty / non-collapsible tree keeps allExpanded false.
+        testApi.__executedCommands.length = 0;
+        await unfoldAll?.();
+        expect(cliView.reveal).not.toHaveBeenCalled();
+        expect(testApi.__executedCommands).not.toContainEqual([
+            "setContext",
+            "superset.cliLauncher.allExpanded",
+            true,
+        ]);
+
+        // Collapsible items expand and flip toggle state to Fold All.
+        await unfoldAll?.();
+        expect(cliView.reveal).toHaveBeenCalledTimes(1);
+        expect(cliView.reveal).toHaveBeenCalledWith(collapsible, {
+            expand: true,
+            focus: false,
+            select: false,
+        });
+        expect(testApi.__executedCommands).toContainEqual([
+            "setContext",
+            "superset.cliLauncher.allExpanded",
+            true,
+        ]);
+
+        // Fold All invokes VS Code treeView collapseAll and flips state back.
+        testApi.__executedCommands.length = 0;
+        await foldAll?.();
+        expect(testApi.__executedCommands).toEqual([
+            ["workbench.actions.treeView.superset.cliLauncher.paths.collapseAll"],
+            ["setContext", "superset.cliLauncher.allExpanded", false],
+        ]);
+        getChildren.mockRestore();
     });
 
     it("deactivate() releases manager-owned resources", async () => {

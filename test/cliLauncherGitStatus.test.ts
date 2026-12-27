@@ -1,6 +1,11 @@
 // `git diff --numstat` 的解析與 description 格式化。純字串進出,
 // 不 spawn 任何行程。
 
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, it, expect, vi } from "vitest";
 import {
     formatGitFolderStatus,
@@ -9,9 +14,16 @@ import {
     nextSyncFilterMode,
     parseAheadBehind,
     parseNumstat,
+    readGitFolderStatus,
     runGitFolderSync,
     type GitFolderStatus,
 } from "../src/cliLauncher/gitStatus";
+
+const execFileAsync = promisify(execFile);
+
+async function git(cwd: string, args: readonly string[]): Promise<void> {
+    await execFileAsync("git", [...args], { cwd });
+}
 
 /** 測試只在意其中一兩個欄位;其餘補成「乾淨且與遠端同步」。 */
 function status(partial: Partial<GitFolderStatus>): GitFolderStatus {
@@ -231,5 +243,70 @@ describe("sync filter helpers", () => {
         expect(matchesSyncFilter(undefined, "all")).toBe(true);
         expect(matchesSyncFilter(undefined, "synced")).toBe(false);
         expect(matchesSyncFilter(undefined, "unsynced")).toBe(false);
+    });
+});
+
+describe("readGitFolderStatus diff line counts", () => {
+    it("counts staged files and net edits against empty tree on an unborn HEAD", async () => {
+        const repo = await mkdtemp(join(tmpdir(), "superset-git-unborn-"));
+        try {
+            await git(repo, ["init"]);
+            await writeFile(join(repo, "a.txt"), "one\ntwo\n");
+            await git(repo, ["add", "a.txt"]);
+
+            const stagedOnly = await readGitFolderStatus(repo);
+            expect(stagedOnly?.added).toBe(2);
+            expect(stagedOnly?.removed).toBe(0);
+            expect(stagedOnly?.hasUncommitted).toBe(true);
+
+            // Modifying the staged file counts net diff vs empty tree, without double-counting.
+            await writeFile(join(repo, "a.txt"), "one\nTWO\nthree\n");
+            const mixed = await readGitFolderStatus(repo);
+            expect(mixed?.added).toBe(3);
+            expect(mixed?.removed).toBe(0);
+        } finally {
+            await rm(repo, { recursive: true, force: true });
+        }
+    });
+
+    it("counts staged additions, deletions, and modifications when HEAD exists", async () => {
+        const repo = await mkdtemp(join(tmpdir(), "superset-git-staged-"));
+        try {
+            await git(repo, ["init"]);
+            await git(repo, ["config", "user.email", "test@example.com"]);
+            await git(repo, ["config", "user.name", "Test"]);
+            await writeFile(join(repo, "base.txt"), "a\nb\n");
+            await writeFile(join(repo, "drop.txt"), "x\ny\n");
+            await git(repo, ["add", "."]);
+            await git(repo, ["commit", "-m", "init"]);
+
+            await writeFile(join(repo, "new.txt"), "n1\nn2\nn3\n");
+            await writeFile(join(repo, "base.txt"), "a\nB\n");
+            await git(repo, ["rm", "drop.txt"]);
+            await git(repo, ["add", "new.txt", "base.txt"]);
+
+            const result = await readGitFolderStatus(repo);
+            expect(result?.added).toBe(4);
+            expect(result?.removed).toBe(3);
+            expect(result?.hasUncommitted).toBe(true);
+        } finally {
+            await rm(repo, { recursive: true, force: true });
+        }
+    });
+
+    it("counts staged files on a SHA-256 repository with an unborn HEAD", async () => {
+        const repo = await mkdtemp(join(tmpdir(), "superset-git-sha256-"));
+        try {
+            await git(repo, ["init", "--object-format=sha256"]);
+            await writeFile(join(repo, "a.txt"), "one\ntwo\nthree\n");
+            await git(repo, ["add", "a.txt"]);
+
+            const result = await readGitFolderStatus(repo);
+            expect(result?.added).toBe(3);
+            expect(result?.removed).toBe(0);
+            expect(result?.hasUncommitted).toBe(true);
+        } finally {
+            await rm(repo, { recursive: true, force: true });
+        }
     });
 });

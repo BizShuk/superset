@@ -261,7 +261,8 @@ async function readBranch(dir: string): Promise<string | undefined> {
  * 沒收的改動」,分兩欄反而看不出總量。
  *
  * 未追蹤檔案不在 `git diff` 的範圍內,因此`不計入`;要看未追蹤請開 SCM 面板。
- * 尚無 commit 的 repo 沒有 `HEAD`,退回只比對工作區與 index。
+ * 尚無 commit 的 repo 沒有 `HEAD`,改與 Git 空 tree 比較,涵蓋已 staged 與
+ * unstaged 的淨增減而不重複計算。
  *
  * `--ignore-submodules=all` 排除 gitlink:submodule 指標更新在 numstat 是
  * `1\t1\t<path>`,但 parent repo 裡`沒有任何一行檔案內容`改變,計入會讓
@@ -289,10 +290,16 @@ async function readAheadBehind(dir: string): Promise<CommitDivergence> {
     );
 }
 
+/** Git 空 tree hash,供尚無 commit (unborn HEAD) 的 repo 計算 staged + unstaged。 */
+const EMPTY_TREE_SHA1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+const EMPTY_TREE_SHA256 =
+    "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
+
 async function readDiffLines(dir: string): Promise<DiffLineCounts> {
     const output =
         (await runGit(dir, ["diff", "HEAD", ...DIFF_ARGS])) ??
-        (await runGit(dir, ["diff", ...DIFF_ARGS]));
+        (await runGit(dir, ["diff", EMPTY_TREE_SHA1, ...DIFF_ARGS])) ??
+        (await runGit(dir, ["diff", EMPTY_TREE_SHA256, ...DIFF_ARGS]));
     return output === undefined ? { added: 0, removed: 0 } : parseNumstat(output);
 }
 

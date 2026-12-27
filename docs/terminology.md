@@ -108,7 +108,7 @@ Tree Item 可依功能包含以下元素：
 | `superset.sessions`      | `Sessions`       | Tree View                          | `SuperSet` View Container |
 | `superset.todo`          | `TODO`           | Tree View                          | `SuperSet` View Container |
 | `todoPreview`            | `Markdown Preview` | View Container                   | Secondary Side Bar        |
-| `superset.todoPreview`   | `Markdown`       | Webview View                       | `Markdown Preview` View Container |
+| `superset.todoPreview`   | `Markdown Preview` | Webview View                     | `Markdown Preview` View Container |
 | `cli`                    | `CLI`            | View Container / Activity Bar Item | Primary Side Bar          |
 | `superset.cliLauncher.paths` | `Repo`       | Tree View                          | `CLI` View Container      |
 | `superset.cliLauncher.changes` | `Change`   | Tree View                          | `CLI` View Container      |

@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.107.2",
+    "version": "0.107.5",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -598,10 +598,16 @@
                 "icon": "$(list-tree)"
             },
             {
-                "command": "superset.cliLauncherExpandAll",
-                "title": "Expand All",
+                "command": "superset.cliLauncherUnfoldAll",
+                "title": "Unfold All",
                 "category": "CLI",
                 "icon": "$(expand-all)"
+            },
+            {
+                "command": "superset.cliLauncherFoldAll",
+                "title": "Fold All",
+                "category": "CLI",
+                "icon": "$(collapse-all)"
             },
             {
                 "command": "superset.cliLauncherSyncFilterAll",
@@ -844,7 +850,7 @@
                 {
                     "type": "webview",
                     "id": "superset.todoPreview",
-                    "name": "Markdown",
+                    "name": "Markdown Preview",
                     "contextualTitle": "Markdown Preview"
                 },
                 {
@@ -1000,8 +1006,13 @@
                     "group": "navigation@5"
                 },
                 {
-                    "command": "superset.cliLauncherExpandAll",
-                    "when": "view == superset.cliLauncher.paths",
+                    "command": "superset.cliLauncherUnfoldAll",
+                    "when": "view == superset.cliLauncher.paths && !superset.cliLauncher.allExpanded",
+                    "group": "navigation@6"
+                },
+                {
+                    "command": "superset.cliLauncherFoldAll",
+                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.allExpanded",
                     "group": "navigation@6"
                 },
                 {

@@ -68,6 +68,7 @@ function fakeView() {
     let onVisibility = () => {};
     return {
         visible: true,
+        title: undefined as string | undefined,
         description: undefined as string | undefined,
         badge: undefined as { value: number; tooltip: string } | undefined,
         webview: {
@@ -125,6 +126,7 @@ describe("TodoPreviewPanel", () => {
     it("renders the workspace root README.todo by default", async () => {
         resolve();
         await shows("<main>ROOT</main>");
+        expect(view.title).toBe("Markdown Preview");
         expect(view.description).toBe("README.todo");
         expect(badgeView.badge).toBeUndefined();
         expect(view.badge).toBeUndefined();
@@ -909,7 +911,7 @@ describe("TODO Preview manifest", () => {
             {
                 type: "webview",
                 id: "superset.todoPreview",
-                name: "Markdown",
+                name: "Markdown Preview",
                 contextualTitle: "Markdown Preview",
             },
             {
