@@ -27,6 +27,7 @@ import {
 import { removeTaskBlockInMarkdown } from "./taskRemove";
 import { cycleTaskTypeInMarkdown } from "./typeCycle";
 
+export const TODO_PREVIEW_EDITOR_VIEW_TYPE = "superset.todoPreviewEditor";
 export const EMPTY_TODO_BODY =
     '<div class="todo-empty"><p>No <code>README.todo</code> found in the root folder.</p><button type="button" class="todo-select-btn">Select other README.todo</button></div>';
 export const TODO_STYLE_FILES = [
@@ -848,12 +849,16 @@ export class TodoWebviewController {
             if (uri.scheme !== "file") {
                 return;
             }
-            await vscode.commands.executeCommand(
-                /\.(md|markdown)$/i.test(uri.path)
-                    ? "markdown.showPreview"
-                    : "vscode.open",
-                uri
-            );
+            if (/\.(md|markdown)$/i.test(uri.path)) {
+                // Same preview as the one the link was clicked in.
+                await vscode.commands.executeCommand(
+                    "vscode.openWith",
+                    uri,
+                    TODO_PREVIEW_EDITOR_VIEW_TYPE
+                );
+                return;
+            }
+            await vscode.commands.executeCommand("vscode.open", uri);
         } catch (err) {
             void vscode.window.showErrorMessage(`Failed to open link: ${err}`);
         }

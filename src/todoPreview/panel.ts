@@ -7,10 +7,7 @@ import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { scanWorkspaceTodoDirs } from "../todoEngine/workspaceScanner";
 import { archiveDoneTasksInMarkdown } from "./archiveDone";
-import {
-    TODO_PREVIEW_EDITOR_VIEW_TYPE,
-    TodoPreviewEditorProvider,
-} from "./editorProvider";
+import { TodoPreviewEditorProvider } from "./editorProvider";
 import { setTodoPreviewFilters } from "./index";
 import type { TodoPanelFilters } from "./panelHtml";
 import { isTodoFile, TODO_FILE_NAME } from "./toggle";
@@ -21,6 +18,7 @@ import {
     readTodo,
     renderTodoWebviewHtml,
     TodoWebviewController,
+    TODO_PREVIEW_EDITOR_VIEW_TYPE,
 } from "./webviewController";
 
 export const TODO_PREVIEW_VIEW_ID = "superset.todoPreview";

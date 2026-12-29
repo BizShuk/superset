@@ -11,7 +11,6 @@ import {
     TodoWebviewController,
 } from "./webviewController";
 
-export const TODO_PREVIEW_EDITOR_VIEW_TYPE = "superset.todoPreviewEditor";
 const REFRESH_DELAY_MS = 200;
 
 interface ActiveEditorSession {

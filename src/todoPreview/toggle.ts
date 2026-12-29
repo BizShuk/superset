@@ -5,7 +5,7 @@
 import * as path from "path";
 import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
-import { TODO_PREVIEW_EDITOR_VIEW_TYPE } from "./editorProvider";
+import { TODO_PREVIEW_EDITOR_VIEW_TYPE } from "./webviewController";
 
 export const TODO_TOGGLE_PREVIEW_COMMAND = "superset.todoTogglePreview";
 export const TODO_FILE_NAME = "README.todo";

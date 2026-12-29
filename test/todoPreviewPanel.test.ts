@@ -733,8 +733,9 @@ describe("TodoPreviewPanel", () => {
         await shows("ROOT");
         await view.send({ type: "openLink", href: "plans/a%20b.md#x" });
         expect(executeCommand).toHaveBeenLastCalledWith(
-            "markdown.showPreview",
-            expect.objectContaining({ fsPath: path.join(root, "plans/a b.md") })
+            "vscode.openWith",
+            expect.objectContaining({ fsPath: path.join(root, "plans/a b.md") }),
+            "superset.todoPreviewEditor"
         );
     });
 
