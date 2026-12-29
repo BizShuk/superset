@@ -7,7 +7,7 @@
 import { realpath } from "node:fs/promises";
 import * as path from "node:path";
 
-function isInside(root: string, target: string): boolean {
+export function isInside(root: string, target: string): boolean {
     const rel = path.relative(root, target);
     return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }

@@ -6,12 +6,14 @@
 // alongside the `treePreview` plugin's hook and `activate()` returns
 // the merged chain.
 
+import * as vscode from "vscode";
 import {
     type ExtensionPlugin,
     type PluginContext,
 } from "../plugin";
 import { createTodoPreviewExtension } from "./index";
 import { registerTodoPreviewPanel } from "./panel";
+import { extendWithSymlinkedImages } from "./symlinkedImages";
 import { registerTodoTogglePreview } from "./toggle";
 
 export const TODO_PREVIEW_PLUGIN_ID = "todoPreview";
@@ -31,6 +33,11 @@ export const todoPreviewPlugin: ExtensionPlugin = {
         // Delegate to the existing factory so the behaviour stays in
         // one place; the manager composes our return with other
         // plugins' contributions in activation order.
+        extendWithSymlinkedImages(
+            md,
+            (document) =>
+                vscode.workspace.getWorkspaceFolder(document)?.uri.fsPath
+        );
         return createTodoPreviewExtension().extendMarkdownIt(md);
     }) as NonNullable<ExtensionPlugin["contributeMarkdownIt"]>,
 };
