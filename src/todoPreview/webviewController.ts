@@ -8,6 +8,7 @@ import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { resolveTodoLink } from "../todoEngine/linkUtils";
 import { copyImageDualToClipboard } from "./imageClipboard";
+import { resolveSymlinkedImageRoots } from "./imageRoots";
 import { listH2Sections, moveTaskBlockToH2 } from "./moveTask";
 import {
     buildTodoPanelHtml,
@@ -134,25 +135,31 @@ export async function renderTodoWebviewHtml({
             localResourceRoots.push(workspaceFolder.uri);
         }
     }
-    webview.options = {
-        enableScripts: true,
-        localResourceRoots,
-    };
+    const imagePaths: string[] = [];
     const withImages = file
         ? rewriteImageSrcs(body, (src) => {
               const target = src.replace(/#.*$/, "");
+              const imagePath = path.resolve(
+                  path.dirname(file),
+                  decodeURIComponent(target)
+              );
+              imagePaths.push(imagePath);
               return webview
-                  .asWebviewUri(
-                      vscode.Uri.file(
-                          path.resolve(
-                              path.dirname(file),
-                              decodeURIComponent(target)
-                          )
-                      )
-                  )
+                  .asWebviewUri(vscode.Uri.file(imagePath))
                   .toString();
           })
         : body;
+    const symlinkedRoots = await resolveSymlinkedImageRoots(
+        imagePaths,
+        localResourceRoots.map((root) => root.fsPath)
+    );
+    webview.options = {
+        enableScripts: true,
+        localResourceRoots: [
+            ...localResourceRoots,
+            ...symlinkedRoots.map((root) => vscode.Uri.file(root)),
+        ],
+    };
     const renderedBody = file
         ? await expandPlanLinksInHtml(
               withImages,
