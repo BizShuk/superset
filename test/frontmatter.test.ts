@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { describe, it, expect } from "vitest";
 import {
     extractFrontmatterEntries,
+    isImagePath,
     transformFrontmatter,
 } from "../src/todoPreview/frontmatter";
 import {
@@ -185,6 +186,45 @@ describe("transformFrontmatter", () => {
         );
         expect(html).toContain('<tr><th scope="row">tags</th><td></td></tr>');
         expect(html).toContain('<tr><th scope="row">other</th><td>a,b</td></tr>');
+    });
+
+    it("renders frontmatter image paths as thumbnails", () => {
+        expect(isImagePath("./assets/cover.png")).toBe(true);
+        expect(isImagePath("../photo.JPG")).toBe(true);
+        expect(isImagePath("https://example.com/pic.webp?w=400#top")).toBe(true);
+        expect(isImagePath("javascript:alert(1).png")).toBe(false);
+        expect(isImagePath("data:image/png;base64,abc.png")).toBe(false);
+        expect(isImagePath("notes/readme.md")).toBe(false);
+        expect(isImagePath("see cover.png for details")).toBe(false);
+
+        const tokens = preambleTokens([
+            ["cover", "./assets/cover.png"],
+            ["quoted", '"images/banner.webp"'],
+            ["gallery", "a.png, `b.svg`"],
+            ["remote", "https://example.com/pic.jpg?size=sm"],
+            ["note", "see a.png, b.png"],
+            ["unsafe", "javascript:alert(1).png"],
+        ]);
+
+        const html = transformFrontmatter(tokens, make)[0]!.content;
+        expect(html).toContain(
+            '<tr><th scope="row">cover</th><td><span class="fm-images"><img class="fm-thumb" src="./assets/cover.png" alt="./assets/cover.png" title="./assets/cover.png" loading="lazy" decoding="async"></span></td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">quoted</th><td><span class="fm-images"><img class="fm-thumb" src="images/banner.webp" alt="images/banner.webp" title="images/banner.webp" loading="lazy" decoding="async"></span></td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">gallery</th><td><span class="fm-images"><img class="fm-thumb" src="a.png" alt="a.png" title="a.png" loading="lazy" decoding="async"> <img class="fm-thumb" src="b.svg" alt="b.svg" title="b.svg" loading="lazy" decoding="async"></span></td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">remote</th><td><span class="fm-images"><img class="fm-thumb" src="https://example.com/pic.jpg?size=sm" alt="https://example.com/pic.jpg?size=sm" title="https://example.com/pic.jpg?size=sm" loading="lazy" decoding="async"></span></td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">note</th><td>see a.png, b.png</td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">unsafe</th><td>javascript:alert(1).png</td></tr>'
+        );
     });
 });
 

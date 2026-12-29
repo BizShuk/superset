@@ -136,6 +136,62 @@ function isTagsKey(key: string): boolean {
     return key.trim().toLowerCase() === "tags";
 }
 
+const IMAGE_PATH_EXT_RE =
+    /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)(?:[?#][^\s]*)?$/i;
+const UNSAFE_SCHEME_RE = /^(?!https?:\/\/)[a-z][a-z0-9+.-]*:/i;
+
+function unwrapQuotes(raw: string): string {
+    const trimmed = raw.trim();
+    if (trimmed.length >= 2) {
+        const first = trimmed[0];
+        const last = trimmed[trimmed.length - 1];
+        if (
+            (first === '"' && last === '"') ||
+            (first === "'" && last === "'") ||
+            (first === "`" && last === "`")
+        ) {
+            return trimmed.slice(1, -1).trim();
+        }
+    }
+    return trimmed;
+}
+
+export function isImagePath(raw: string): boolean {
+    const candidate = unwrapQuotes(raw);
+    if (!candidate || /\s/.test(candidate)) {
+        return false;
+    }
+    if (UNSAFE_SCHEME_RE.test(candidate)) {
+        return false;
+    }
+    return IMAGE_PATH_EXT_RE.test(candidate);
+}
+
+function extractFrontmatterImagePaths(value: string): string[] | undefined {
+    const trimmed = value.trim();
+    if (!trimmed) {
+        return undefined;
+    }
+    const items = trimmed
+        .split(",")
+        .map((item) => unwrapQuotes(item))
+        .filter((item) => item.length > 0);
+    if (items.length === 0 || !items.every((item) => isImagePath(item))) {
+        return undefined;
+    }
+    return items;
+}
+
+function formatFrontmatterImages(paths: readonly string[]): string {
+    const items = paths
+        .map((src) => {
+            const escaped = escapeHtml(src);
+            return `<img class="fm-thumb" src="${escaped}" alt="${escaped}" title="${escaped}" loading="lazy" decoding="async">`;
+        })
+        .join(" ");
+    return `<span class="fm-images">${items}</span>`;
+}
+
 function formatFrontmatterTags(value: string): string {
     const tags = value
         .split(",")
@@ -153,9 +209,14 @@ function formatFrontmatterTags(value: string): string {
 function renderFrontmatterSection(entries: readonly FrontmatterEntry[]): string {
     const rows = entries
         .map(({ key, value }) => {
+            const imagePaths = isTagsKey(key)
+                ? undefined
+                : extractFrontmatterImagePaths(value);
             const rendered = isTagsKey(key)
                 ? formatFrontmatterTags(value)
-                : formatFrontmatterValue(value);
+                : imagePaths
+                  ? formatFrontmatterImages(imagePaths)
+                  : formatFrontmatterValue(value);
             return `<tr><th scope="row">${escapeHtml(key)}</th><td>${rendered}</td></tr>`;
         })
         .join("");

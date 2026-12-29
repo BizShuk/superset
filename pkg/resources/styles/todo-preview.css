@@ -811,6 +811,25 @@ body.vscode-dark .todo-preview .frontmatter-table > tbody > tr > th {
     line-height: 1.35;
 }
 
+.todo-preview .frontmatter-table .fm-images {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.45em;
+    align-items: flex-start;
+    vertical-align: top;
+}
+
+.todo-preview .frontmatter-table .fm-thumb {
+    display: block;
+    max-height: 7.5em;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 6px;
+    border: 1px solid var(--md-rule);
+}
+
 .todo-preview .frontmatter-table > tbody > tr + tr > th,
 .todo-preview .frontmatter-table > tbody > tr + tr > td,
 body.vscode-light .todo-preview .frontmatter-table > tbody > tr + tr > th,
