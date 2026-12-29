@@ -20,6 +20,7 @@ import { gitPlugin } from "./git/plugin";
 import { diskUsagePlugin } from "./diskUsage/plugin";
 import { cliLauncherPlugin } from "./cliLauncher/plugin";
 import { htmlPreviewPlugin } from "./htmlPreview/plugin";
+import { jsonlPreviewPlugin } from "./jsonlPreview/plugin";
 import { mediaPreviewPlugin } from "./mediaPreview/plugin";
 import { npmScriptsPlugin } from "./npmScripts/plugin";
 import { globalCommandsPlugin } from "./globalCommandsPlugin";
@@ -102,6 +103,7 @@ export async function activate(
         diskUsagePlugin,
         cliLauncherPlugin,
         htmlPreviewPlugin,
+        jsonlPreviewPlugin,
         mediaPreviewPlugin,
         npmScriptsPlugin,
         globalCommandsPlugin,

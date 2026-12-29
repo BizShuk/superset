@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.114.11",
+    "version": "0.115.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -47,6 +47,7 @@
         "onStartupFinished",
         "onCustomEditor:superset.todoPreviewEditor",
         "onCustomEditor:superset.htmlPreview",
+        "onCustomEditor:superset.jsonlPreview",
         "onCustomEditor:superset.imagePreview",
         "onCustomEditor:superset.mediaPreview"
     ],
@@ -760,6 +761,11 @@
                 "title": "Superset: Go to HTML Checkbox"
             },
             {
+                "command": "superset.jsonlTogglePreview",
+                "title": "Superset: Toggle JSONL Preview",
+                "icon": "$(open-preview)"
+            },
+            {
                 "command": "superset.mediaPreviewRotateRight",
                 "title": "Superset: Rotate Image Right 90°",
                 "icon": "$(refresh)"
@@ -1268,6 +1274,11 @@
                     "command": "superset.htmlTogglePreview",
                     "when": "resourceLangId == html",
                     "group": "navigation"
+                },
+                {
+                    "command": "superset.jsonlTogglePreview",
+                    "when": "resourceLangId == jsonl",
+                    "group": "navigation"
                 }
             ],
             "editor/title": [
@@ -1343,6 +1354,11 @@
                     "group": "1_html"
                 },
                 {
+                    "command": "superset.jsonlTogglePreview",
+                    "when": "editorLangId == jsonl || activeCustomEditorId == superset.jsonlPreview",
+                    "group": "navigation"
+                },
+                {
                     "command": "superset.mediaPreviewRotateRight",
                     "when": "activeCustomEditorId == superset.imagePreview",
                     "group": "navigation@1"
@@ -1357,6 +1373,11 @@
                 {
                     "command": "superset.htmlTogglePreview",
                     "when": "resourceLangId == html",
+                    "group": "navigation"
+                },
+                {
+                    "command": "superset.jsonlTogglePreview",
+                    "when": "resourceLangId == jsonl",
                     "group": "navigation"
                 }
             ],
@@ -1395,6 +1416,10 @@
                 {
                     "command": "superset.htmlTogglePreview",
                     "when": "editorLangId == html || activeCustomEditorId == superset.htmlPreview"
+                },
+                {
+                    "command": "superset.jsonlTogglePreview",
+                    "when": "editorLangId == jsonl || activeCustomEditorId == superset.jsonlPreview"
                 }
             ]
         },
@@ -1452,6 +1477,12 @@
                 "when": "editorLangId == html || activeCustomEditorId == superset.htmlPreview"
             },
             {
+                "command": "superset.jsonlTogglePreview",
+                "key": "shift+ctrl+v",
+                "mac": "shift+cmd+v",
+                "when": "editorLangId == jsonl || activeCustomEditorId == superset.jsonlPreview"
+            },
+            {
                 "command": "superset.todoTogglePreview",
                 "key": "shift+ctrl+v",
                 "mac": "shift+cmd+v",
@@ -1498,6 +1529,19 @@
                     },
                     {
                         "filenamePattern": "*.htm"
+                    }
+                ],
+                "priority": "option"
+            },
+            {
+                "viewType": "superset.jsonlPreview",
+                "displayName": "Superset JSONL Preview",
+                "selector": [
+                    {
+                        "filenamePattern": "*.jsonl"
+                    },
+                    {
+                        "filenamePattern": "*.ndjson"
                     }
                 ],
                 "priority": "option"

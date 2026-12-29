@@ -1,0 +1,175 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assertPluginContract } from "./pluginContract.shared";
+
+vi.mock("vscode", () => {
+    class TabInputText {
+        public constructor(public readonly uri: unknown) {}
+    }
+    class TabInputCustom {
+        public constructor(
+            public readonly uri: unknown,
+            public readonly viewType: string
+        ) {}
+    }
+    return {
+        TabInputText,
+        TabInputCustom,
+        window: { tabGroups: { activeTabGroup: { activeTab: undefined } } },
+        commands: { executeCommand: vi.fn(async () => undefined) },
+    };
+});
+
+const vscode = await import("vscode");
+const { JSONL_PREVIEW_PLUGIN_ID, jsonlPreviewPlugin, toggleJsonlPreview } =
+    await import("../src/jsonlPreview/plugin");
+const { MAX_STRING_LENGTH, prettifyJson, renderRecords } = await import(
+    "../src/jsonlPreview/render"
+);
+
+const VIEW_TYPE = "superset.jsonlPreview";
+
+function textOf(html: string): string {
+    return html
+        .replace(/<[^>]+>/g, "")
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, "&");
+}
+
+function linesOf(text: string) {
+    const lines = text.split("\n");
+    return {
+        lineCount: lines.length,
+        lineAt: (line: number) => ({ text: lines[line] }),
+    };
+}
+
+describe("prettifyJson", () => {
+    it("indents like JSON.stringify", () => {
+        const value = {
+            a: [1, -2.5, { b: null }],
+            "k:,{}": 'x "q" \\ {[,:]}\n',
+            empty: {},
+            none: [],
+            ok: true,
+        };
+        expect(textOf(prettifyJson(JSON.stringify(value)))).toBe(
+            JSON.stringify(value, null, 2)
+        );
+        expect(textOf(prettifyJson(" 42 "))).toBe("42");
+    });
+
+    it("keeps numbers and duplicate keys as written", () => {
+        expect(
+            textOf(prettifyJson('{"id":12345678901234567890,"n":1.0,"n":1e3}'))
+        ).toBe('{\n  "id": 12345678901234567890,\n  "n": 1.0,\n  "n": 1e3\n}');
+    });
+
+    it("decodes unicode escapes and escapes HTML", () => {
+        expect(textOf(prettifyJson('"\\u4e2d\\u6587"'))).toBe('"中文"');
+        expect(prettifyJson('{"<b>":"<script>"}')).not.toMatch(/<b>|<script>/);
+    });
+
+    it("cuts very long strings with a marker", () => {
+        const html = prettifyJson(JSON.stringify("a".repeat(5_000_000)));
+        expect(html.length).toBeLessThan(MAX_STRING_LENGTH + 200);
+        expect(html).toContain("characters)");
+    });
+});
+
+describe("renderRecords", () => {
+    const source = linesOf('{"a":1}\n\n{"a":<\n{"a":2}\n');
+
+    it("labels records with source line numbers and skips blank lines", () => {
+        const html = renderRecords(source, 0, 200);
+        expect([...html.matchAll(/data-line="(\d+)"/g)].map((m) => m[1])).toEqual([
+            "1",
+            "3",
+            "4",
+        ]);
+    });
+
+    it("shows an invalid line raw without dropping the others", () => {
+        const html = renderRecords(source, 2, 3);
+        expect(html).toContain("Invalid JSON");
+        expect(html).toContain("{&quot;a&quot;:&lt;");
+    });
+
+    it("renders only the requested lines", () => {
+        expect(renderRecords(source, 3, 200)).not.toContain('data-line="1"');
+    });
+});
+
+describe("toggleJsonlPreview", () => {
+    const uri = (p: string) => ({ toString: () => p }) as never;
+    const file = uri("file:///a.jsonl");
+    const openWith = vi.mocked(vscode.commands.executeCommand);
+    const setInput = (input: unknown) => {
+        (
+            vscode.window.tabGroups.activeTabGroup as { activeTab: unknown }
+        ).activeTab = { input };
+    };
+
+    beforeEach(() => openWith.mockClear());
+
+    it("opens the preview from the text editor", async () => {
+        setInput(new vscode.TabInputText(file));
+        await toggleJsonlPreview();
+        expect(openWith.mock.calls).toEqual([["vscode.openWith", file, VIEW_TYPE]]);
+    });
+
+    it("returns to the text editor from the hotkey and the title button", async () => {
+        setInput(new vscode.TabInputCustom(file, VIEW_TYPE));
+        await toggleJsonlPreview();
+        await toggleJsonlPreview(file, { groupId: 1 });
+        expect(openWith.mock.calls).toEqual([
+            ["vscode.openWith", file, "default"],
+            ["vscode.openWith", file, "default"],
+        ]);
+    });
+
+    it("previews every file selected in the Explorer", async () => {
+        const other = uri("file:///b.jsonl");
+        setInput(undefined);
+        await toggleJsonlPreview(file, [file, other]);
+        expect(openWith.mock.calls.map((call) => call[1])).toEqual([file, other]);
+    });
+});
+
+describe("jsonlPreview contributions", () => {
+    const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+
+    it("satisfies the ExtensionPlugin contract", () => {
+        assertPluginContract(jsonlPreviewPlugin, {
+            id: JSONL_PREVIEW_PLUGIN_ID,
+            name: "JSONL Preview",
+            markdownHook: "absent",
+            deactivate: "absent",
+        });
+    });
+
+    it("binds Cmd+Shift+V in both the source and the preview", () => {
+        expect(manifest.contributes.keybindings).toContainEqual({
+            command: "superset.jsonlTogglePreview",
+            key: "shift+ctrl+v",
+            mac: "shift+cmd+v",
+            when: `editorLangId == jsonl || activeCustomEditorId == ${VIEW_TYPE}`,
+        });
+    });
+
+    it("stays an optional editor so JSONL files still open as text", () => {
+        expect(manifest.contributes.customEditors).toContainEqual({
+            viewType: VIEW_TYPE,
+            displayName: "Superset JSONL Preview",
+            selector: [
+                { filenamePattern: "*.jsonl" },
+                { filenamePattern: "*.ndjson" },
+            ],
+            priority: "option",
+        });
+        expect(manifest.activationEvents).toContain(`onCustomEditor:${VIEW_TYPE}`);
+    });
+});
