@@ -811,6 +811,26 @@ body.vscode-dark .todo-preview .frontmatter-table > tbody > tr > th {
     line-height: 1.35;
 }
 
+.todo-preview img {
+    display: block;
+    max-height: 7.5em;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    margin: 0.55em 0;
+    object-fit: contain;
+    border-radius: 6px;
+    border: 1px solid var(--md-rule);
+}
+
+.todo-preview p > img:only-child {
+    margin: 0.25em 0;
+}
+
+.todo-preview .frontmatter-table > tbody > tr > td:has(.fm-images) {
+    padding: 0.225em 0.45em;
+}
+
 .todo-preview .frontmatter-table .fm-images {
     display: inline-flex;
     flex-wrap: wrap;
@@ -825,6 +845,7 @@ body.vscode-dark .todo-preview .frontmatter-table > tbody > tr > th {
     max-width: 100%;
     width: auto;
     height: auto;
+    margin: 0;
     object-fit: contain;
     border-radius: 6px;
     border: 1px solid var(--md-rule);

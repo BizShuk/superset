@@ -125,11 +125,18 @@ export async function renderTodoWebviewHtml({
         "resources",
         "media"
     );
+    const localResourceRoots: vscode.Uri[] = [stylesUri, mediaUri];
+    if (file) {
+        const fileUri = vscode.Uri.file(file);
+        localResourceRoots.push(vscode.Uri.file(path.dirname(file)));
+        const workspaceFolder = vscode.workspace.getWorkspaceFolder(fileUri);
+        if (workspaceFolder) {
+            localResourceRoots.push(workspaceFolder.uri);
+        }
+    }
     webview.options = {
         enableScripts: true,
-        localResourceRoots: file
-            ? [stylesUri, mediaUri, vscode.Uri.file(path.dirname(file))]
-            : [stylesUri, mediaUri],
+        localResourceRoots,
     };
     const withImages = file
         ? rewriteImageSrcs(body, (src) => {

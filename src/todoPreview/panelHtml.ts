@@ -1087,7 +1087,46 @@ const handleTaskEditData = (data) => {
         if (!finished) commit();
     });
 };
+let imageLightbox = null;
+let imageLightboxImg = null;
+const closeImageLightbox = () => {
+    if (!imageLightbox || imageLightbox.hidden) return;
+    imageLightbox.hidden = true;
+    if (imageLightboxImg) {
+        imageLightboxImg.removeAttribute("src");
+        imageLightboxImg.alt = "";
+    }
+};
+const openImageLightbox = (src, alt) => {
+    if (!src) return;
+    if (!imageLightbox) {
+        imageLightbox = document.createElement("div");
+        imageLightbox.className = "img-lightbox";
+        imageLightbox.setAttribute("role", "dialog");
+        imageLightbox.setAttribute("aria-modal", "true");
+        imageLightbox.setAttribute("aria-label", "Image preview");
+        imageLightbox.hidden = true;
+        imageLightboxImg = document.createElement("img");
+        imageLightboxImg.className = "img-lightbox-img";
+        imageLightbox.appendChild(imageLightboxImg);
+        imageLightbox.addEventListener("click", (event) => {
+            if (event.target === imageLightbox) {
+                closeImageLightbox();
+            }
+        });
+        document.body.appendChild(imageLightbox);
+    }
+    imageLightboxImg.src = src;
+    imageLightboxImg.alt = alt || "";
+    imageLightbox.hidden = false;
+};
 document.addEventListener("keydown", (event) => {
+    if (imageLightbox && !imageLightbox.hidden && event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeImageLightbox();
+        return;
+    }
     if (event.target && event.target.closest && event.target.closest(".todo-find-bar")) {
         return;
     }
@@ -1454,6 +1493,16 @@ document.addEventListener("click", (event) => {
         const idx = Number(imgCopyBtn.dataset.imgIndex);
         if (Number.isInteger(idx) && idx >= 0) {
             triggerCopyImage(idx);
+        }
+        return;
+    }
+    const clickedImg = event.target.closest(".todo-preview img");
+    if (clickedImg) {
+        const src = clickedImg.getAttribute("src") || "";
+        if (src) {
+            event.preventDefault();
+            event.stopPropagation();
+            openImageLightbox(src, clickedImg.getAttribute("alt") || "");
         }
         return;
     }
