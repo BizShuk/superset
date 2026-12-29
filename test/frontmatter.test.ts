@@ -148,6 +148,29 @@ describe("transformFrontmatter", () => {
         expect(h1Pos).toBeGreaterThan(fmPos);
         expect(wrappedHtml.slice(fmPos, h1Pos)).toContain("</section>");
     });
+
+    it("highlights quoted values softly and renders backtick values as inline code", () => {
+        const tokens = preambleTokens([
+            ["command", "run `pnpm test` with \"watch\" and 'fast'"],
+            ["nested", "`say \"hi\"` and \"it's ok\""],
+            ["prose", "don't break it's fine"],
+            ["xss", "'<b>x</b>' and `<img src=x>`"],
+        ]);
+
+        const html = transformFrontmatter(tokens, make)[0]!.content;
+        expect(html).toContain(
+            '<tr><th scope="row">command</th><td>run <code>pnpm test</code> with <span class="fm-quote">&quot;watch&quot;</span> and <span class="fm-quote">&#39;fast&#39;</span></td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">nested</th><td><code>say &quot;hi&quot;</code> and <span class="fm-quote">&quot;it&#39;s ok&quot;</span></td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">prose</th><td>don&#39;t break it&#39;s fine</td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">xss</th><td><span class="fm-quote">&#39;&lt;b&gt;x&lt;/b&gt;&#39;</span> and <code>&lt;img src=x&gt;</code></td></tr>'
+        );
+    });
 });
 
 describe("md-frontmatter.js hotkey", () => {

@@ -787,6 +787,13 @@ body.vscode-dark .todo-preview .frontmatter-table > tbody > tr > th {
     overflow-wrap: anywhere;
 }
 
+.todo-preview .frontmatter-table .fm-quote {
+    padding: 0.08em 0.3em;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--md-fg) 6%, transparent);
+    color: var(--md-fg-muted, color-mix(in srgb, currentColor 76%, transparent));
+}
+
 .todo-preview .frontmatter-table > tbody > tr + tr > th,
 .todo-preview .frontmatter-table > tbody > tr + tr > td,
 body.vscode-light .todo-preview .frontmatter-table > tbody > tr + tr > th,

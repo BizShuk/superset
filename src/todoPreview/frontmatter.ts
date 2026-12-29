@@ -102,11 +102,41 @@ export function extractFrontmatterEntries(
     }));
 }
 
+const FRONTMATTER_TOKEN_RE = /`([^`\r\n]+)`|"([^"\r\n]+)"|(^|[^\w])'([^'\r\n]+)'(?=$|[^\w])/g;
+
+function formatFrontmatterValue(value: string): string {
+    let out = "";
+    let lastIndex = 0;
+    FRONTMATTER_TOKEN_RE.lastIndex = 0;
+    for (const match of value.matchAll(FRONTMATTER_TOKEN_RE)) {
+        const index = match.index ?? 0;
+        const prefix = match[3] ?? "";
+        if (index > lastIndex) {
+            out += escapeHtml(value.slice(lastIndex, index));
+        }
+        if (prefix) {
+            out += escapeHtml(prefix);
+        }
+        if (match[1] !== undefined) {
+            out += `<code>${escapeHtml(match[1])}</code>`;
+        } else if (match[2] !== undefined) {
+            out += `<span class="fm-quote">${escapeHtml(`"${match[2]}"`)}</span>`;
+        } else if (match[4] !== undefined) {
+            out += `<span class="fm-quote">${escapeHtml(`'${match[4]}'`)}</span>`;
+        }
+        lastIndex = index + match[0].length;
+    }
+    if (lastIndex < value.length) {
+        out += escapeHtml(value.slice(lastIndex));
+    }
+    return out;
+}
+
 function renderFrontmatterSection(entries: readonly FrontmatterEntry[]): string {
     const rows = entries
         .map(
             ({ key, value }) =>
-                `<tr><th scope="row">${escapeHtml(key)}</th><td>${escapeHtml(value)}</td></tr>`
+                `<tr><th scope="row">${escapeHtml(key)}</th><td>${formatFrontmatterValue(value)}</td></tr>`
         )
         .join("");
 
