@@ -128,7 +128,7 @@ describe("transformFrontmatter", () => {
             '<tr><th scope="row">title</th><td>Superset Spec</td></tr>'
         );
         expect(html).toContain(
-            '<tr><th scope="row">tags</th><td>vscode,markdown</td></tr>'
+            '<tr><th scope="row">tags</th><td><span class="fm-tags"><span class="fm-tag">vscode</span> <span class="fm-tag">markdown</span></span></td></tr>'
         );
         expect(html).toContain(
             '<tr><th scope="row">note</th><td>&lt;script&gt;&quot;&amp;&#39;</td></tr>'
@@ -170,6 +170,21 @@ describe("transformFrontmatter", () => {
         expect(html).toContain(
             '<tr><th scope="row">xss</th><td><span class="fm-quote">&#39;&lt;b&gt;x&lt;/b&gt;&#39;</span> and <code>&lt;img src=x&gt;</code></td></tr>'
         );
+    });
+
+    it("highlights tags subtly and ignores commas and empty entries", () => {
+        const tokens = preambleTokens([
+            ["Tags", " alpha , , beta,gamma , "],
+            ["tags", " , "],
+            ["other", "a,b"],
+        ]);
+
+        const html = transformFrontmatter(tokens, make)[0]!.content;
+        expect(html).toContain(
+            '<tr><th scope="row">Tags</th><td><span class="fm-tags"><span class="fm-tag">alpha</span> <span class="fm-tag">beta</span> <span class="fm-tag">gamma</span></span></td></tr>'
+        );
+        expect(html).toContain('<tr><th scope="row">tags</th><td></td></tr>');
+        expect(html).toContain('<tr><th scope="row">other</th><td>a,b</td></tr>');
     });
 });
 

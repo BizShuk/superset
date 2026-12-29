@@ -132,12 +132,32 @@ function formatFrontmatterValue(value: string): string {
     return out;
 }
 
+function isTagsKey(key: string): boolean {
+    return key.trim().toLowerCase() === "tags";
+}
+
+function formatFrontmatterTags(value: string): string {
+    const tags = value
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter((tag) => tag.length > 0);
+    if (tags.length === 0) {
+        return "";
+    }
+    const items = tags
+        .map((tag) => `<span class="fm-tag">${escapeHtml(tag)}</span>`)
+        .join(" ");
+    return `<span class="fm-tags">${items}</span>`;
+}
+
 function renderFrontmatterSection(entries: readonly FrontmatterEntry[]): string {
     const rows = entries
-        .map(
-            ({ key, value }) =>
-                `<tr><th scope="row">${escapeHtml(key)}</th><td>${formatFrontmatterValue(value)}</td></tr>`
-        )
+        .map(({ key, value }) => {
+            const rendered = isTagsKey(key)
+                ? formatFrontmatterTags(value)
+                : formatFrontmatterValue(value);
+            return `<tr><th scope="row">${escapeHtml(key)}</th><td>${rendered}</td></tr>`;
+        })
         .join("");
 
     return (
