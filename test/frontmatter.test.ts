@@ -1,0 +1,287 @@
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
+import vm from "node:vm";
+import { describe, it, expect } from "vitest";
+import {
+    extractFrontmatterEntries,
+    transformFrontmatter,
+} from "../src/todoPreview/frontmatter";
+import {
+    wrapSections,
+    type TokenFactory,
+    type TokenLike,
+} from "../src/todoPreview/sectionWrap";
+
+const make: TokenFactory = (type, tag, nesting) => ({
+    type,
+    tag,
+    nesting,
+    content: "",
+    block: false,
+});
+
+function preambleTokens(pairs: ReadonlyArray<readonly [string, string]>): TokenLike[] {
+    const tokens: TokenLike[] = [
+        { ...make("preamble_open", "table", 1), block: true },
+        make("preamble_thead_open", "thead", 1),
+        make("preamble_tr_open", "tr", 1),
+    ];
+    for (const [key] of pairs) {
+        tokens.push(make("preamble_th_open", "th", 1));
+        tokens.push({ ...make("inline", "", 0), content: key, children: [] });
+        tokens.push(make("preamble_th_close", "th", -1));
+    }
+    tokens.push(
+        make("preamble_tr_close", "tr", -1),
+        make("preamble_thead_close", "thead", -1),
+        make("preamble_tbody_open", "tbody", 1),
+        make("preamble_tr_open", "tr", 1)
+    );
+    for (const [, value] of pairs) {
+        tokens.push(make("preamble_td_open", "td", 1));
+        tokens.push({ ...make("inline", "", 0), content: value, children: [] });
+        tokens.push(make("preamble_td_close", "td", -1));
+    }
+    tokens.push(
+        make("preamble_tr_close", "tr", -1),
+        make("preamble_tbody_close", "tbody", -1),
+        { ...make("preamble_close", "table", -1), block: true }
+    );
+    return tokens;
+}
+
+function heading(tag: string, text: string): TokenLike[] {
+    return [
+        make("heading_open", tag, 1),
+        { ...make("inline", "", 0), content: text },
+        make("heading_close", tag, -1),
+    ];
+}
+
+describe("transformFrontmatter", () => {
+    it("returns tokens unchanged when no preamble is present", () => {
+        const tokens = heading("h1", "README");
+        expect(transformFrontmatter(tokens, make)).toBe(tokens);
+    });
+
+    it("returns tokens unchanged for malformed preamble without close or headers", () => {
+        const unclosed = [{ ...make("preamble_open", "table", 1), block: true }];
+        expect(transformFrontmatter(unclosed, make)).toBe(unclosed);
+
+        const empty = [
+            { ...make("preamble_open", "table", 1), block: true },
+            { ...make("preamble_close", "table", -1), block: true },
+        ];
+        expect(transformFrontmatter(empty, make)).toBe(empty);
+    });
+
+    it("extracts key-value pairs and defaults missing values to empty string", () => {
+        const tokens: TokenLike[] = [
+            { ...make("preamble_open", "table", 1), block: true },
+            make("preamble_thead_open", "thead", 1),
+            make("preamble_th_open", "th", 1),
+            { ...make("inline", "", 0), content: "title" },
+            make("preamble_th_close", "th", -1),
+            make("preamble_th_open", "th", 1),
+            { ...make("inline", "", 0), content: "draft" },
+            make("preamble_th_close", "th", -1),
+            make("preamble_thead_close", "thead", -1),
+            make("preamble_tbody_open", "tbody", 1),
+            make("preamble_td_open", "td", 1),
+            { ...make("inline", "", 0), content: "Hello" },
+            make("preamble_td_close", "td", -1),
+            make("preamble_tbody_close", "tbody", -1),
+            { ...make("preamble_close", "table", -1), block: true },
+        ];
+        expect(extractFrontmatterEntries(tokens, 0, tokens.length - 1)).toEqual([
+            { key: "title", value: "Hello" },
+            { key: "draft", value: "" },
+        ]);
+    });
+
+    it("converts a horizontal preamble table into a collapsed vertical key-value table section", () => {
+        const tokens = [
+            ...preambleTokens([
+                ["title", "Superset Spec"],
+                ["tags", "vscode,markdown"],
+                ["note", '<script>"&\''],
+            ]),
+            ...heading("h1", "Overview"),
+        ];
+
+        const transformed = transformFrontmatter(tokens, make);
+        expect(transformed).toHaveLength(1 + 3);
+        expect(transformed[0]!.type).toBe("html_block");
+
+        const html = transformed[0]!.content;
+        expect(html).toContain(
+            '<section class="sec sec--frontmatter" data-title="Frontmatter">'
+        );
+        expect(html).toContain(
+            '<input type="checkbox" class="sec-tgl" id="sec-frontmatter" checked>'
+        );
+        expect(html).toContain(
+            '<label class="sec-head" for="sec-frontmatter"><span class="frontmatter-title">Frontmatter</span></label>'
+        );
+        expect(html).toContain('<div class="md-table-wrap"><table class="frontmatter-table"><tbody>');
+        expect(html).toContain(
+            '<tr><th scope="row">title</th><td>Superset Spec</td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">tags</th><td>vscode,markdown</td></tr>'
+        );
+        expect(html).toContain(
+            '<tr><th scope="row">note</th><td>&lt;script&gt;&quot;&amp;&#39;</td></tr>'
+        );
+        expect(html).not.toContain("<thead>");
+        expect(html).not.toContain("<script>");
+
+        // When passed through wrapSections, Frontmatter stays a top-level sibling
+        // before the first heading section.
+        const wrappedHtml = wrapSections(transformed, make)
+            .filter((t) => t.type === "html_block")
+            .map((t) => t.content)
+            .join("");
+        const fmPos = wrappedHtml.indexOf('class="sec sec--frontmatter"');
+        const h1Pos = wrappedHtml.indexOf('data-title="Overview"');
+        expect(fmPos).toBeGreaterThan(-1);
+        expect(h1Pos).toBeGreaterThan(fmPos);
+        expect(wrappedHtml.slice(fmPos, h1Pos)).toContain("</section>");
+    });
+});
+
+describe("md-frontmatter.js hotkey", () => {
+    const ROOT = path.resolve(__dirname, "..");
+    const SCRIPT = readFileSync(
+        path.join(ROOT, "pkg/resources/media/md-frontmatter.js"),
+        "utf8"
+    );
+
+    function mountScript(hasToggle: boolean, initialChecked = true) {
+        const listeners = new Map<string, Array<(e: unknown) => void>>();
+        const dispatched: string[] = [];
+        const toggle = hasToggle
+            ? {
+                  type: "checkbox",
+                  checked: initialChecked,
+                  dispatchEvent(event: { type?: string }) {
+                      if (event.type) dispatched.push(event.type);
+                  },
+              }
+            : null;
+
+        const doc = {
+            getElementById(id: string) {
+                return id === "sec-frontmatter" ? toggle : null;
+            },
+            addEventListener(type: string, fn: (e: unknown) => void) {
+                const list = listeners.get(type) ?? [];
+                list.push(fn);
+                listeners.set(type, list);
+            },
+        };
+        const win: Record<string, unknown> = {};
+        class FakeEvent {
+            type: string;
+            bubbles: boolean;
+            constructor(type: string, init?: { bubbles?: boolean }) {
+                this.type = type;
+                this.bubbles = Boolean(init?.bubbles);
+            }
+        }
+
+        vm.runInNewContext(SCRIPT, {
+            window: win,
+            document: doc,
+            Event: FakeEvent,
+        });
+
+        const press = (overrides: Record<string, unknown> = {}) => {
+            let prevented = false;
+            let stopped = false;
+            const event = {
+                key: "f",
+                metaKey: false,
+                ctrlKey: false,
+                altKey: false,
+                isComposing: false,
+                keyCode: 70,
+                target: { tagName: "BODY" },
+                preventDefault() {
+                    prevented = true;
+                },
+                stopPropagation() {
+                    stopped = true;
+                },
+                ...overrides,
+            };
+            for (const fn of listeners.get("keydown") ?? []) {
+                fn(event);
+            }
+            return { prevented, stopped };
+        };
+
+        return { toggle, dispatched, press };
+    }
+
+    it("toggles #sec-frontmatter and dispatches change on f / F", () => {
+        const { toggle, dispatched, press } = mountScript(true, true);
+        const first = press({ key: "f" });
+        expect(first).toEqual({ prevented: true, stopped: true });
+        expect(toggle!.checked).toBe(false);
+        expect(dispatched).toEqual(["change"]);
+
+        const second = press({ key: "F" });
+        expect(second).toEqual({ prevented: true, stopped: true });
+        expect(toggle!.checked).toBe(true);
+        expect(dispatched).toEqual(["change", "change"]);
+    });
+
+    it("ignores modified shortcuts, IME composition, editable targets, and missing toggle", () => {
+        const { toggle, dispatched, press } = mountScript(true, true);
+        expect(press({ metaKey: true }).prevented).toBe(false);
+        expect(press({ ctrlKey: true }).prevented).toBe(false);
+        expect(press({ altKey: true }).prevented).toBe(false);
+        expect(press({ isComposing: true }).prevented).toBe(false);
+        expect(press({ target: { tagName: "INPUT" } }).prevented).toBe(false);
+        expect(
+            press({
+                target: {
+                    tagName: "DIV",
+                    closest: () => ({}),
+                },
+            }).prevented
+        ).toBe(false);
+        expect(toggle!.checked).toBe(true);
+        expect(dispatched).toEqual([]);
+
+        const missing = mountScript(false);
+        expect(missing.press({ key: "f" }).prevented).toBe(false);
+    });
+
+    it("is registered in package.json markdown.previewScripts", () => {
+        const pkg = JSON.parse(
+            readFileSync(path.join(ROOT, "package.json"), "utf8")
+        );
+        expect(pkg.contributes["markdown.previewScripts"]).toContain(
+            "./pkg/resources/media/md-frontmatter.js"
+        );
+    });
+
+    it("keeps symmetric top and bottom padding on frontmatter content in both preview and panel stylesheets", () => {
+        const previewCss = readFileSync(
+            path.join(ROOT, "pkg/resources/styles/todo-preview.css"),
+            "utf8"
+        );
+        const panelCss = readFileSync(
+            path.join(ROOT, "pkg/resources/styles/todo-panel.css"),
+            "utf8"
+        );
+        expect(previewCss).toMatch(
+            /\.todo-preview \.sec--frontmatter > \.sec-body\s*\{\s*padding:\s*0\.45em 0;/
+        );
+        expect(panelCss).toMatch(
+            /\.todo-panel \.todo-preview \.sec--frontmatter > \.sec-body\s*\{\s*padding:\s*0\.45em 0;/
+        );
+    });
+});

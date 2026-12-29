@@ -23,6 +23,11 @@ const createFileSystemWatcher = vi.fn(() => ({
 const textDocuments: unknown[] = [];
 const applyEdit = vi.fn(async () => true);
 const clipboardWriteText = vi.fn(async () => {});
+const copyImageDualToClipboard = vi.fn(async () => "/tmp/copied.png");
+
+vi.mock("../src/todoPreview/imageClipboard", () => ({
+    copyImageDualToClipboard,
+}));
 
 const fileUri = (p: string) => ({
     scheme: "file",
@@ -428,6 +433,113 @@ describe("TodoPreviewPanel", () => {
         });
     });
 
+    it("copies a full nested section with file:// image URLs on copySection", async () => {
+        const todoPath = path.join(root, "README.todo");
+        const imgPath = path.join(root, "assets", "diagram.png");
+        await writeFile(
+            todoPath,
+            [
+                "# TODO",
+                "Intro",
+                "",
+                "## Section A",
+                "Body A",
+                "### Child A1",
+                "![diag](assets/diagram.png)",
+                "![web](https://example.com/a.png)",
+                "",
+                "## Section B",
+                "Body B",
+                "",
+            ].join("\n")
+        );
+        resolve();
+        await shows("Section A");
+
+        await view.send({ type: "copySection", sectionIndex: 1 });
+        expect(clipboardWriteText).toHaveBeenLastCalledWith(
+            [
+                "## Section A",
+                "Body A",
+                "### Child A1",
+                `![diag](file://${imgPath})`,
+                "![web](https://example.com/a.png)",
+            ].join("\n")
+        );
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copySectionResult",
+            sectionIndex: 1,
+            ok: true,
+        });
+
+        clipboardWriteText.mockClear();
+        await view.send({ type: "copySection", sectionIndex: 99 });
+        expect(clipboardWriteText).not.toHaveBeenCalled();
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copySectionResult",
+            sectionIndex: 99,
+            ok: false,
+        });
+    });
+
+    it("delegates copyImage to dual-representation clipboard copy and notifies webview", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(todoPath, "# TODO\n![pic](assets/pic.png)\n");
+        resolve();
+        await shows("pic.png");
+
+        copyImageDualToClipboard.mockClear();
+        copyImageDualToClipboard.mockResolvedValueOnce(
+            path.join(root, "assets", "pic.png")
+        );
+        await view.send({
+            type: "copyImage",
+            imgIndex: 0,
+            src: "assets/pic.png",
+        });
+        expect(copyImageDualToClipboard).toHaveBeenCalledWith(
+            "assets/pic.png",
+            root
+        );
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyImageResult",
+            imgIndex: 0,
+            ok: true,
+        });
+
+        copyImageDualToClipboard.mockRejectedValueOnce(new Error("boom"));
+        await view.send({
+            type: "copyImage",
+            imgIndex: 1,
+            src: "assets/missing.png",
+        });
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyImageResult",
+            imgIndex: 1,
+            ok: false,
+        });
+    });
+
+    it("copies code block text via clipboard and notifies the webview on copyCode", async () => {
+        const todoPath = path.join(root, "README.todo");
+        await writeFile(todoPath, "# TODO\n```ts\nconst x = 1;\n```\n");
+        resolve();
+        await shows("const x = 1;");
+
+        clipboardWriteText.mockClear();
+        await view.send({
+            type: "copyCode",
+            codeIndex: 0,
+            text: "const x = 1;",
+        });
+        expect(clipboardWriteText).toHaveBeenLastCalledWith("const x = 1;");
+        expect(view.webview.postMessage).toHaveBeenLastCalledWith({
+            type: "copyCodeResult",
+            codeIndex: 0,
+            ok: true,
+        });
+    });
+
     it("supports inline task edit round-trip via context menu, beginEditTask, and editTaskText", async () => {
         const todoPath = path.join(root, "README.todo");
         await writeFile(
@@ -674,12 +786,26 @@ describe("TodoPreviewPanel", () => {
         expect(scriptMatch![1]).toContain("const TASK_CHECKBOX_SELECTOR =");
         expect(scriptMatch![1]).toContain("task-copy-btn");
         expect(scriptMatch![1]).toContain("plan-copy-btn");
+        expect(scriptMatch![1]).toContain("sec-copy-btn");
+        expect(scriptMatch![1]).toContain("img-copy-btn");
+        expect(scriptMatch![1]).toContain("img-copy-wrap");
+        expect(scriptMatch![1]).toContain("code-copy-wrap");
+        expect(scriptMatch![1]).toContain("code-copy-head");
+        expect(scriptMatch![1]).toContain("code-copy-lang");
+        expect(scriptMatch![1]).toContain("code-copy-btn");
         expect(scriptMatch![1]).toContain("has-plan-copy");
         expect(scriptMatch![1]).toContain("ownPlanLinkEl");
         expect(scriptMatch![1]).toContain("copyTask");
         expect(scriptMatch![1]).toContain("copyTaskResult");
         expect(scriptMatch![1]).toContain("copyPlanPath");
         expect(scriptMatch![1]).toContain("copyPlanPathResult");
+        expect(scriptMatch![1]).toContain("copySection");
+        expect(scriptMatch![1]).toContain("copySectionResult");
+        expect(scriptMatch![1]).toContain("copyImage");
+        expect(scriptMatch![1]).toContain("copyImageResult");
+        expect(scriptMatch![1]).toContain("copyCode");
+        expect(scriptMatch![1]).toContain("copyCodeResult");
+        expect(scriptMatch![1]).toContain("data-img-src");
         expect(scriptMatch![1]).toContain("is-pressed");
         expect(scriptMatch![1]).toContain("removeTask");
         expect(scriptMatch![1]).toContain("triggerCopyTask");
@@ -1099,6 +1225,483 @@ describe("TodoPreviewPanel", () => {
         // Moving up to nearTop clamps back to 0.
         press("ArrowUp");
         expect(scrollTo).toHaveBeenLastCalledWith(12, 0);
+    });
+
+    it("updates focused element on click without resetting back to H1 on toggle/content/filter/copy clicks", async () => {
+        resolve();
+        await shows("ROOT");
+        const scriptMatch = view.webview.html.match(
+            /<script nonce="[^"]+">([\s\S]*)<\/script>/
+        );
+        expect(scriptMatch).not.toBeNull();
+
+        type ClickEl = {
+            tagName: string;
+            type: string;
+            className: string;
+            placeholder: string;
+            textContent: string;
+            value: string;
+            hidden: boolean;
+            disabled: boolean;
+            tabIndex: number;
+            dataset: Record<string, string>;
+            offsetParent: object;
+            classList: {
+                add: (...names: string[]) => void;
+                remove: (...names: string[]) => void;
+                toggle: (n: string, force?: boolean) => void;
+                contains: (n: string) => boolean;
+            };
+            setAttribute: (k: string, v: string) => void;
+            getAttribute: (k: string) => string | null;
+            append: () => void;
+            appendChild: () => void;
+            prepend: () => void;
+            focus: ReturnType<typeof vi.fn>;
+            select: ReturnType<typeof vi.fn>;
+            scrollIntoView: ReturnType<typeof vi.fn>;
+            querySelector: (sel: string) => ClickEl | null;
+            querySelectorAll: () => ClickEl[];
+            closest: (sel: string) => ClickEl | null;
+            addEventListener: () => void;
+        };
+
+        const makeEl = (
+            tag: string,
+            overrides: Partial<ClickEl> = {}
+        ): ClickEl => {
+            const attrs = new Map<string, string>();
+            const classes = new Set<string>();
+            return {
+                tagName: tag.toUpperCase(),
+                type: "",
+                className: "",
+                placeholder: "",
+                textContent: "",
+                value: "",
+                hidden: false,
+                disabled: false,
+                tabIndex: 0,
+                dataset: {},
+                offsetParent: {},
+                classList: {
+                    add: (...names) => names.forEach((n) => classes.add(n)),
+                    remove: (...names) => names.forEach((n) => classes.delete(n)),
+                    toggle: (n, force) =>
+                        force ? classes.add(n) : classes.delete(n),
+                    contains: (n) => classes.has(n),
+                },
+                setAttribute: (k, v) => attrs.set(k, v),
+                getAttribute: (k) => attrs.get(k) ?? null,
+                append: () => {},
+                appendChild: () => {},
+                prepend: () => {},
+                focus: vi.fn(),
+                select: vi.fn(),
+                scrollIntoView: vi.fn(),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                closest: () => null,
+                addEventListener: () => {},
+                ...overrides,
+            };
+        };
+
+        const h1Head = makeEl("label");
+        const secBHead = makeEl("label");
+        const liItem = makeEl("li");
+        const secB = makeEl("section", {
+            querySelector: (sel) => (sel === ":scope > .sec-head" ? secBHead : null),
+        });
+        const secBToggle = makeEl("input", {
+            closest: (sel) => {
+                if (sel === ".todo-preview .sec-tgl") return secBToggle;
+                if (sel === ".todo-preview .sec" || sel === ".sec") return secB;
+                return null;
+            },
+        });
+        const secBHeading = makeEl("h2", {
+            closest: (sel) => (sel.includes(".sec-head") ? secBHead : null),
+        });
+        const secBParagraph = makeEl("p", {
+            closest: (sel) => (sel === ".todo-preview .sec" ? secB : null),
+        });
+        const secBCodeCopyBtn = makeEl("button", {
+            dataset: { codeIndex: "0" },
+            closest: (sel) => {
+                if (sel === ".code-copy-btn") return secBCodeCopyBtn;
+                if (sel === ".todo-preview .sec") return secB;
+                return null;
+            },
+        });
+        const liImgCopyBtn = makeEl("button", {
+            dataset: { imgIndex: "0" },
+            closest: (sel) => {
+                if (sel === ".img-copy-btn") return liImgCopyBtn;
+                if (sel.includes(".todo-preview li")) return liItem;
+                return null;
+            },
+        });
+        const liContent = makeEl("span", {
+            closest: (sel) => (sel.includes(".todo-preview li") ? liItem : null),
+        });
+        const filterBtn = makeEl("label", {
+            closest: (sel) => (sel.includes(".filter-bar") ? filterBtn : null),
+        });
+        const marginEl = makeEl("div");
+
+        const navList = [h1Head, secBHead, liItem];
+        const docListeners = new Map<string, Array<(e: unknown) => void>>();
+        const body = makeEl("body");
+        body.dataset = {
+            file: path.join(root, "README.todo"),
+            filters: JSON.stringify({
+                hideDone: true,
+                foldAll: false,
+                themeAlt: false,
+                wrap: true,
+            }),
+        };
+        const fakeDocument = {
+            body,
+            createElement: (tag: string) => makeEl(tag),
+            getElementById: () => null,
+            querySelector: (sel: string) =>
+                sel.includes(".sec-head") ? h1Head : null,
+            querySelectorAll: (sel: string) =>
+                sel.includes(".sec-head") && sel.includes(".todo-preview li")
+                    ? navList
+                    : [],
+            addEventListener: (type: string, cb: (e: unknown) => void) => {
+                const list = docListeners.get(type) ?? [];
+                list.push(cb);
+                docListeners.set(type, list);
+            },
+        };
+        const scrollTo = vi.fn();
+        const fakeWindow = {
+            scrollX: 0,
+            scrollY: 200,
+            innerHeight: 800,
+            scrollTo,
+            addEventListener: () => {},
+        };
+        const fakeApi = {
+            getState: () => undefined,
+            setState: () => {},
+            postMessage: vi.fn(),
+        };
+
+        new Function(
+            "document",
+            "window",
+            "navigator",
+            "acquireVsCodeApi",
+            "NodeFilter",
+            scriptMatch![1]!
+        )(
+            fakeDocument,
+            fakeWindow,
+            { platform: "MacIntel", userAgent: "Mac" },
+            () => fakeApi,
+            { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 }
+        );
+
+        const click = (target: ClickEl) => {
+            const event = {
+                target,
+                preventDefault: vi.fn(),
+                stopPropagation: vi.fn(),
+            };
+            for (const cb of docListeners.get("click") ?? []) cb(event);
+        };
+        const focused = () => navList.find((el) => el.classList.contains("kb-focus"));
+
+        expect(focused()).toBe(h1Head);
+
+        // Clicking a section heading + the browser's synthetic click on sibling .sec-tgl keeps focus on secBHead.
+        click(secBHeading);
+        click(secBToggle);
+        expect(focused()).toBe(secBHead);
+        expect(scrollTo).not.toHaveBeenCalled();
+
+        // Clicking a list item focuses that list item.
+        click(liContent);
+        expect(focused()).toBe(liItem);
+
+        // Clicking a paragraph inside section B focuses section B's heading instead of resetting to H1.
+        click(secBParagraph);
+        expect(focused()).toBe(secBHead);
+
+        // Clicking an image copy button inside a list item focuses that list item.
+        click(liImgCopyBtn);
+        expect(focused()).toBe(liItem);
+
+        // Clicking a code copy button inside section B focuses section B's heading.
+        click(secBCodeCopyBtn);
+        expect(focused()).toBe(secBHead);
+
+        // Clicking filter bar keeps current focus untouched.
+        click(filterBtn);
+        expect(focused()).toBe(secBHead);
+
+        // Clicking empty margin outside .todo-preview keeps current focus untouched and does not scroll.
+        click(marginEl);
+        expect(focused()).toBe(secBHead);
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("copies plain list items, details blocks, and frontmatter with nested elements on c hotkey", async () => {
+        resolve();
+        await shows("ROOT");
+        const scriptMatch = view.webview.html.match(
+            /<script nonce="[^"]+">([\s\S]*)<\/script>/
+        );
+        expect(scriptMatch).not.toBeNull();
+
+        type CopyNode = {
+            nodeType: number;
+            nodeValue?: string;
+            tagName: string;
+            type: string;
+            className: string;
+            placeholder: string;
+            textContent: string;
+            value: string;
+            hidden: boolean;
+            disabled: boolean;
+            tabIndex: number;
+            dataset: Record<string, string>;
+            offsetParent: object;
+            parentElement: CopyNode | null;
+            childNodes: CopyNode[];
+            children: CopyNode[];
+            classList: {
+                add: (...names: string[]) => void;
+                remove: (...names: string[]) => void;
+                toggle: (n: string, force?: boolean) => void;
+                contains: (n: string) => boolean;
+            };
+            matches: (sel: string) => boolean;
+            setAttribute: (k: string, v: string) => void;
+            getAttribute: (k: string) => string | null;
+            append: () => void;
+            appendChild: () => void;
+            prepend: () => void;
+            focus: ReturnType<typeof vi.fn>;
+            select: ReturnType<typeof vi.fn>;
+            scrollIntoView: ReturnType<typeof vi.fn>;
+            querySelector: (sel: string) => CopyNode | null;
+            querySelectorAll: (sel: string) => CopyNode[];
+            closest: (sel: string) => CopyNode | null;
+            addEventListener: () => void;
+        };
+
+        const textNode = (text: string): CopyNode =>
+            makeNode("#text", { nodeType: 3, nodeValue: text, textContent: text });
+
+        const makeNode = (
+            tag: string,
+            overrides: Partial<CopyNode> = {}
+        ): CopyNode => {
+            const attrs = new Map<string, string>();
+            const classes = new Set<string>();
+            const children = overrides.children ?? [];
+            const childNodes = overrides.childNodes ?? children;
+            const node: CopyNode = {
+                nodeType: 1,
+                tagName: tag.toUpperCase(),
+                type: "",
+                className: "",
+                placeholder: "",
+                textContent: "",
+                value: "",
+                hidden: false,
+                disabled: false,
+                tabIndex: 0,
+                dataset: {},
+                offsetParent: {},
+                parentElement: null,
+                classList: {
+                    add: (...names) => names.forEach((n) => classes.add(n)),
+                    remove: (...names) => names.forEach((n) => classes.delete(n)),
+                    toggle: (n, force) =>
+                        force ? classes.add(n) : classes.delete(n),
+                    contains: (n) => classes.has(n),
+                },
+                matches: (sel) =>
+                    sel
+                        .split(",")
+                        .map((s) => s.trim())
+                        .some((s) => s.startsWith(".") && classes.has(s.slice(1))),
+                setAttribute: (k, v) => attrs.set(k, v),
+                getAttribute: (k) => attrs.get(k) ?? null,
+                append: () => {},
+                appendChild: () => {},
+                prepend: () => {},
+                focus: vi.fn(),
+                select: vi.fn(),
+                scrollIntoView: vi.fn(),
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                closest: () => null,
+                addEventListener: () => {},
+                ...overrides,
+                children,
+                childNodes,
+            };
+            return node;
+        };
+
+        const foldChrome = makeNode("span");
+        foldChrome.classList.add("fold-ctl");
+        const childLi1 = makeNode("li", { childNodes: [textNode("Child 1")] });
+        const childLi2 = makeNode("li", { childNodes: [textNode("Child 2")] });
+        const nestedUl = makeNode("ul", { children: [childLi1, childLi2] });
+        const parentLi = makeNode("li", {
+            childNodes: [textNode("Parent "), foldChrome, nestedUl],
+            children: [foldChrome, nestedUl],
+        });
+        parentLi.closest = (sel) => (sel.includes(".todo-preview li") ? parentLi : null);
+
+        const summary = makeNode("summary", { childNodes: [textNode("Details Title")] });
+        const detailsBodyP = makeNode("p", { childNodes: [textNode("Inside body")] });
+        const nestedPre = makeNode("pre", {
+            textContent: "const x = 1;\n",
+            getAttribute: (k) => (k === "data-lang" ? "ts" : null),
+        });
+        const details = makeNode("details", {
+            children: [summary, detailsBodyP, nestedPre],
+        });
+        summary.parentElement = details;
+        summary.closest = (sel) => (sel.includes("summary") ? summary : null);
+
+        const th1 = makeNode("th", { childNodes: [textNode("title")] });
+        const td1 = makeNode("td", { childNodes: [textNode("My Doc")] });
+        const tr1 = makeNode("tr", {
+            querySelector: (sel) => (sel === "th" ? th1 : sel === "td" ? td1 : null),
+        });
+        const th2 = makeNode("th", { childNodes: [textNode("status")] });
+        const td2 = makeNode("td", { childNodes: [textNode("draft")] });
+        const tr2 = makeNode("tr", {
+            querySelector: (sel) => (sel === "th" ? th2 : sel === "td" ? td2 : null),
+        });
+        const fmSec = makeNode("section", {
+            querySelectorAll: (sel) =>
+                sel === ".frontmatter-table tr" ? [tr1, tr2] : [],
+        });
+        const fmHead = makeNode("label", {
+            closest: (sel) => {
+                if (sel === ".sec--frontmatter") return fmSec;
+                if (sel.includes(".sec-head")) return fmHead;
+                return null;
+            },
+        });
+        fmHead.classList.add("sec-head");
+
+        const navList = [fmHead, parentLi, summary];
+        const docListeners = new Map<string, Array<(e: unknown) => void>>();
+        const body = makeNode("body");
+        body.dataset = {
+            file: path.join(root, "README.todo"),
+            filters: JSON.stringify({
+                hideDone: true,
+                foldAll: false,
+                themeAlt: false,
+                wrap: true,
+            }),
+        };
+        const fakeDocument = {
+            body,
+            createElement: (tag: string) => makeNode(tag),
+            getElementById: () => null,
+            querySelector: () => null,
+            querySelectorAll: (sel: string) =>
+                sel.includes(".sec-head") && sel.includes(".todo-preview li")
+                    ? navList
+                    : [],
+            addEventListener: (type: string, cb: (e: unknown) => void) => {
+                const list = docListeners.get(type) ?? [];
+                list.push(cb);
+                docListeners.set(type, list);
+            },
+        };
+        const fakeApi = {
+            getState: () => undefined,
+            setState: () => {},
+            postMessage: vi.fn(),
+        };
+
+        new Function(
+            "document",
+            "window",
+            "navigator",
+            "acquireVsCodeApi",
+            "NodeFilter",
+            scriptMatch![1]!
+        )(
+            fakeDocument,
+            { scrollX: 0, scrollY: 0, innerHeight: 800, scrollTo: vi.fn(), addEventListener: () => {} },
+            { platform: "MacIntel", userAgent: "Mac" },
+            () => fakeApi,
+            { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 }
+        );
+
+        const click = (target: CopyNode) => {
+            for (const cb of docListeners.get("click") ?? []) {
+                cb({ target, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+            }
+        };
+        const press = (key: string) => {
+            const event = {
+                key,
+                metaKey: false,
+                ctrlKey: false,
+                altKey: false,
+                shiftKey: false,
+                isComposing: false,
+                keyCode: 0,
+                target: body,
+                preventDefault: vi.fn(),
+                stopPropagation: vi.fn(),
+            };
+            for (const cb of docListeners.get("keydown") ?? []) cb(event);
+            return event;
+        };
+
+        // No element focused yet -> pressing c does nothing and does not steal focus.
+        press("c");
+        expect(fakeApi.postMessage).not.toHaveBeenCalled();
+
+        // Plain list item with nested ul copies item + nested items without .fold-ctl chrome.
+        click(parentLi);
+        press("c");
+        expect(fakeApi.postMessage).toHaveBeenLastCalledWith({
+            type: "copyText",
+            text: "Parent\n  - Child 1\n  - Child 2",
+        });
+
+        // Details summary copies the whole details block including nested paragraph and code block.
+        click(summary);
+        press("C");
+        expect(fakeApi.postMessage).toHaveBeenLastCalledWith({
+            type: "copyText",
+            text: "Details Title\n  Inside body\n  ```ts\n  const x = 1;\n  ```",
+        });
+
+        // Frontmatter heading copies key-value rows.
+        click(fmHead);
+        press("c");
+        expect(fakeApi.postMessage).toHaveBeenLastCalledWith({
+            type: "copyText",
+            text: "title: My Doc\nstatus: draft",
+        });
+
+        // Host controller writes copyText payloads to clipboard.
+        clipboardWriteText.mockClear();
+        await view.send({ type: "copyText", text: "Parent\n  - Child 1" });
+        expect(clipboardWriteText).toHaveBeenCalledWith("Parent\n  - Child 1");
     });
 
     it("opens the find bar when openFind is invoked while visible or hidden", async () => {

@@ -1,4 +1,5 @@
 import type { MarkdownItExtension } from "../treePreview";
+import { transformFrontmatter } from "./frontmatter";
 import { highlightPriorityTokens } from "./priorityBadge";
 import { highlightDependencyTokens } from "./taskDependency";
 import { highlightTypeTokens } from "./typeIcon";
@@ -43,7 +44,10 @@ export function createTodoPreviewExtension(): MarkdownItExtension {
             md.core.ruler.push("todo_section_wrap", (state: any) => {
                 const make: TokenFactory = (type, tag, nesting) =>
                     new state.Token(type, tag, nesting) as TokenLike;
-                const tokens = state.tokens as TokenLike[];
+                const tokens = transformFrontmatter(
+                    state.tokens as TokenLike[],
+                    make
+                );
                 highlightPriorityTokens(tokens, make);
                 highlightTypeTokens(tokens, make);
                 highlightDependencyTokens(tokens, make);

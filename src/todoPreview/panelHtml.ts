@@ -64,6 +64,15 @@ window.addEventListener("message", (event) => {
     if (event.data.type === "copyPlanPathResult" && event.data.ok) {
         markButtonCopied(planCopyButtonsByIndex.get(event.data.planIndex), "Copy plan path");
     }
+    if (event.data.type === "copySectionResult" && event.data.ok) {
+        markButtonCopied(secCopyButtonsByIndex.get(event.data.sectionIndex), "Copy section");
+    }
+    if (event.data.type === "copyImageResult" && event.data.ok) {
+        markButtonCopied(imageCopyButtonsByIndex.get(event.data.imgIndex), "Copy image");
+    }
+    if (event.data.type === "copyCodeResult" && event.data.ok) {
+        markButtonCopied(codeCopyButtonsByIndex.get(event.data.codeIndex), "Copy code");
+    }
     if (event.data.type === "startEditTask") {
         requestEditTask(event.data.taskIndex, event.data.expectedChecked);
     }
@@ -278,6 +287,11 @@ for (const cb of document.querySelectorAll(".todo-preview " + TASK_CHECKBOX_SELE
 }
 const copyButtonsByIndex = new Map();
 const planCopyButtonsByIndex = new Map();
+const secCopyButtonsByIndex = new Map();
+const secIndexByHead = new Map();
+const imageCopyButtonsByIndex = new Map();
+const codeCopyButtonsByIndex = new Map();
+const codeTextByIndex = new Map();
 const planItemByLi = new Map();
 const copyResetTimers = new WeakMap();
 const pressTimers = new WeakMap();
@@ -364,6 +378,62 @@ for (const li of document.querySelectorAll(".todo-preview li")) {
     planCopyButtonsByIndex.set(index, btn);
     planItemByLi.set(li, { index, href });
 }
+[...document.querySelectorAll(".todo-preview .sec:not(.sec--frontmatter) > .sec-head")].forEach((head, index) => {
+    const btn = createCopyButton("sec-copy-btn", "Copy section");
+    btn.dataset.sectionIndex = String(index);
+    const heading = head.querySelector(":scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6");
+    if (heading && heading.tagName !== "H1") {
+        heading.classList.add("has-sec-copy");
+        heading.appendChild(btn);
+    } else {
+        head.classList.add("has-sec-copy");
+        head.appendChild(btn);
+    }
+    secCopyButtonsByIndex.set(index, btn);
+    secIndexByHead.set(head, index);
+});
+let codeIndex = 0;
+for (const pre of [...document.querySelectorAll(".todo-preview pre:not(.tree-block)")]) {
+    if (!pre.parentNode) continue;
+    const codeEl = pre.querySelector("code");
+    const rawText = (codeEl ? codeEl.textContent : pre.textContent) || "";
+    const text = rawText.replace(/\\r?\\n$/, "");
+    const lang = pre.getAttribute("data-lang") || "";
+    const index = codeIndex++;
+    const wrap = document.createElement("div");
+    wrap.className = "code-copy-wrap";
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    const header = document.createElement("div");
+    header.className = lang ? "code-copy-head" : "code-copy-head no-lang";
+    if (lang) {
+        const langEl = document.createElement("span");
+        langEl.className = "code-copy-lang";
+        langEl.textContent = lang;
+        header.appendChild(langEl);
+    }
+    const btn = createCopyButton("code-copy-btn", "Copy code");
+    btn.dataset.codeIndex = String(index);
+    header.appendChild(btn);
+    wrap.appendChild(header);
+    codeCopyButtonsByIndex.set(index, btn);
+    codeTextByIndex.set(index, text);
+}
+let imgIndex = 0;
+for (const img of [...document.querySelectorAll(".todo-preview img")]) {
+    const rawSrc = img.getAttribute("data-img-src") || img.getAttribute("src") || "";
+    if (!rawSrc || !img.parentNode) continue;
+    const index = imgIndex++;
+    const wrap = document.createElement("span");
+    wrap.className = "img-copy-wrap";
+    img.parentNode.insertBefore(wrap, img);
+    wrap.appendChild(img);
+    const btn = createCopyButton("img-copy-btn", "Copy image");
+    btn.dataset.imgIndex = String(index);
+    btn.dataset.imgSrc = rawSrc;
+    wrap.appendChild(btn);
+    imageCopyButtonsByIndex.set(index, btn);
+}
 const triggerCopyTask = (taskIndex) => {
     pulseButtonPress(copyButtonsByIndex.get(taskIndex));
     api.postMessage({ type: "copyTask", taskIndex });
@@ -376,6 +446,186 @@ const triggerCopyPlan = (index) => {
         type: "copyPlanPath",
         planIndex: index,
         href: btn.dataset.planHref || "",
+    });
+};
+const triggerCopySection = (sectionIndex) => {
+    pulseButtonPress(secCopyButtonsByIndex.get(sectionIndex));
+    api.postMessage({ type: "copySection", sectionIndex });
+};
+const triggerCopyImage = (index) => {
+    const btn = imageCopyButtonsByIndex.get(index);
+    if (!btn) return;
+    pulseButtonPress(btn);
+    api.postMessage({
+        type: "copyImage",
+        imgIndex: index,
+        src: btn.dataset.imgSrc || "",
+    });
+};
+const COPY_SKIP_SELECTOR =
+    ".fold-ctl, .task-copy-btn, .plan-copy-btn, .sec-copy-btn, .img-copy-btn, .code-copy-head, .code-copy-btn, .task-edit-orig, .todo-sec-dep, .todo-dep-out, .todo-dep";
+const shouldSkipCopyNode = (node) =>
+    Boolean(node && node.nodeType === 1 && node.matches && node.matches(COPY_SKIP_SELECTOR));
+const inlineTextOf = (node) => {
+    if (!node) return "";
+    if (node.nodeType === 3) return node.nodeValue || "";
+    if (node.nodeType !== 1 || shouldSkipCopyNode(node)) return "";
+    if (node.tagName === "BR") return "\\n";
+    if (node.tagName === "IMG") {
+        const alt = node.getAttribute("alt") || "";
+        const src = node.getAttribute("data-img-src") || node.getAttribute("src") || "";
+        return src ? "![" + alt + "](" + src + ")" : alt;
+    }
+    let out = "";
+    for (const child of node.childNodes || []) {
+        out += inlineTextOf(child);
+    }
+    return out;
+};
+const serializeListForCopy = (listEl, depth) => {
+    const ordered = listEl.tagName === "OL";
+    const indent = "  ".repeat(depth);
+    const lines = [];
+    let num = 1;
+    for (const child of listEl.children || []) {
+        if (child.tagName !== "LI") continue;
+        const marker = ordered ? num++ + ". " : "- ";
+        const text = serializeLiForCopy(child, depth, marker, indent);
+        if (text) lines.push(text);
+    }
+    return lines.join("\\n");
+};
+const serializeCodeBlockForCopy = (preEl, indent) => {
+    const lang = preEl.getAttribute("data-lang") || "";
+    const codeEl = preEl.querySelector && preEl.querySelector("code");
+    const raw = ((codeEl ? codeEl.textContent : preEl.textContent) || "").replace(/\\r?\\n$/, "");
+    const fence = "\`\`\`" + lang;
+    return [indent + fence, ...raw.split("\\n").map((l) => indent + l), indent + "\`\`\`"].join("\\n");
+};
+const serializeDetailsForCopy = (detEl, depth) => {
+    const indent = "  ".repeat(depth);
+    const lines = [];
+    for (const child of detEl.children || []) {
+        if (shouldSkipCopyNode(child)) continue;
+        if (child.tagName === "SUMMARY") {
+            const title = inlineTextOf(child).trim();
+            if (title) lines.push(indent + title);
+        } else {
+            const block = serializeBlockForCopy(child, depth + 1);
+            if (block) lines.push(block);
+        }
+    }
+    return lines.join("\\n");
+};
+const serializeBlockForCopy = (el, depth) => {
+    if (!el || el.nodeType !== 1 || shouldSkipCopyNode(el)) return "";
+    const indent = "  ".repeat(depth);
+    const tag = el.tagName;
+    if (tag === "UL" || tag === "OL") return serializeListForCopy(el, depth);
+    if (tag === "DETAILS") return serializeDetailsForCopy(el, depth);
+    if (tag === "PRE") return serializeCodeBlockForCopy(el, indent);
+    if (tag === "DIV" && el.classList && el.classList.contains("code-copy-wrap")) {
+        const pre = el.querySelector("pre");
+        return pre ? serializeCodeBlockForCopy(pre, indent) : "";
+    }
+    if (tag === "BLOCKQUOTE") {
+        const inner = [];
+        for (const child of el.children || []) {
+            const block = serializeBlockForCopy(child, 0);
+            if (block) inner.push(block);
+        }
+        const raw = inner.length > 0 ? inner.join("\\n") : inlineTextOf(el).trim();
+        return raw ? raw.split("\\n").map((l) => indent + "> " + l).join("\\n") : "";
+    }
+    if (tag === "TABLE") {
+        return [...(el.querySelectorAll("tr") || [])]
+            .map((tr) =>
+                [...(tr.children || [])]
+                    .map((cell) => inlineTextOf(cell).trim())
+                    .join(" | ")
+            )
+            .filter(Boolean)
+            .map((row) => indent + row)
+            .join("\\n");
+    }
+    const text = inlineTextOf(el).trim();
+    return text ? text.split("\\n").map((l) => indent + l).join("\\n") : "";
+};
+const serializeLiForCopy = (liEl, depth = 0, marker = "", indent = "") => {
+    const headParts = [];
+    const nestedBlocks = [];
+    for (const child of liEl.childNodes || []) {
+        if (child.nodeType === 3) {
+            headParts.push(child.nodeValue || "");
+            continue;
+        }
+        if (child.nodeType !== 1 || shouldSkipCopyNode(child)) continue;
+        const tag = child.tagName;
+        if (
+            tag === "UL" ||
+            tag === "OL" ||
+            tag === "DETAILS" ||
+            tag === "PRE" ||
+            tag === "TABLE" ||
+            tag === "BLOCKQUOTE" ||
+            (tag === "DIV" && child.classList && child.classList.contains("code-copy-wrap"))
+        ) {
+            const block = serializeBlockForCopy(child, depth + 1);
+            if (block) nestedBlocks.push(block);
+        } else if (tag === "P") {
+            const pText = inlineTextOf(child).trim();
+            if (pText) headParts.push((headParts.length > 0 ? "\\n" : "") + pText);
+        } else {
+            headParts.push(inlineTextOf(child));
+        }
+    }
+    const head = headParts
+        .join("")
+        .split("\\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join("\\n");
+    const lines = [];
+    if (head) lines.push(indent + marker + head);
+    for (const block of nestedBlocks) lines.push(block);
+    return lines.join("\\n");
+};
+const serializeFrontmatterForCopy = (headEl) => {
+    const sec = headEl.closest && headEl.closest(".sec--frontmatter");
+    if (!sec) return "";
+    const rows = [...(sec.querySelectorAll(".frontmatter-table tr") || [])];
+    return rows
+        .map((tr) => {
+            const th = tr.querySelector("th");
+            const td = tr.querySelector("td");
+            const key = th ? inlineTextOf(th).trim() : "";
+            const val = td ? inlineTextOf(td).trim() : "";
+            return key ? key + ": " + val : val;
+        })
+        .filter(Boolean)
+        .join("\\n");
+};
+const triggerCopyElement = (cur) => {
+    let text = "";
+    if (cur.classList.contains("sec-head")) {
+        text = serializeFrontmatterForCopy(cur);
+    } else if (cur.tagName === "SUMMARY" && cur.parentElement) {
+        text = serializeDetailsForCopy(cur.parentElement, 0);
+    } else if (cur.tagName === "LI") {
+        text = serializeLiForCopy(cur, 0);
+    }
+    if (text) {
+        api.postMessage({ type: "copyText", text });
+    }
+};
+const triggerCopyCode = (index) => {
+    const btn = codeCopyButtonsByIndex.get(index);
+    if (!btn) return;
+    pulseButtonPress(btn);
+    api.postMessage({
+        type: "copyCode",
+        codeIndex: index,
+        text: codeTextByIndex.get(index) || "",
     });
 };
 const ownTypeEl = (el) =>
@@ -428,7 +678,7 @@ findBar.append(findInput, findCount, findPrevBtn, findNextBtn, findCloseBtn);
 document.body.prepend(findBar);
 
 const FIND_EXCLUDE_SELECTOR =
-    "script, style, input, textarea, button, .todo-find-bar, .filter-bar, .fold-ctl, .task-copy-btn, .plan-copy-btn, .task-edit-orig, .todo-sec-dep, mark.todo-find-hit";
+    "script, style, input, textarea, button, .todo-find-bar, .filter-bar, .fold-ctl, .task-copy-btn, .plan-copy-btn, .sec-copy-btn, .img-copy-btn, .code-copy-head, .code-copy-btn, .task-edit-orig, .todo-sec-dep, mark.todo-find-hit";
 
 const unwrapMarksIn = (root) => {
     if (!root) return;
@@ -879,6 +1129,7 @@ document.addEventListener("keydown", (event) => {
         return;
     }
     if (idx < 0) {
+        if (key === "c" || key === "C") return;
         event.preventDefault();
         setCursor(list[0]);
         return;
@@ -945,6 +1196,19 @@ document.addEventListener("keydown", (event) => {
         return;
     }
     if (key === "c" || key === "C") {
+        if (cur.classList.contains("sec-head")) {
+            const secIdx = secIndexByHead.get(cur);
+            if (typeof secIdx === "number" && secIdx >= 0) {
+                event.preventDefault();
+                triggerCopySection(secIdx);
+                return;
+            }
+            if (cur.closest && cur.closest(".sec--frontmatter")) {
+                event.preventDefault();
+                triggerCopyElement(cur);
+            }
+            return;
+        }
         const checkbox = ownCheckboxEl(cur);
         if (checkbox) {
             event.preventDefault();
@@ -958,7 +1222,10 @@ document.addEventListener("keydown", (event) => {
         if (planItem) {
             event.preventDefault();
             triggerCopyPlan(planItem.index);
+            return;
         }
+        event.preventDefault();
+        triggerCopyElement(cur);
         return;
     }
     if (key === "t" || key === "T") {
@@ -1101,7 +1368,7 @@ document.addEventListener("change", (event) => {
 });
 window.addEventListener("scroll", save);
 document.addEventListener("mousedown", (event) => {
-    if (event.target.closest && event.target.closest(".task-copy-btn, .plan-copy-btn, .todo-find-btn")) {
+    if (event.target.closest && event.target.closest(".task-copy-btn, .plan-copy-btn, .sec-copy-btn, .img-copy-btn, .code-copy-btn, .todo-find-btn")) {
         event.preventDefault();
     }
 });
@@ -1109,7 +1376,7 @@ document.addEventListener("dblclick", (event) => {
     if (
         event.target.closest &&
         event.target.closest(
-            ".todo-find-bar, .task-edit-input, .task-copy-btn, .plan-copy-btn, .fold-ctl, .plan-brief, a[href], input[type='checkbox']"
+            ".todo-find-bar, .task-edit-input, .task-copy-btn, .plan-copy-btn, .sec-copy-btn, .img-copy-btn, .code-copy-head, .code-copy-btn, .fold-ctl, .plan-brief, a[href], input[type='checkbox']"
         )
     ) {
         return;
@@ -1124,8 +1391,15 @@ document.addEventListener("dblclick", (event) => {
     event.stopPropagation();
     requestEditTask(taskIndex, Boolean(cb.defaultChecked));
 });
+const navTargetFor = (el) => {
+    if (!el || typeof el.closest !== "function") return null;
+    const direct = el.closest("${NAV_SELECTOR}");
+    if (direct) return direct;
+    const sec = el.closest(".todo-preview .sec");
+    return sec ? sec.querySelector(":scope > .sec-head") : null;
+};
 document.addEventListener("click", (event) => {
-    if (event.target.closest && event.target.closest(".todo-find-bar, .task-edit-input")) {
+    if (event.target.closest && event.target.closest(".todo-find-bar, .task-edit-input, .todo-preview .filter-bar")) {
         return;
     }
     const selectBtn = event.target.closest(".todo-select-btn");
@@ -1159,11 +1433,48 @@ document.addEventListener("click", (event) => {
         }
         return;
     }
-    const target = event.target.closest("${NAV_SELECTOR}");
+    const secCopyBtn = event.target.closest(".sec-copy-btn");
+    if (secCopyBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        const head = secCopyBtn.closest(".sec-head");
+        if (head) setCursor(head, false);
+        const idx = Number(secCopyBtn.dataset.sectionIndex);
+        if (Number.isInteger(idx) && idx >= 0) {
+            triggerCopySection(idx);
+        }
+        return;
+    }
+    const imgCopyBtn = event.target.closest(".img-copy-btn");
+    if (imgCopyBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        const focusTarget = navTargetFor(imgCopyBtn);
+        if (focusTarget) setCursor(focusTarget, false);
+        const idx = Number(imgCopyBtn.dataset.imgIndex);
+        if (Number.isInteger(idx) && idx >= 0) {
+            triggerCopyImage(idx);
+        }
+        return;
+    }
+    const codeCopyBtn = event.target.closest(".code-copy-btn");
+    if (codeCopyBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        const focusTarget = navTargetFor(codeCopyBtn);
+        if (focusTarget) setCursor(focusTarget, false);
+        const idx = Number(codeCopyBtn.dataset.codeIndex);
+        if (Number.isInteger(idx) && idx >= 0) {
+            triggerCopyCode(idx);
+        }
+        return;
+    }
+    const target = navTargetFor(event.target);
     if (target) {
         setCursor(target, false);
-    } else {
-        focusFirstH1();
+    }
+    if (event.target.closest && event.target.closest(".todo-preview .sec-tgl")) {
+        return;
     }
     const checkbox = event.target.closest(".todo-preview " + TASK_CHECKBOX_SELECTOR);
     if (checkbox) {
@@ -1228,7 +1539,7 @@ export function rewriteImageSrcs(
             if (/^(?:https?:|data:|vscode-webview-resource:|vscode-resource:|#|\/)/i.test(src)) {
                 return full;
             }
-            return `${prefix}${escapeAttribute(resolveSrc(src))}${suffix}`;
+            return `${prefix}${escapeAttribute(resolveSrc(src))}${suffix} data-img-src="${escapeAttribute(src)}"`;
         }
     );
 }

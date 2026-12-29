@@ -736,6 +736,66 @@ body.vscode-light .todo-preview {
     letter-spacing: -0.028em;
 }
 
+/* ── Frontmatter section (collapsed vertical key-value table) ── */
+.todo-preview .sec--frontmatter {
+    margin-bottom: 1.75em;
+    padding-bottom: 1.25em;
+    border-bottom: 1px solid var(--md-rule, color-mix(in srgb, currentColor 13%, transparent));
+}
+
+.todo-preview .sec--frontmatter + .sec {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.todo-preview .sec--frontmatter > .sec-head {
+    padding: 4px 0;
+}
+
+.todo-preview .frontmatter-title {
+    color: var(--md-fg-muted, color-mix(in srgb, currentColor 68%, transparent));
+    font-size: 0.95em;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    line-height: 1.4;
+}
+
+.todo-preview .sec--frontmatter > .sec-body {
+    padding: 0.45em 0;
+}
+
+.todo-preview .sec--frontmatter > .sec-body > .md-table-wrap {
+    margin: 0 0 0 1.35em;
+}
+
+.todo-preview .frontmatter-table > tbody > tr > th,
+body.vscode-light .todo-preview .frontmatter-table > tbody > tr > th,
+body.vscode-dark .todo-preview .frontmatter-table > tbody > tr > th {
+    width: 1%;
+    padding: 0.45em 0.9em;
+    border-bottom: 0;
+    border-right: 1px solid var(--md-rule);
+    background: color-mix(in srgb, var(--md-fg) 4.5%, transparent);
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.todo-preview .frontmatter-table > tbody > tr > td {
+    padding: 0.45em 0.9em;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.todo-preview .frontmatter-table > tbody > tr + tr > th,
+.todo-preview .frontmatter-table > tbody > tr + tr > td,
+body.vscode-light .todo-preview .frontmatter-table > tbody > tr + tr > th,
+body.vscode-light .todo-preview .frontmatter-table > tbody > tr + tr > td,
+body.vscode-dark .todo-preview .frontmatter-table > tbody > tr + tr > th,
+body.vscode-dark .todo-preview .frontmatter-table > tbody > tr + tr > td {
+    border-top: 1px solid var(--md-rule);
+}
+
 /* ── Folding ────────────────────────────────────────────────── */
 /* Per-section fold (direct child only so collapsing a sub-heading never hides its parent). */
 .todo-preview .sec:has(> .sec-tgl:checked) > .sec-body {

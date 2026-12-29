@@ -7,6 +7,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
 import { resolveTodoLink } from "../todoEngine/linkUtils";
+import { copyImageDualToClipboard } from "./imageClipboard";
 import { listH2Sections, moveTaskBlockToH2 } from "./moveTask";
 import {
     buildTodoPanelHtml,
@@ -15,6 +16,7 @@ import {
 } from "./panelHtml";
 import { expandPlanLinksInHtml, resolvePlanRelativePath } from "./planBrief";
 import { cycleTaskPriorityInMarkdown } from "./priorityCycle";
+import { extractSectionCopyTextFromMarkdown } from "./sectionCopy";
 import { extractTaskCopyTextFromMarkdown } from "./taskCopy";
 import { toggleTaskDoneInMarkdown } from "./taskDone";
 import {
@@ -33,7 +35,11 @@ export const TODO_STYLE_FILES = [
     "md-nav.css",
     "todo-panel.css",
 ] as const;
-export const TODO_SCRIPT_FILES = ["md-nav.js", "md-scale.js"] as const;
+export const TODO_SCRIPT_FILES = [
+    "md-nav.js",
+    "md-scale.js",
+    "md-frontmatter.js",
+] as const;
 
 export interface TodoEditRange {
     lineIndex: number;
@@ -250,6 +256,22 @@ export class TodoWebviewController {
         }
         if (type === "copyPlanPath") {
             await this.copyPlanPath(message);
+            return;
+        }
+        if (type === "copySection") {
+            await this.copySection(message);
+            return;
+        }
+        if (type === "copyImage") {
+            await this.copyImage(message);
+            return;
+        }
+        if (type === "copyCode") {
+            await this.copyCode(message);
+            return;
+        }
+        if (type === "copyText") {
+            await this.copyText(message);
             return;
         }
         if (type === "removeTask") {
@@ -527,6 +549,124 @@ export class TodoWebviewController {
             });
             void vscode.window.showErrorMessage(
                 `Failed to copy plan path: ${err}`
+            );
+        }
+    }
+
+    private async copySection(message: unknown): Promise<void> {
+        const { sectionIndex } = (message ?? {}) as {
+            sectionIndex?: unknown;
+        };
+        const file = this.host.getFile();
+        if (typeof sectionIndex !== "number" || !file) {
+            return;
+        }
+        try {
+            const markdown = await readTodo(file);
+            const text = extractSectionCopyTextFromMarkdown(
+                markdown,
+                sectionIndex,
+                path.dirname(file)
+            );
+            if (!text) {
+                void this.host.getWebview()?.postMessage({
+                    type: "copySectionResult",
+                    sectionIndex,
+                    ok: false,
+                });
+                return;
+            }
+            await vscode.env.clipboard.writeText(text);
+            void this.host.getWebview()?.postMessage({
+                type: "copySectionResult",
+                sectionIndex,
+                ok: true,
+            });
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: copySection failed: ${err}`);
+            void this.host.getWebview()?.postMessage({
+                type: "copySectionResult",
+                sectionIndex,
+                ok: false,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to copy section: ${err}`
+            );
+        }
+    }
+
+    private async copyImage(message: unknown): Promise<void> {
+        const { imgIndex, src } = (message ?? {}) as {
+            imgIndex?: unknown;
+            src?: unknown;
+        };
+        const file = this.host.getFile();
+        if (
+            typeof imgIndex !== "number" ||
+            typeof src !== "string" ||
+            !file
+        ) {
+            return;
+        }
+        try {
+            await copyImageDualToClipboard(src, path.dirname(file));
+            void this.host.getWebview()?.postMessage({
+                type: "copyImageResult",
+                imgIndex,
+                ok: true,
+            });
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: copyImage failed: ${err}`);
+            void this.host.getWebview()?.postMessage({
+                type: "copyImageResult",
+                imgIndex,
+                ok: false,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to copy image: ${err}`
+            );
+        }
+    }
+
+    private async copyCode(message: unknown): Promise<void> {
+        const { codeIndex, text } = (message ?? {}) as {
+            codeIndex?: unknown;
+            text?: unknown;
+        };
+        if (typeof codeIndex !== "number" || typeof text !== "string") {
+            return;
+        }
+        try {
+            await vscode.env.clipboard.writeText(text);
+            void this.host.getWebview()?.postMessage({
+                type: "copyCodeResult",
+                codeIndex,
+                ok: true,
+            });
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: copyCode failed: ${err}`);
+            void this.host.getWebview()?.postMessage({
+                type: "copyCodeResult",
+                codeIndex,
+                ok: false,
+            });
+            void vscode.window.showErrorMessage(
+                `Failed to copy code: ${err}`
+            );
+        }
+    }
+
+    private async copyText(message: unknown): Promise<void> {
+        const { text } = (message ?? {}) as { text?: unknown };
+        if (typeof text !== "string" || !text.trim()) {
+            return;
+        }
+        try {
+            await vscode.env.clipboard.writeText(text);
+        } catch (err) {
+            this.host.ctx.log(`todoPreview: copyText failed: ${err}`);
+            void vscode.window.showErrorMessage(
+                `Failed to copy text: ${err}`
             );
         }
     }
