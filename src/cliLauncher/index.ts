@@ -17,7 +17,6 @@ import {
     loadAgentCommands,
     loadEntrySelectors,
     loadEntries,
-    loadFocusedPaths,
     loadHiddenRules,
     loadRoots,
     removeFocusedPath,
@@ -32,7 +31,6 @@ import {
     type CLIEntry,
 } from "./entries";
 import { buildCLILauncherCatalog } from "./catalog";
-import { projectFocusedPaths } from "./focus";
 import {
     runGitFolderSync,
     type GitSyncAction,
@@ -275,7 +273,7 @@ export function register(ctx: PluginContext): void {
         vscode.commands.registerCommand(
             "superset.cliLauncherCopyAllPaths",
             async () => {
-                await copyAllPathsToClipboard(provider.getScope());
+                await copyAllPathsToClipboard(provider);
             }
         ),
         vscode.commands.registerCommand(
@@ -622,7 +620,7 @@ function dedupe(values: readonly unknown[]): CLIEntry[] {
  * quick pick 的候選 = literal / Regex entries + 預設 Git repository tree，順序與面板一致。
  * 從 Command Palette 呼叫時才會走到這裡。
  */
-async function listAllEntries(scope: ScopeMode = "all"): Promise<CLIEntry[]> {
+async function listAllEntries(): Promise<CLIEntry[]> {
     const home = os.homedir();
     const catalog = buildCLILauncherCatalog(
         loadEntrySelectors(),
@@ -631,15 +629,9 @@ async function listAllEntries(scope: ScopeMode = "all"): Promise<CLIEntry[]> {
         home
     );
     const defaultFolders = await filterRepositoryFolders(catalog.folders);
-    const projection = projectFocusedPaths(
-        catalog.entries,
-        defaultFolders,
-        loadFocusedPaths(),
-        scope === "focused"
-    );
-    const entries = projection.entries.map(({ entry }) => entry);
+    const entries = catalog.entries.map(({ entry }) => entry);
 
-    for (const folder of projection.folders) {
+    for (const folder of defaultFolders) {
         for (const candidate of [folder.entry, ...folder.children]) {
             entries.push(candidate);
         }
@@ -676,11 +668,13 @@ async function updateFocusList(
     }
 }
 
-async function copyAllPathsToClipboard(scope: ScopeMode): Promise<void> {
+async function copyAllPathsToClipboard(
+    provider: CLILauncherTreeProvider
+): Promise<void> {
     const commandID = "superset.cliLauncherCopyAllPaths";
     log(`${commandID}: invoked`);
     try {
-        const entries = await listAllEntries(scope);
+        const entries = await provider.listFilteredEntries();
         if (entries.length === 0) {
             log(`${commandID}: no entries to copy`);
             await vscode.window.showInformationMessage(

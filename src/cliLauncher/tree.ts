@@ -611,11 +611,27 @@ export class CLILauncherTreeProvider
         });
     }
 
-    private async topLevelItems(): Promise<CLIEntryTreeItem[]> {
-        this.pathItems.clear();
-        const focusedPaths = loadFocusedPaths();
-        this.focusedPaths = new Set(focusedPaths);
+    /**
+     * `Copy All Paths` 的內容:符合目前 Scope 與 Sync Filter 的路徑,順序同面板。
+     * 只為了導覽而保留的第一層 (自己不符合、底下有符合的) 不算在內。
+     */
+    async listFilteredEntries(): Promise<CLIEntry[]> {
+        const { entries, folders, focusedPaths, status } =
+            await this.loadProjection();
+        const focused = new Set(focusedPaths);
+        return [
+            ...entries.map(({ entry }) => entry),
+            ...folders.flatMap((folder) => [folder.entry, ...folder.children]),
+        ].filter(
+            ({ path }) =>
+                (this.scope === "all" || focused.has(path)) &&
+                matchesSyncFilter(status.get(path), this.syncFilter)
+        );
+    }
 
+    /** 掃描、套用 Scope 並讀取 git 狀態;Tree View 與複製共用同一份 projection。 */
+    private async loadProjection() {
+        const focusedPaths = loadFocusedPaths();
         const home = os.homedir();
         const catalog = buildCLILauncherCatalog(
             loadEntrySelectors(),
@@ -645,6 +661,14 @@ export class CLILauncherTreeProvider
             ),
         ];
         const status = await readGitFolderStatusMap(pathsToQuery);
+        return { entries, folders, focusedPaths, status };
+    }
+
+    private async topLevelItems(): Promise<CLIEntryTreeItem[]> {
+        this.pathItems.clear();
+        const { entries, folders, focusedPaths, status } =
+            await this.loadProjection();
+        this.focusedPaths = new Set(focusedPaths);
         this.gitStatus = status;
 
         const visibleEntries =

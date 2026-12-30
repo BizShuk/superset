@@ -495,8 +495,8 @@ terminals。每列 description 顯示
    (見下一節)。
 12. 標題列按鈕:`Filter Paths`(開啟 VS Code native Find Control;CLI 面板取得焦點時
    可按 `Cmd+F`)、`Scope`(切換 `All` / `Focused`)、
-   `Pin Path`(釘一個 root 以外的路徑到最上面)、`Copy All Paths`(把目前 Focus
-   projection 的所有路徑逐行複製到剪貼簿)、`Refresh`(重新掃描)。
+   `Pin Path`(釘一個 root 以外的路徑到最上面)、`Copy All Paths`(把符合
+   目前 `Scope` 與 `Sync Filter` 的路徑逐行複製到剪貼簿)、`Refresh`(重新掃描)。
 
 點擊 path row`不會`啟動 terminal —— 只做選取、展開並更新 `Change` View；點擊展開
 後的 terminal row 則會聚焦既有 terminal，不會另外 launch。
@@ -549,8 +549,9 @@ Path 位於第二層，第一層 ancestor category 會保留為導覽入口；�
 預設後，Filter 與 Match toggles 交由 VS Code 保留本次 runtime 內的使用者選擇。
 Superset 不另存 query，也不修改全域 `workbench.list.*` settings。
 
-Native Find Control 的 query 由 VS Code 擁有，`Copy All Paths` 因此固定複製目前 Focus
-projection 的完整 catalog，不受目前畫面上的搜尋結果影響。
+`Copy All Paths` 只複製符合目前 `Scope` 與 `Sync Filter` 的 paths，不含只為導覽保留的
+上層資料夾。Native Find Control 的 query 由 VS Code 擁有，extension 無法讀取，因此搜尋
+結果不影響複製內容。
 
 #### 設定
 
@@ -664,7 +665,7 @@ code --install-extension superset-*.vsix
 | `CLI: Pin Path` / `Unpin Path`                  | —                   | 釘選/取消釘選 root 以外的路徑                                                 |
 | `CLI: Add to Focus List` / `Remove from Focus List` | —               | 管理所選 exact paths 的 Focus 狀態                                            |
 | `CLI: Scope: All Paths` / `Scope: Focused Paths` | —                  | 在 Focus projection 與完整 catalog 間切換                                    |
-| `CLI: Copy All Paths`                           | —                   | 逐行複製目前 Focus projection 的完整 catalog 到剪貼簿                        |
+| `CLI: Copy All Paths`                           | —                   | 逐行複製符合目前 `Scope` 與 `Sync Filter` 的路徑到剪貼簿                     |
 | `CLI: Filter Paths`                             | `Cmd+F`(CLI 面板)   | 開啟 VS Code native Find Control；預設 `Filter` + `Fuzzy Match`               |
 
 完整命令清單見 [`package.json`](package.json) `contributes.commands`。

@@ -789,6 +789,21 @@ describe("CLILauncherTreeProvider", () => {
         ).toEqual(["superset"]);
         expect(await provider.getChildren(unsyncedItems[1])).toEqual([]);
 
+        // copy: only paths matching the filter, without the navigation parent.
+        const copied = async () =>
+            (await provider.listFilteredEntries()).map(({ path }) => path);
+        expect(await copied()).toEqual([
+            `${HOME}/projects/platform/superset`,
+            `${HOME}/projects/ai`,
+        ]);
+        focused = [`${HOME}/projects/platform/superset`];
+        provider.setScope("focused");
+        expect(await copied()).toEqual([`${HOME}/projects/platform/superset`]);
+        provider.setSyncFilter("all");
+        expect(await copied()).toEqual([`${HOME}/projects/platform/superset`]);
+        provider.setScope("all");
+        expect(await copied()).toHaveLength(6);
+
         // all: shows everything without filtering
         provider.setSyncFilter("all");
         expect((await provider.getChildren()).map((i) => i.label)).toEqual([
