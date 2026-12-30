@@ -2,10 +2,11 @@
 // (`[P0]` -> `[P1]` -> `[P2]` -> `[P3]` -> `[P4]` -> `[P0]`).
 // Ignores fenced code blocks so code examples never shift task indices.
 
+import { createFenceTracker } from "./codeFence";
+
 export const PRIORITY_CYCLE = ["P0", "P1", "P2", "P3", "P4"] as const;
 export type TodoPriority = (typeof PRIORITY_CYCLE)[number];
 
-const FENCE_RE = /^```|^~~~/;
 const PRIORITY_TASK_LINE_RE =
     /^(\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+)\[(P[0-4])\]((?:\s|$).*)$/;
 
@@ -40,16 +41,12 @@ export function cycleTaskPriorityInMarkdown(
 
     const eol = markdown.includes("\r\n") ? "\r\n" : "\n";
     const lines = markdown.split(/\r?\n/);
-    let inFence = false;
+    const isFenced = createFenceTracker();
     let seen = 0;
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
 
         const match = line.match(PRIORITY_TASK_LINE_RE);
         if (!match) continue;

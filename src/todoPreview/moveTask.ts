@@ -2,7 +2,8 @@
 // focused task block (including its indented child lines) into a chosen H2
 // section. Keeps fenced code blocks untouched and preserves line endings.
 
-const FENCE_RE = /^```|^~~~/;
+import { createFenceTracker } from "./codeFence";
+
 const H2_RE = /^##\s+(.+?)\s*#*\s*$/;
 const PRIORITY_TASK_LINE_RE =
     /^(\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+)\[(P[0-4])\](?:\s|$)/;
@@ -21,15 +22,11 @@ export interface MoveTaskResult {
 export function listH2Sections(markdown: string): H2Section[] {
     const lines = markdown.split(/\r?\n/);
     const out: H2Section[] = [];
-    let inFence = false;
+    const isFenced = createFenceTracker();
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
         const match = line.match(H2_RE);
         if (match?.[1]) {
             out.push({ title: match[1].trim(), lineIndex: i });
@@ -68,18 +65,14 @@ export function moveTaskBlockToH2(
     const lines = markdown.split(/\r?\n/);
 
     // Locate the target task line index.
-    let inFence = false;
+    let isFenced = createFenceTracker();
     let seen = 0;
     let startIdx = -1;
     let currentH2Title = "";
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
 
         const h2 = line.match(H2_RE);
         if (h2?.[1]) {
@@ -128,14 +121,10 @@ export function moveTaskBlockToH2(
 
     // Find target H2 in `remaining`.
     let targetH2Line = -1;
-    inFence = false;
+    isFenced = createFenceTracker();
     for (let i = 0; i < remaining.length; i++) {
         const line = remaining[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
         const h2 = line.match(H2_RE);
         if (h2?.[1]?.trim() === targetTitle) {
             targetH2Line = i;
@@ -146,14 +135,10 @@ export function moveTaskBlockToH2(
 
     // Find end of target H2 section (right before the next H2 heading or EOF).
     let sectionEnd = remaining.length;
-    inFence = false;
+    isFenced = createFenceTracker();
     for (let i = targetH2Line + 1; i < remaining.length; i++) {
         const line = remaining[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
         if (H2_RE.test(line)) {
             sectionEnd = i;
             break;

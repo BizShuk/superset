@@ -496,6 +496,9 @@ export class TodoWebviewController {
             const markdown = await readTodo(file);
             const text = extractTaskCopyTextFromMarkdown(markdown, taskIndex);
             if (!text) {
+                void vscode.window.showErrorMessage(
+                    "Failed to copy task: it was not found in the source file."
+                );
                 void this.host.getWebview()?.postMessage({
                     type: "copyTaskResult",
                     taskIndex,

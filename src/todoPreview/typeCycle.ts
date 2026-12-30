@@ -3,9 +3,9 @@
 // `[test]` -> `[chore]` -> `[feature]`).
 // Ignores fenced code blocks so code examples never shift task indices.
 
+import { createFenceTracker } from "./codeFence";
 import { TODO_TASK_TYPES, type TodoTaskType } from "./typeIcon";
 
-const FENCE_RE = /^```|^~~~/;
 const TYPE_TASK_LINE_RE = new RegExp(
     `^(\\s*(?:[-*+]|\\d+[.)])\\s+\\[[ xX]\\]\\s+(?:\\[P[0-4]\\]\\s+)?)\\[(${TODO_TASK_TYPES.join("|")})\\]((?:\\s|$).*)$`
 );
@@ -40,16 +40,12 @@ export function cycleTaskTypeInMarkdown(
 
     const eol = markdown.includes("\r\n") ? "\r\n" : "\n";
     const lines = markdown.split(/\r?\n/);
-    let inFence = false;
+    const isFenced = createFenceTracker();
     let seen = 0;
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
 
         const match = line.match(TYPE_TASK_LINE_RE);
         if (!match) continue;

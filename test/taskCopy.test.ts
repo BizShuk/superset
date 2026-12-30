@@ -74,4 +74,25 @@ describe("extractTaskCopyTextFromMarkdown", () => {
         expect(extractTaskCopyTextFromMarkdown(md, 2)).toBeUndefined();
         expect(extractTaskCopyTextFromMarkdown(md, 0.5)).toBeUndefined();
     });
+
+    it("only closes a fence with a bare marker of the same kind and length", () => {
+        const md = [
+            "````md",
+            "```bash",
+            "- [ ] sample in nested fence",
+            "```",
+            "- [ ] still a sample",
+            "````",
+            "- [ ] first real task",
+            "```text",
+            "~~~",
+            "```js",
+            "- [ ] sample after info string",
+            "```",
+            "- [ ] second real task",
+        ].join("\n");
+        expect(extractTaskCopyTextFromMarkdown(md, 0)).toBe("first real task");
+        expect(extractTaskCopyTextFromMarkdown(md, 1)).toBe("second real task");
+        expect(extractTaskCopyTextFromMarkdown(md, 2)).toBeUndefined();
+    });
 });

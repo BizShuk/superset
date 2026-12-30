@@ -1,7 +1,8 @@
 // Pure helpers for reading and updating a Markdown checkbox task line's text
 // while skipping fenced code blocks so code examples never shift task indices.
 
-const FENCE_RE = /^```|^~~~/;
+import { createFenceTracker } from "./codeFence";
+
 const TASK_CHECKBOX_LINE_RE =
     /^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]((?:\s|$).*)$/;
 
@@ -40,16 +41,12 @@ export function extractTaskEditTextFromMarkdown(
     }
 
     const lines = markdown.split(/\r?\n/);
-    let inFence = false;
+    const isFenced = createFenceTracker();
     let seen = 0;
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
 
         const match = line.match(TASK_CHECKBOX_LINE_RE);
         if (!match) continue;
@@ -98,16 +95,12 @@ export function updateTaskTextInMarkdown(
 
     const eol = markdown.includes("\r\n") ? "\r\n" : "\n";
     const lines = markdown.split(/\r?\n/);
-    let inFence = false;
+    const isFenced = createFenceTracker();
     let seen = 0;
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
 
         const match = line.match(TASK_CHECKBOX_LINE_RE);
         if (!match) continue;
