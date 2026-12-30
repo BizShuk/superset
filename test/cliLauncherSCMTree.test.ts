@@ -134,6 +134,7 @@ function repositoryMock(): GitSCMRepository {
         isRepository: vi.fn(async () => true),
         readChanges: vi.fn(async () => []),
         stage: vi.fn(async () => undefined),
+        stageAll: vi.fn(async () => undefined),
         unstage: vi.fn(async () => undefined),
         discardWorktreeChanges: vi.fn(async () => undefined),
         discardTrackedChanges: vi.fn(async () => undefined),
@@ -153,7 +154,10 @@ function deferred<T>() {
 
 describe("CLIChangesTreeProvider", () => {
     let repository: GitSCMRepository;
-    let actions: Pick<SCMActionService, "stage" | "unstage" | "discard">;
+    let actions: Pick<
+        SCMActionService,
+        "stage" | "stageAll" | "unstage" | "discard"
+    >;
     let diff: Pick<SCMDiffProvider, "open">;
     let onRepositoryChanged: ReturnType<typeof vi.fn>;
     let log: ReturnType<typeof vi.fn>;
@@ -163,6 +167,7 @@ describe("CLIChangesTreeProvider", () => {
         repository = repositoryMock();
         actions = {
             stage: vi.fn(async () => undefined),
+            stageAll: vi.fn(async () => undefined),
             unstage: vi.fn(async () => undefined),
             discard: vi.fn(async () => undefined),
         };
@@ -320,6 +325,35 @@ describe("CLIChangesTreeProvider", () => {
         expect(repository.readChanges).toHaveBeenCalledTimes(2);
     });
 
+    it("stages the whole repository from the view title", async () => {
+        vi.mocked(repository.readChanges)
+            .mockResolvedValueOnce([
+                change("unstaged", "U", "updated.ts"),
+                change("untracked", "A", "new.ts"),
+            ])
+            .mockResolvedValueOnce([
+                change("staged", "U", "updated.ts"),
+                change("staged", "A", "new.ts"),
+            ]);
+        await provider.setSelection([entry("/repo/project")]);
+
+        await provider.stageAll();
+        await provider.stageAll();
+
+        expect(actions.stageAll).toHaveBeenCalledTimes(1);
+        expect(actions.stageAll).toHaveBeenCalledWith("/repo/project");
+        expect(onRepositoryChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not stage all without a loaded repository", async () => {
+        await provider.stageAll();
+        vi.mocked(repository.isRepository).mockResolvedValueOnce(false);
+        await provider.setSelection([entry("/repo/category")]);
+        await provider.stageAll();
+
+        expect(actions.stageAll).not.toHaveBeenCalled();
+    });
+
     it("unstages a complete top-level group", async () => {
         const first = change("staged", "U", "first.ts");
         const second = change("staged", "A", "second.ts");
@@ -422,7 +456,7 @@ describe("CLIChangesTreeProvider", () => {
             vscode as unknown as {
                 __testWatcherEvents: {
                     onDidChange: Array<() => void>;
-                    onDidCreate: Array<() => void>;
+                    onDidCreate: Array<(uri?: vscode.Uri) => void>;
                     onDidDelete: Array<() => void>;
                     dispose: ReturnType<typeof vi.fn>;
                 };
@@ -454,10 +488,10 @@ describe("CLIChangesTreeProvider", () => {
             await vi.advanceTimersByTimeAsync(CHANGE_REFRESH_DEBOUNCE_MS + 50);
             expect(repository.readChanges).toHaveBeenCalledTimes(1);
 
-            // Showing the view starts watcher and flushes dirty refresh immediately.
+            // Showing the view starts .git and worktree watchers and flushes dirty refresh immediately.
             localProvider.setVisible(true);
             await Promise.resolve();
-            expect(vscode.workspace.createFileSystemWatcher).toHaveBeenCalledTimes(1);
+            expect(vscode.workspace.createFileSystemWatcher).toHaveBeenCalledTimes(2);
             expect(repository.readChanges).toHaveBeenCalledTimes(2);
 
             // Unrelated file change is ignored.
@@ -476,9 +510,29 @@ describe("CLIChangesTreeProvider", () => {
             expect(repository.readChanges).toHaveBeenCalledTimes(4);
             expect(externalChanges).toEqual(["/repo/project"]);
 
-            // Hiding disposes watcher.
+            // An unchanged list keeps the rendered tree.
+            vi.mocked(repository.readChanges).mockResolvedValue([
+                change("untracked", "A", "new.ts"),
+            ]);
+            const onCreate = watcherState.onDidCreate[1];
+            onCreate(vscode.Uri.file("/repo/project/new.ts"));
+            await vi.advanceTimersByTimeAsync(CHANGE_REFRESH_DEBOUNCE_MS + 50);
+            const [group] = await localProvider.getChildren();
+            expect(group.label).toBe("Untracked Changes");
+            onCreate(vscode.Uri.file("/repo/project/out/ignored.js"));
+            await vi.advanceTimersByTimeAsync(CHANGE_REFRESH_DEBOUNCE_MS + 50);
+            expect((await localProvider.getChildren())[0]).toBe(group);
+
+            // Dependency and Git internals never trigger a read.
+            vi.mocked(repository.readChanges).mockClear();
+            onCreate(vscode.Uri.file("/repo/project/node_modules/a/index.js"));
+            onCreate(vscode.Uri.file("/repo/project/.git/objects/ab"));
+            await vi.advanceTimersByTimeAsync(CHANGE_REFRESH_DEBOUNCE_MS + 50);
+            expect(repository.readChanges).not.toHaveBeenCalled();
+
+            // Hiding disposes both watchers.
             localProvider.setVisible(false);
-            expect(watcherState.dispose).toHaveBeenCalledTimes(1);
+            expect(watcherState.dispose).toHaveBeenCalledTimes(2);
         } finally {
             localProvider.dispose();
             vi.useRealTimers();

@@ -75,6 +75,7 @@ describe("SCMDiffProvider", () => {
             isRepository: vi.fn(async () => true),
             readChanges: vi.fn(async () => []),
             stage: vi.fn(async () => undefined),
+            stageAll: vi.fn(async () => undefined),
             unstage: vi.fn(async () => undefined),
             discardWorktreeChanges: vi.fn(async () => undefined),
             discardTrackedChanges: vi.fn(async () => undefined),

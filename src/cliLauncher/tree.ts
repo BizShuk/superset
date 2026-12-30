@@ -264,6 +264,13 @@ export class CLILauncherTreeProvider
         CLIEntryTreeItem,
         Promise<CLIEntryTreeItem[]>
     >();
+    /** 每個 child row 的上層列;top level 不在內。供 `getParent` 使用。 */
+    private readonly parents = new WeakMap<
+        CLILauncherTreeItem,
+        CLIEntryTreeItem
+    >();
+    /** 最近一次交給 VS Code 的 top level 列。 */
+    private rootItems: readonly CLIEntryTreeItem[] = [];
     private focusedPaths = new Set<string>();
 
     readonly onDidChangeTreeData = this.changed.event;
@@ -524,7 +531,9 @@ export class CLILauncherTreeProvider
         item?: CLILauncherTreeItem
     ): Promise<CLILauncherTreeItem[]> {
         if (!item) {
-            return await this.topLevelItems();
+            const items = await this.topLevelItems();
+            this.rootItems = items;
+            return items;
         }
         if (item instanceof CLITerminalTreeItem) {
             return [];
@@ -534,7 +543,24 @@ export class CLILauncherTreeProvider
             .getByPath(item.entry.path)
             .map((tracked) => this.getTerminalItem(tracked));
         const folders = await this.getFolderChildren(item);
-        return [...terminals, ...folders];
+        const children = [...terminals, ...folders];
+        for (const child of children) {
+            this.parents.set(child, item);
+        }
+        return children;
+    }
+
+    /** `TreeView.reveal()` 的必要條件;缺少時 VS Code 直接拋錯。 */
+    getParent(item: CLILauncherTreeItem): CLIEntryTreeItem | undefined {
+        return this.parents.get(item);
+    }
+
+    /**
+     * 畫面上現有的 top level 列。`Unfold All` 用這份而不呼叫 `getChildren()`,
+     * 避免重掃並讓 `pathItems` 指向沒有顯示的新列。
+     */
+    getRootItems(): readonly CLIEntryTreeItem[] {
+        return this.rootItems;
     }
 
     dispose(): void {

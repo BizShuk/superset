@@ -140,7 +140,8 @@ export class CLIChangesTreeProvider
     readonly onDidChangeMessage = this.messageEmitter.event;
 
     private selected: CLIEntry | undefined;
-    private changes: GitChange[] = [];
+    /** 畫面上的變更清單；尚未成功載入時為 undefined。 */
+    private changes: GitChange[] | undefined;
     private roots: SCMTreeItem[] = [];
     private readonly items = new Map<string, SCMTreeItem>();
     private readonly children = new Map<string, SCMTreeItem[]>();
@@ -151,6 +152,7 @@ export class CLIChangesTreeProvider
     private dirty = false;
     private debounceTimer?: ReturnType<typeof setTimeout>;
     private gitWatcher?: vscode.FileSystemWatcher;
+    private worktreeWatcher?: vscode.FileSystemWatcher;
     private watchedRepoPath?: string;
     private _message: string | undefined =
         "請在 Repo 選取一個 repository。";
@@ -159,7 +161,7 @@ export class CLIChangesTreeProvider
         private readonly repository: GitSCMRepository,
         private readonly actions: Pick<
             SCMActionService,
-            "stage" | "unstage" | "discard"
+            "stage" | "stageAll" | "unstage" | "discard"
         >,
         private readonly diff: Pick<SCMDiffProvider, "open">,
         private readonly onRepositoryChanged: RepositoryChanged = () =>
@@ -169,7 +171,7 @@ export class CLIChangesTreeProvider
     ) {}
 
     /**
-     * 由 `registerViewVisibility` 驅動。可見時啟用 `.git` watcher,並在有待更新
+     * 由 `registerViewVisibility` 驅動。可見時啟用 file watchers,並在有待更新
      * 狀態時立刻刷新;隱藏時釋放 watcher 並標記 dirty。
      */
     setVisible(visible: boolean): void {
@@ -219,7 +221,7 @@ export class CLIChangesTreeProvider
                 this.dirty = true;
                 return;
             }
-            void this.refresh();
+            void this.refreshIfChanged();
         }, CHANGE_REFRESH_DEBOUNCE_MS);
         (this.debounceTimer as { unref?: () => void }).unref?.();
     }
@@ -330,28 +332,49 @@ export class CLIChangesTreeProvider
             }
         }
 
+        await this.mutate(action, selected, () =>
+            this.actions[action](selected.path, node.changes)
+        );
+    }
+
+    /**
+     * View title 的 `Stage All Changes`。只在清單已成功載入時執行，
+     * 確保 selection 是資料夾自己的 Git repository。
+     */
+    async stageAll(): Promise<void> {
+        const selected = this.selected;
+        if (
+            this.busy ||
+            !selected ||
+            !this.changes?.some((change) => change.group !== "staged")
+        ) {
+            return;
+        }
+        await this.mutate("stage all", selected, () =>
+            this.actions.stageAll(selected.path)
+        );
+    }
+
+    private async mutate(
+        label: string,
+        selected: CLIEntry,
+        run: () => Promise<void>
+    ): Promise<void> {
         this.busy = true;
         try {
-            if (action === "stage") {
-                await this.actions.stage(selected.path, node.changes);
-            } else if (action === "unstage") {
-                await this.actions.unstage(selected.path, node.changes);
-            } else {
-                await this.actions.discard(selected.path, node.changes);
-            }
-
+            await run();
             if (this.selected?.path === selected.path) {
                 await this.loadSelected();
             }
             await this.notifyRepositoryChanged();
         } catch (error: unknown) {
             const detail = describeError(error);
-            this.log(`cliLauncher changes: ${action} failed — ${detail}`);
+            this.log(`cliLauncher changes: ${label} failed — ${detail}`);
             if (this.selected?.path === selected.path) {
                 await this.loadSelected();
             }
             await vscode.window.showErrorMessage(
-                `CLI Change: ${action} 失敗 — ${detail}`
+                `CLI Change: ${label} 失敗 — ${detail}`
             );
         } finally {
             this.busy = false;
@@ -378,11 +401,11 @@ export class CLIChangesTreeProvider
     }
 
     private disposeGitWatcher(): void {
-        if (this.gitWatcher) {
-            this.gitWatcher.dispose();
-            this.gitWatcher = undefined;
-            this.watchedRepoPath = undefined;
-        }
+        this.gitWatcher?.dispose();
+        this.gitWatcher = undefined;
+        this.worktreeWatcher?.dispose();
+        this.worktreeWatcher = undefined;
+        this.watchedRepoPath = undefined;
     }
 
     private syncGitWatcher(): void {
@@ -408,7 +431,59 @@ export class CLIChangesTreeProvider
         watcher.onDidCreate(onGitEvent);
         watcher.onDidDelete(onGitEvent);
         this.gitWatcher = watcher;
+
+        // 新增／刪除 untracked file 不會動到 `.git`，必須另外監看 working tree。
+        const worktreeWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(repoPath, "**"),
+            false,
+            true,
+            false
+        );
+        const onWorktreeEvent = (uri: vscode.Uri) => {
+            const segments = path
+                .relative(repoPath, uri.fsPath)
+                .split(path.sep);
+            if (
+                segments.includes(".git") ||
+                segments.includes("node_modules")
+            ) {
+                return;
+            }
+            this.notifyChange(uri.fsPath);
+        };
+        worktreeWatcher.onDidCreate(onWorktreeEvent);
+        worktreeWatcher.onDidDelete(onWorktreeEvent);
+        this.worktreeWatcher = worktreeWatcher;
         this.watchedRepoPath = repoPath;
+    }
+
+    /**
+     * 事件驅動的刷新：清單相同就保留現有 tree，避免 ignored build output 之類的
+     * 事件讓面板反覆清空重畫。
+     */
+    private async refreshIfChanged(): Promise<void> {
+        const selected = this.selected;
+        const shown = this.changes;
+        if (selected && shown) {
+            const revision = this.revision;
+            try {
+                const latest = await this.repository.readChanges(
+                    selected.path
+                );
+                if (
+                    !this.isCurrent(revision, selected.path) ||
+                    JSON.stringify(latest) === JSON.stringify(shown)
+                ) {
+                    return;
+                }
+            } catch {
+                // 交給下方的完整載入顯示錯誤。
+            }
+            if (!this.isCurrent(revision, selected.path)) {
+                return;
+            }
+        }
+        await this.refresh();
     }
 
     private async loadSelected(): Promise<void> {
@@ -443,7 +518,7 @@ export class CLIChangesTreeProvider
             }
 
             this.changes = changes;
-            this.rebuildTree(selected.path);
+            this.rebuildTree(selected.path, changes);
             this.setMessage(
                 changes.length === 0 ? "沒有未提交變更。" : undefined
             );
@@ -459,14 +534,17 @@ export class CLIChangesTreeProvider
         }
     }
 
-    private rebuildTree(repoPath: string): void {
+    private rebuildTree(
+        repoPath: string,
+        allChanges: readonly GitChange[]
+    ): void {
         this.roots = [];
         this.items.clear();
         this.children.clear();
         this.nextNodeID = 0;
 
         for (const group of CHANGE_GROUPS) {
-            const changes = this.changes.filter(
+            const changes = allChanges.filter(
                 (change) => change.group === group
             );
             if (changes.length === 0) {
@@ -616,7 +694,7 @@ export class CLIChangesTreeProvider
     }
 
     private clearTree(): void {
-        this.changes = [];
+        this.changes = undefined;
         this.roots = [];
         this.items.clear();
         this.children.clear();

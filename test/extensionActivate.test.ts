@@ -337,6 +337,7 @@ describe("extension activation via PluginManager", () => {
             "superset.cliLauncherFilter",
             "superset.cliLauncherOpenChange",
             "superset.cliLauncherStageChanges",
+            "superset.cliLauncherStageAllChanges",
             "superset.cliLauncherUnstageChanges",
             "superset.cliLauncherDiscardChanges",
         ]) {
@@ -681,7 +682,7 @@ describe("extension activation via PluginManager", () => {
         };
         const provider = createTreeView.mock.calls[cliIndex]?.[1]
             .treeDataProvider as {
-            getChildren(): Promise<unknown[]>;
+            getRootItems(): readonly unknown[];
         };
         const collapsible = new CLIEntryTreeItem(
             { label: "platform", path: "/tmp/platform" },
@@ -698,10 +699,10 @@ describe("extension activation via PluginManager", () => {
                 contextValue: "superset.cliLauncher.folder",
             }
         );
-        const getChildren = vi
-            .spyOn(provider, "getChildren")
-            .mockResolvedValueOnce([])
-            .mockResolvedValueOnce([collapsible, leaf]);
+        const getRootItems = vi
+            .spyOn(provider, "getRootItems")
+            .mockReturnValueOnce([])
+            .mockReturnValueOnce([collapsible, leaf]);
 
         const unfoldAll = testApi.__commands.get("superset.cliLauncherUnfoldAll");
         const foldAll = testApi.__commands.get("superset.cliLauncherFoldAll");
@@ -739,7 +740,7 @@ describe("extension activation via PluginManager", () => {
             ["workbench.actions.treeView.superset.cliLauncher.paths.collapseAll"],
             ["setContext", "superset.cliLauncher.allExpanded", false],
         ]);
-        getChildren.mockRestore();
+        getRootItems.mockRestore();
     });
 
     it("deactivate() releases manager-owned resources", async () => {

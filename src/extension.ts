@@ -23,6 +23,7 @@ import { htmlPreviewPlugin } from "./htmlPreview/plugin";
 import { jsonlPreviewPlugin } from "./jsonlPreview/plugin";
 import { mediaPreviewPlugin } from "./mediaPreview/plugin";
 import { npmScriptsPlugin } from "./npmScripts/plugin";
+import { problemsPlugin } from "./problems/plugin";
 import { globalCommandsPlugin } from "./globalCommandsPlugin";
 import { TreeViewRegistry } from "./plugin/treeViewRegistry";
 import { createNativeTerminal } from "./terminals/nativeTerminal";
@@ -106,6 +107,7 @@ export async function activate(
         jsonlPreviewPlugin,
         mediaPreviewPlugin,
         npmScriptsPlugin,
+        problemsPlugin,
         globalCommandsPlugin,
     ];
 

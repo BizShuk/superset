@@ -99,6 +99,23 @@ describe("gitSCMRepository", () => {
         ).resolves.toBe("before\n");
     });
 
+    it("stages every tracked and untracked change at once", async () => {
+        await writeFile(join(repository, "modified.txt"), "after\n");
+        await writeFile(join(repository, "added.txt"), "new\n");
+        await unlink(join(repository, "deleted.txt"));
+
+        await gitSCMRepository.stageAll(repository);
+
+        const changes = await gitSCMRepository.readChanges(repository);
+        expect(
+            changes.map(({ group, path }) => `${group}:${path}`).sort()
+        ).toEqual([
+            "staged:added.txt",
+            "staged:deleted.txt",
+            "staged:modified.txt",
+        ]);
+    });
+
     it("stages and unstages an explicit set of paths", async () => {
         await writeFile(join(repository, "modified.txt"), "after\n");
         await writeFile(join(repository, "added.txt"), "new\n");

@@ -18,6 +18,8 @@ export interface GitSCMRepository {
     isRepository(repoPath: string): Promise<boolean>;
     readChanges(repoPath: string): Promise<GitChange[]>;
     stage(repoPath: string, relativePaths: readonly string[]): Promise<void>;
+    /** 等同 `git add -A`：暫存整個 repository 的 tracked 與 untracked 變更。 */
+    stageAll(repoPath: string): Promise<void>;
     unstage(repoPath: string, relativePaths: readonly string[]): Promise<void>;
     discardWorktreeChanges(
         repoPath: string,
@@ -146,6 +148,11 @@ export const gitSCMRepository: GitSCMRepository = {
             ["add", "--all", "--", ...paths],
             WRITE_TIMEOUT_MS
         );
+    },
+
+    async stageAll(repoPath) {
+        await assertRepository(repoPath);
+        await runGit(repoPath, ["add", "--all"], WRITE_TIMEOUT_MS);
     },
 
     async unstage(repoPath, relativePaths) {

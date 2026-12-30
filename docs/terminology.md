@@ -335,7 +335,7 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | `Change Group`         | Change View 的非空 top-level Tree Item：`Staged Changes`、`Unstaged Changes`、`Untracked Changes`。                    |
 | `Change Item`          | Change Group 內 compact folder hierarchy 的 file Tree Item；同一 path 可同時出現在 staged 與 unstaged，點擊後開啟對應狀態的 VS Code Diff Editor。 |
 | `Change Marker`        | Change Item 的單字元狀態：`U` updated、`A` newly added、`!` conflict、`D` deleted。                                      |
-| `Change Action`        | Group/folder/file 的 native inline `Discard` 與 `Stage` / `Unstage`；使用 SCM-style `discard` / `add` / `remove` Codicons，`Discard` 必須確認，untracked / newly staged files 移到 Trash。 |
+| `Change Action`        | Group/folder/file 的 native inline `Discard` 與 `Stage` / `Unstage`；使用 SCM-style `discard` / `add` / `remove` Codicons，`Discard` 必須確認，untracked / newly staged files 移到 Trash。View title 另有 `Stage All Changes`（等同 `git add -A`）。 |
 | `Scan Root`            | `superset.cliLauncher.roots` 中的一個根目錄。root 本身不是節點，只列出其下的 Layer 1／Layer 2。                         |
 | `Layer 1` / `Layer 2`  | `<root>/<layer1>` 為 top-level item，`<root>/<layer1>/<layer2>` 為其 leaf child。掃描深度固定兩層。                     |
 | `Scan Candidate`       | Raw two-layer scan 找到的可列出 directory；供 explicit Regex selection 與 default repository discovery 使用，本身不保證顯示。 |
@@ -404,6 +404,7 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | `Extension Settings`            | `Superset: Open Settings` 開啟的 VS Code native Settings，query 固定過濾 `@ext:shuk.superset`。                                                                                                                                                                  |
 | `Diagnostics Snapshot`          | `Superset: Show Diagnostics` 從 active plugin providers 即時計算的一次性 Markdown snapshot；包含 active plugin IDs 與 terminal、mDNS、TODO counts。                                                                                                             |
 | `Diagnostic Logs`               | `Superset` Output Channel 內持續追加的 timestamped runtime log。                                                                                                                                                                                                |
+| `Copy Problems`                 | 將 `vscode.languages.getDiagnostics()` 的 error、warning、info 以 `path:line:column: severity: message [source code]` 複製到剪貼簿；不受 Problems panel filter 影響。 |
 | `Reset Caches`                  | 清除 `workspaceState` 中 `superset.*` keys，再依序執行各 plugin reset handlers。                                                                                                                                                                                |
 | `Reveal in Tree`                | 以 View ID 與 predicate 走訪 registered Tree View，聚焦並選取 matching Tree Item 的跨 feature command。                                                                                                                                                         |
 | `Focus View`                    | 顯示指定 View Container，再聚焦其中一個 registered View 的 command flow。                                                                                                                                                                                       |

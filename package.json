@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.115.0",
+    "version": "0.117.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -361,6 +361,11 @@
                 "icon": "$(pulse)"
             },
             {
+                "command": "superset.copyProblems",
+                "title": "Superset: Copy Problems",
+                "icon": "$(copy)"
+            },
+            {
                 "command": "superset.mermaidPreview",
                 "title": "Superset: Mermaid Preview"
             },
@@ -665,6 +670,12 @@
             {
                 "command": "superset.cliLauncherStageChanges",
                 "title": "Stage Changes",
+                "category": "CLI",
+                "icon": "$(add)"
+            },
+            {
+                "command": "superset.cliLauncherStageAllChanges",
+                "title": "Stage All Changes",
                 "category": "CLI",
                 "icon": "$(add)"
             },
@@ -1037,9 +1048,14 @@
                     "group": "navigation@7"
                 },
                 {
-                    "command": "superset.cliLauncherRefresh",
+                    "command": "superset.cliLauncherStageAllChanges",
                     "when": "view == superset.cliLauncher.changes",
                     "group": "navigation@1"
+                },
+                {
+                    "command": "superset.cliLauncherRefresh",
+                    "when": "view == superset.cliLauncher.changes",
+                    "group": "navigation@2"
                 },
                 {
                     "command": "superset.cliLauncherRestoreHidden",

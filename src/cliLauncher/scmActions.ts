@@ -47,6 +47,10 @@ export class SCMActionService {
         await this.repository.stage(repoPath, changePaths(changes));
     }
 
+    async stageAll(repoPath: string): Promise<void> {
+        await this.repository.stageAll(repoPath);
+    }
+
     async unstage(
         repoPath: string,
         changes: readonly GitChange[]

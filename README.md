@@ -387,7 +387,8 @@ Regex 明確加入。
 每個 category 與每個 Change Item 都有兩個 actions：`Staged Changes` 提供 `Discard` 與
 `Unstage`，其餘兩組提供 `Discard` 與 `Stage`。`Discard` 一律先確認；untracked 與 newly
 staged files 會移到作業系統 Trash。Actions 採用 VS Code SCM-style 的 `discard`、`add`、
-`remove` Codicons，全部由 native `view/item/context` 呈現。`Change` 不提供 commit input、
+`remove` Codicons，全部由 native `view/item/context` 呈現。View title 的 `Stage All Changes`
+（`+`）等同 `git add -A`，一次暫存整個 repository 的 unstaged 與 untracked 變更。`Change` 不提供 commit input、
 message generation 或 Commit button；這些操作直接使用 VS Code native Source Control，
 Superset 不建立重複 workflow。Change action 失敗時會顯示原因。
 
@@ -401,7 +402,8 @@ Superset 不建立重複 workflow。Change action 失敗時會顯示原因。
 點擊 Change Item 會在 Editor 區域開啟 VS Code Diff Editor：staged change 比較
 `HEAD → index`，unstaged change 比較 `index → working tree`，untracked change 比較
 `empty → working tree`；刪除與 rename 仍保留正確的空白 side 或 original path。
-`Refresh` 可同時重讀 `Repo` Git summary 與目前 `Change` list。
+`Refresh` 可同時重讀 `Repo` Git summary 與目前 `Change` list。面板可見時，在 Terminal 或由
+agent 新增、刪除的檔案也會自動更新到 list（`node_modules` 內的變動除外）。
 
 #### git 分支、遠端落差與行數增減
 
@@ -460,7 +462,7 @@ terminals。每列 description 顯示
 2. 在 `Repo` 單選 repository，於 `Change` View 檢查三個 categories 與 marker；
    點任一 Change Item 會開啟對應狀態的 Diff Editor。
 3. 透過 group、folder 或 file actions 執行 `Stage` / `Unstage` / `Discard`；從 View title
-   可執行 `Refresh`。需要 commit 時直接使用 VS Code native Source Control。
+   可執行 `Stage All Changes` 與 `Refresh`。需要 commit 時直接使用 VS Code native Source Control。
 4. Hover 任一列,右側出現四顆按鈕:`Open with Claude`、`Open with Agy`、
    `Git Pull`、`Git Push`。點 Claude / Agy 會在`編輯區`開一個 terminal 分頁,
    cwd 設在該路徑並執行對應的 CLI;點 `Git Pull` / `Git Push` 會在背景直接於
@@ -640,6 +642,7 @@ code --install-extension superset-*.vsix
 | `Superset: Open Settings`                       | —                   | 開啟並過濾 Superset 的 native Settings                                        |
 | `Superset: Show Diagnostics`                    | —                   | 顯示 active plugins 與各 subsystem 的 live count                              |
 | `Superset: Show Diagnostic Logs`                | —                   | 開啟 Output Channel 看診斷 log                                                |
+| `Superset: Copy Problems`                       | —                   | 複製 Problems panel 的 error / warning / info 清單,每筆含路徑、行列與來源     |
 | `Copy GitHub URL`                               | —                   | Explorer 檔案右鍵複製固定 `master` GitHub URL                                 |
 | `CLI: Open with Claude` / `Agy`                 | `Ctrl+4/3`(CLI 面板且已選 path) | 在選取路徑開 terminal 並執行對應 agent CLI                          |
 | `CLI: Git Pull` / `Git Push`                    | `Ctrl+1/2`(CLI 面板且已選 path) | 在選取 repository 背景執行 `git pull` / `git push` 並刷新面板狀態             |

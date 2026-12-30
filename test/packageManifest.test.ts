@@ -358,7 +358,7 @@ describe("CLI Launcher manifest contributions", () => {
             {
                 command: "superset.cliLauncherRefresh",
                 when: "view == superset.cliLauncher.changes",
-                group: "navigation@1",
+                group: "navigation@2",
             },
         ]);
         expect(manifest.contributes.menus["view/title"]).toContainEqual({
@@ -398,9 +398,14 @@ describe("CLI Launcher manifest contributions", () => {
         );
         expect(titleMenu).toEqual([
             {
-                command: "superset.cliLauncherRefresh",
+                command: "superset.cliLauncherStageAllChanges",
                 when: "view == superset.cliLauncher.changes",
                 group: "navigation@1",
+            },
+            {
+                command: "superset.cliLauncherRefresh",
+                when: "view == superset.cliLauncher.changes",
+                group: "navigation@2",
             },
         ]);
 

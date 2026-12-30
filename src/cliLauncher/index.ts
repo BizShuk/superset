@@ -53,7 +53,6 @@ import { trashSCMFile } from "./scmTrash";
 import { CHANGE_VIEW_ID, CLIChangesTreeProvider } from "./scmTree";
 import { initTerminalTracking, launchAll } from "./terminal";
 import {
-    CLIEntryTreeItem,
     CLILauncherTreeProvider,
     DEFAULT_SCOPE_MODE,
     DEFAULT_SYNC_FILTER,
@@ -260,6 +259,12 @@ export function register(ctx: PluginContext): void {
             }
         ),
         vscode.commands.registerCommand(
+            "superset.cliLauncherStageAllChanges",
+            async () => {
+                await changesProvider.stageAll();
+            }
+        ),
+        vscode.commands.registerCommand(
             "superset.cliLauncherUnstageChanges",
             async (target: unknown) => {
                 await changesProvider.runAction("unstage", target);
@@ -318,13 +323,12 @@ export function register(ctx: PluginContext): void {
         vscode.commands.registerCommand(
             "superset.cliLauncherUnfoldAll",
             async () => {
-                const items = await provider.getChildren();
+                const items = provider.getRootItems();
                 let expandedAny = false;
                 for (const item of items) {
                     if (
-                        item instanceof CLIEntryTreeItem &&
                         item.collapsibleState !==
-                            vscode.TreeItemCollapsibleState.None
+                        vscode.TreeItemCollapsibleState.None
                     ) {
                         await view.reveal(item, {
                             expand: true,
@@ -460,6 +464,7 @@ export function register(ctx: PluginContext): void {
             "superset.cliLauncherFilter",
             "superset.cliLauncherOpenChange",
             "superset.cliLauncherStageChanges",
+            "superset.cliLauncherStageAllChanges",
             "superset.cliLauncherUnstageChanges",
             "superset.cliLauncherDiscardChanges",
             "superset.cliLauncherCopyAllPaths",

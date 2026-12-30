@@ -266,6 +266,26 @@ describe("CLILauncherTreeProvider", () => {
         provider.dispose();
     });
 
+    it("resolves parents and exposes the displayed roots so rows can be revealed", async () => {
+        const source = new FakeTerminalSource();
+        const platform = `${HOME}/projects/platform`;
+        source.set(platform, [tracked("t1", platform, "claude", "idle")]);
+        const provider = providerWith(source);
+
+        const roots = await provider.getChildren();
+        const reads = gitReads;
+        expect(provider.getRootItems()).toBe(roots);
+        expect(gitReads).toBe(reads);
+        expect(provider.getParent(roots[1])).toBeUndefined();
+
+        const children = await provider.getChildren(roots[1]);
+        expect(children).toHaveLength(3);
+        for (const child of children) {
+            expect(provider.getParent(child)).toBe(roots[1]);
+        }
+        provider.dispose();
+    });
+
     it("shows only Focused paths while retaining an unfocused ancestor category", async () => {
         focused = [`${HOME}/projects/platform/superset`];
         const provider = new CLILauncherTreeProvider(
