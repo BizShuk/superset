@@ -42,7 +42,6 @@ import { log, setCLILauncherLog } from "./log";
 import { createNativeFindHandler } from "./nativeFind";
 import {
     filterRepositoryFolders,
-    scanCurrentWorkspaceRepositories,
 } from "./repositoryDiscovery";
 import { scanRoots } from "./scan";
 import { createSubfolder, validateSubfolderName } from "./subfolder";
@@ -66,19 +65,18 @@ export const VIEW_ID = "superset.cliLauncher.paths";
 export const PATH_SELECTION_CONTEXT_KEY =
     "superset.cliLauncher.hasPathSelection";
 
-/** CLI View 目前的同步狀態篩選模式 (`all` / `synced` / `unsynced`)。 */
+/** CLI View 目前的同步狀態篩選模式 (`all` / `unsynced`)。 */
 export const SYNC_FILTER_CONTEXT_KEY = "superset.cliLauncher.syncFilter";
 
-/** CLI View 目前的路徑範圍模式 (`current` / `focused` / `all`)。 */
+/** CLI View 目前的路徑範圍模式 (`all` / `focused`)。 */
 export const SCOPE_CONTEXT_KEY = "superset.cliLauncher.scope";
 
 /** CLI View 目前的展開／收合切換狀態 (`true` 表示已展開、按鈕顯示 Fold All)。 */
 export const ALL_EXPANDED_CONTEXT_KEY = "superset.cliLauncher.allExpanded";
 
 const SCOPE_COMMANDS: Record<ScopeMode, { id: string; next: ScopeMode }> = {
-    current: { id: "superset.cliLauncherScopeCurrent", next: "focused" },
     focused: { id: "superset.cliLauncherScopeFocused", next: "all" },
-    all: { id: "superset.cliLauncherScopeAll", next: "current" },
+    all: { id: "superset.cliLauncherScopeAll", next: "focused" },
 };
 
 const SYNC_FILTER_VIEW_DESCRIPTIONS: Record<
@@ -86,7 +84,6 @@ const SYNC_FILTER_VIEW_DESCRIPTIONS: Record<
     string | undefined
 > = {
     all: undefined,
-    synced: "已同步",
     unsynced: "未同步",
 };
 
@@ -94,8 +91,7 @@ const SYNC_FILTER_COMMANDS: Record<
     SyncFilterMode,
     { id: string; next: SyncFilterMode }
 > = {
-    all: { id: "superset.cliLauncherSyncFilterAll", next: "synced" },
-    synced: { id: "superset.cliLauncherSyncFilterSynced", next: "unsynced" },
+    all: { id: "superset.cliLauncherSyncFilterAll", next: "unsynced" },
     unsynced: { id: "superset.cliLauncherSyncFilterUnsynced", next: "all" },
 };
 
@@ -312,7 +308,7 @@ export function register(ctx: PluginContext): void {
                 );
             }
         ),
-        ...(["current", "focused", "all"] as const).map((mode) => {
+        ...(["all", "focused"] as const).map((mode) => {
             const { id, next } = SCOPE_COMMANDS[mode];
             return vscode.commands.registerCommand(id, async () => {
                 provider.setScope(next);
@@ -352,7 +348,7 @@ export function register(ctx: PluginContext): void {
                 await setAllExpandedContext(false);
             }
         ),
-        ...(["all", "synced", "unsynced"] as const).map((mode) => {
+        ...(["all", "unsynced"] as const).map((mode) => {
             const { id, next } = SYNC_FILTER_COMMANDS[mode];
             return vscode.commands.registerCommand(id, async () => {
                 provider.setSyncFilter(next);
@@ -627,18 +623,6 @@ function dedupe(values: readonly unknown[]): CLIEntry[] {
  * 從 Command Palette 呼叫時才會走到這裡。
  */
 async function listAllEntries(scope: ScopeMode = "all"): Promise<CLIEntry[]> {
-    if (scope === "current") {
-        const workspacePaths = (vscode.workspace.workspaceFolders ?? []).map(
-            (folder) => folder.uri.fsPath
-        );
-        const folders = await scanCurrentWorkspaceRepositories(workspacePaths);
-        const entries: CLIEntry[] = [];
-        for (const folder of folders) {
-            entries.push(folder.entry, ...folder.children);
-        }
-        return entries;
-    }
-
     const home = os.homedir();
     const catalog = buildCLILauncherCatalog(
         loadEntrySelectors(),

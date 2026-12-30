@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.117.0",
+    "version": "0.118.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -375,6 +375,11 @@
                 "icon": "$(github)"
             },
             {
+                "command": "superset.gitStageAll",
+                "title": "Stage All (git add -A)",
+                "icon": "$(add)"
+            },
+            {
                 "command": "superset.installLicense",
                 "title": "Superset: Install License",
                 "icon": "$(law)"
@@ -590,12 +595,6 @@
                 "icon": "$(star-full)"
             },
             {
-                "command": "superset.cliLauncherScopeCurrent",
-                "title": "Scope: Current Path (Switch to Focused)",
-                "category": "CLI",
-                "icon": "$(folder-opened)"
-            },
-            {
                 "command": "superset.cliLauncherScopeFocused",
                 "title": "Scope: Focused Paths (Switch to All)",
                 "category": "CLI",
@@ -603,7 +602,7 @@
             },
             {
                 "command": "superset.cliLauncherScopeAll",
-                "title": "Scope: All Paths (Switch to Current Path)",
+                "title": "Scope: All Paths (Switch to Focused)",
                 "category": "CLI",
                 "icon": "$(list-tree)"
             },
@@ -621,15 +620,9 @@
             },
             {
                 "command": "superset.cliLauncherSyncFilterAll",
-                "title": "Sync Filter: All (Switch to Synced)",
+                "title": "Sync Filter: All (Switch to Unsynced)",
                 "category": "CLI",
                 "icon": "$(sync)"
-            },
-            {
-                "command": "superset.cliLauncherSyncFilterSynced",
-                "title": "Sync Filter: Synced (Switch to Unsynced)",
-                "category": "CLI",
-                "icon": "$(pass-filled)"
             },
             {
                 "command": "superset.cliLauncherSyncFilterUnsynced",
@@ -898,7 +891,13 @@
         "viewsWelcome": [
             {
                 "view": "superset.cliLauncher.paths",
-                "contents": "找不到可列出的 Git repository。預設顯示目前 workspace path 的 repo 與 sub-repos;可切換上方 Scope 按鈕至 `Focused` 或 `All`。非 repository 請用 `superset.cliLauncher.entries` 明確加入。\n[釘選路徑](command:superset.cliLauncherAddPath)"
+                "when": "superset.cliLauncher.syncFilter != 'all'",
+                "contents": "目前範圍內沒有未同步的 repository。\n[顯示全部](command:superset.cliLauncherSyncFilterUnsynced)"
+            },
+            {
+                "view": "superset.cliLauncher.paths",
+                "when": "superset.cliLauncher.syncFilter == 'all'",
+                "contents": "找不到可列出的 Git repository。可用上方 Scope 按鈕切換 `All` 與 `Focused`。非 repository 請用 `superset.cliLauncher.entries` 明確加入。\n[釘選路徑](command:superset.cliLauncherAddPath)"
             },
             {
                 "view": "superset.npmScripts",
@@ -993,18 +992,13 @@
                     "group": "navigation@6"
                 },
                 {
-                    "command": "superset.cliLauncherScopeCurrent",
-                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.scope == 'current'",
-                    "group": "navigation@2"
-                },
-                {
                     "command": "superset.cliLauncherScopeFocused",
                     "when": "view == superset.cliLauncher.paths && superset.cliLauncher.scope == 'focused'",
                     "group": "navigation@2"
                 },
                 {
                     "command": "superset.cliLauncherScopeAll",
-                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.scope != 'current' && superset.cliLauncher.scope != 'focused'",
+                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.scope != 'focused'",
                     "group": "navigation@2"
                 },
                 {
@@ -1013,13 +1007,8 @@
                     "group": "navigation@3"
                 },
                 {
-                    "command": "superset.cliLauncherSyncFilterSynced",
-                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.syncFilter == 'synced'",
-                    "group": "navigation@3"
-                },
-                {
                     "command": "superset.cliLauncherSyncFilterUnsynced",
-                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.syncFilter != 'all' && superset.cliLauncher.syncFilter != 'synced'",
+                    "when": "view == superset.cliLauncher.paths && superset.cliLauncher.syncFilter != 'all'",
                     "group": "navigation@3"
                 },
                 {
@@ -1404,7 +1393,18 @@
                     "group": "1_edit@1"
                 }
             ],
+            "scm/title": [
+                {
+                    "command": "superset.gitStageAll",
+                    "when": "scmProvider == git",
+                    "group": "navigation"
+                }
+            ],
             "commandPalette": [
+                {
+                    "command": "superset.gitStageAll",
+                    "when": "false"
+                },
                 {
                     "command": "superset.todoPreviewEditTask",
                     "when": "false"

@@ -1,45 +1,13 @@
-// Git integration: Explorer GitHub URL。
+// Git integration: Explorer GitHub URL 與 Source Control Stage All。
 
 import * as vscode from "vscode";
 import type { PluginContext } from "../plugin";
+import { getGitApi } from "./api";
 import {
     buildGitHubFileUrl,
     selectGitHubRemote,
 } from "./githubUrl";
-
-interface GitRemoteApi {
-    readonly name: string;
-    readonly fetchUrl?: string;
-    readonly pushUrl?: string;
-}
-
-interface GitRepositoryApi {
-    readonly rootUri: vscode.Uri;
-    readonly state: { readonly remotes: readonly GitRemoteApi[] };
-}
-
-interface GitApi {
-    getRepository(uri: vscode.Uri): GitRepositoryApi | null;
-}
-
-interface GitExtensionExports {
-    getAPI(version: 1): GitApi;
-}
-
-async function getGitApi(): Promise<GitApi | null> {
-    const extension =
-        vscode.extensions.getExtension<GitExtensionExports>("vscode.git");
-    if (!extension) return null;
-
-    try {
-        const exports = extension.isActive
-            ? extension.exports
-            : await extension.activate();
-        return exports.getAPI(1);
-    } catch {
-        return null;
-    }
-}
+import { stageAll } from "./stageAll";
 
 async function copyGitHubUrl(
     uri: vscode.Uri | undefined,
@@ -93,6 +61,14 @@ export function register(ctx: PluginContext): void {
         vscode.commands.registerCommand(
             "superset.copyGitHubUrl",
             (uri: vscode.Uri | undefined) => copyGitHubUrl(uri, ctx)
+        )
+    );
+
+    ctx.registerDisposable(
+        vscode.commands.registerCommand(
+            "superset.gitStageAll",
+            (sourceControl: vscode.SourceControl | undefined) =>
+                stageAll(sourceControl, ctx)
         )
     );
 

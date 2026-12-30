@@ -46,7 +46,6 @@ import {
 } from "./gitStatus";
 import {
     filterRepositoryFolders,
-    scanCurrentWorkspaceRepositories,
 } from "./repositoryDiscovery";
 import { scanRoots } from "./scan";
 import type { TrackedCLITerminal } from "./terminalTracker";
@@ -241,14 +240,14 @@ export const AUTO_REFRESH_INTERVAL_MS = 300_000;
 /** 檔案存檔或 git 狀態變更時的 debounce 視窗,避免連續事件打爆 git。 */
 export const REFRESH_DEBOUNCE_MS = 250;
 
-/** 預設顯示所有 repository,讓目前 workspace repo 與 sub-repos 一打開就看得見。 */
-export const DEFAULT_SYNC_FILTER: SyncFilterMode = "all";
+/** 預設只顯示未同步的 repository,一打開就看到需要處理的項目。 */
+export const DEFAULT_SYNC_FILTER: SyncFilterMode = "unsynced";
 
-/** 路徑範圍模式:`current` (目前 workspace repo 與 sub-repos) / `focused` / `all`。 */
-export type ScopeMode = "current" | "focused" | "all";
+/** 路徑範圍模式:`all` (完整 catalog) / `focused` (只看 Focus list)。 */
+export type ScopeMode = "all" | "focused";
 
-/** 預設只顯示目前 workspace path 的 repo 與其下 sub-repos。 */
-export const DEFAULT_SCOPE_MODE: ScopeMode = "current";
+/** 預設顯示完整 catalog。 */
+export const DEFAULT_SCOPE_MODE: ScopeMode = "all";
 
 export class CLILauncherTreeProvider
     implements vscode.TreeDataProvider<CLILauncherTreeItem>, vscode.Disposable
@@ -284,9 +283,9 @@ export class CLILauncherTreeProvider
     private readonly pendingGitPaths = new Set<string>();
     /** 是否已有一輪 pull 在跑;連按 `Refresh` 不該疊出併發連線。 */
     private pulling = false;
-    /** 同步狀態篩選模式;預設顯示全部。 */
+    /** 同步狀態篩選模式;預設只顯示未同步。 */
     private syncFilter: SyncFilterMode;
-    /** 路徑範圍篩選模式;預設顯示目前 workspace path 與 sub-repos。 */
+    /** 路徑範圍篩選模式;預設顯示完整 catalog。 */
     private scope: ScopeMode;
 
     constructor(
@@ -622,35 +621,23 @@ export class CLILauncherTreeProvider
         const focusedPaths = loadFocusedPaths();
         this.focusedPaths = new Set(focusedPaths);
 
-        let entries: Array<{ source: "literal" | "regex"; entry: CLIEntry }> =
-            [];
-        let folders: Array<{ entry: CLIEntry; children: CLIEntry[] }> = [];
-
-        if (this.scope === "current") {
-            const workspacePaths = (
-                vscode.workspace.workspaceFolders ?? []
-            ).map((folder) => folder.uri.fsPath);
-            folders = await scanCurrentWorkspaceRepositories(workspacePaths);
-        } else {
-            const home = os.homedir();
-            const catalog = buildCLILauncherCatalog(
-                loadEntrySelectors(),
-                await scanRoots(loadRoots(), home),
-                loadHiddenRules(),
-                home
-            );
-            const defaultFolders = await filterRepositoryFolders(
-                catalog.folders
-            );
-            const projection = projectFocusedPaths(
-                catalog.entries,
-                defaultFolders,
-                focusedPaths,
-                this.scope === "focused"
-            );
-            entries = projection.entries;
-            folders = projection.folders;
-        }
+        const home = os.homedir();
+        const catalog = buildCLILauncherCatalog(
+            loadEntrySelectors(),
+            await scanRoots(loadRoots(), home),
+            loadHiddenRules(),
+            home
+        );
+        const defaultFolders = await filterRepositoryFolders(
+            catalog.folders
+        );
+        const projection = projectFocusedPaths(
+            catalog.entries,
+            defaultFolders,
+            focusedPaths,
+            this.scope === "focused"
+        );
+        const { entries, folders } = projection;
 
         // 一次把這一層要顯示的路徑全部問完,再分配給各列;逐列 await 會把數十次
         // git 呼叫串成序列,面板要等最後一個才畫得出來。開啟同步篩選時,一併查詢

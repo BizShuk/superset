@@ -251,19 +251,17 @@ describe("runGitFolderSync", () => {
 });
 
 describe("sync filter helpers", () => {
-    it("cycles all -> synced -> unsynced -> all", () => {
-        expect(nextSyncFilterMode("all")).toBe("synced");
-        expect(nextSyncFilterMode("synced")).toBe("unsynced");
+    it("toggles all <-> unsynced", () => {
+        expect(nextSyncFilterMode("all")).toBe("unsynced");
         expect(nextSyncFilterMode("unsynced")).toBe("all");
     });
 
-    it("classifies clean upstream-synced and clean no-upstream repos as synced", () => {
+    it("classifies clean upstream-synced and clean no-upstream repos as not unsynced", () => {
         for (const clean of [
             status({ hasUncommitted: false }),
             status({ hasUpstream: false, hasUncommitted: false }),
         ]) {
             expect(isGitFolderUnsynced(clean)).toBe(false);
-            expect(matchesSyncFilter(clean, "synced")).toBe(true);
             expect(matchesSyncFilter(clean, "unsynced")).toBe(false);
             expect(matchesSyncFilter(clean, "all")).toBe(true);
         }
@@ -282,13 +280,11 @@ describe("sync filter helpers", () => {
             const s = status(partial);
             expect(isGitFolderUnsynced(s)).toBe(true);
             expect(matchesSyncFilter(s, "unsynced")).toBe(true);
-            expect(matchesSyncFilter(s, "synced")).toBe(false);
         }
     });
 
-    it("excludes non-git entries when filtering by synced or unsynced", () => {
+    it("excludes non-git entries when filtering by unsynced", () => {
         expect(matchesSyncFilter(undefined, "all")).toBe(true);
-        expect(matchesSyncFilter(undefined, "synced")).toBe(false);
         expect(matchesSyncFilter(undefined, "unsynced")).toBe(false);
     });
 });

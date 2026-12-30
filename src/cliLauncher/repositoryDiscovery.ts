@@ -6,7 +6,7 @@
 
 import { stat } from "node:fs/promises";
 import * as path from "node:path";
-import { listSubdirectories, toEntry, type ScannedFolder } from "./scan";
+import type { ScannedFolder } from "./scan";
 
 /** 同時 probe 的 folder 上限；大量兩層 candidates 不得一次打滿 filesystem。 */
 const MAX_CONCURRENCY = 8;
@@ -85,104 +85,4 @@ export async function filterRepositoryFolders(
         }
         return [{ entry: folder.entry, children }];
     });
-}
-
-async function collectSubRepositories(
-    root: string,
-    maxDepth: number,
-    probe: RepositoryProbe
-): Promise<string[]> {
-    const found: string[] = [];
-    const seen = new Set<string>();
-
-    async function walk(dir: string, depth: number): Promise<void> {
-        if (depth > maxDepth) {
-            return;
-        }
-        const subdirs = await listSubdirectories(dir);
-        for (const sub of subdirs) {
-            if (seen.has(sub)) {
-                continue;
-            }
-            seen.add(sub);
-            let isRepo = false;
-            try {
-                isRepo = await probe(sub);
-            } catch {
-                isRepo = false;
-            }
-            if (isRepo) {
-                found.push(sub);
-            }
-            if (depth < maxDepth) {
-                await walk(sub, depth + 1);
-            }
-        }
-    }
-
-    await walk(root, 1);
-    return found.sort((left, right) =>
-        path
-            .basename(left)
-            .localeCompare(path.basename(right), undefined, {
-                sensitivity: "base",
-            })
-    );
-}
-
-/**
- * 掃描目前 workspace folder(s) 的 Git repositories：
- * - 若 workspace 本身有 `.git` marker，以它為 top-level 節點，children 為其下所有
- *   sub-repos（最深 `maxDepth` 層，略過 dotfile / node_modules / symlink）。
- * - 若 workspace 本身不是 repository，則掃描其下最多兩層並保留含 sub-repo 的
- *   category container。
- */
-export async function scanCurrentWorkspaceRepositories(
-    workspacePaths: readonly string[],
-    probe: RepositoryProbe = hasOwnGitMarker,
-    maxDepth = 3
-): Promise<ScannedFolder[]> {
-    const folders: ScannedFolder[] = [];
-    const seenTopLevel = new Set<string>();
-
-    for (const wsPath of workspacePaths) {
-        if (!wsPath || seenTopLevel.has(wsPath)) {
-            continue;
-        }
-        seenTopLevel.add(wsPath);
-
-        let isSelfRepo = false;
-        try {
-            isSelfRepo = await probe(wsPath);
-        } catch {
-            isSelfRepo = false;
-        }
-
-        if (isSelfRepo) {
-            const subRepos = await collectSubRepositories(
-                wsPath,
-                maxDepth,
-                probe
-            );
-            folders.push({
-                entry: toEntry(wsPath),
-                children: subRepos.map(toEntry),
-            });
-            continue;
-        }
-
-        const layer1Dirs = await listSubdirectories(wsPath);
-        const candidates: ScannedFolder[] = [];
-        for (const layer1 of layer1Dirs) {
-            const layer2Dirs = await listSubdirectories(layer1);
-            candidates.push({
-                entry: toEntry(layer1),
-                children: layer2Dirs.map(toEntry),
-            });
-        }
-        const filtered = await filterRepositoryFolders(candidates, probe);
-        folders.push(...filtered);
-    }
-
-    return folders;
 }

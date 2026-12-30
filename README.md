@@ -21,6 +21,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | `HTML Preview`            | `.html` 即時預覽 (`Cmd+Shift+V` 或 editor title 按鈕在預覽與原始碼間切換)、捲動同步、CSP 安全層級切換；Secondary Side Bar 的 `HTML` > `Checklist` View（只在 HTML Preview 為當前 editor 時出現）列出 checkbox，勾選寫回原始檔的 `checked`、點文字捲動到該 checkbox，標題列 `Done` 按鈕在檔案寫入 `<meta name="superset-done">` 標記已讀，預覽右上角固定顯示 `✅ Done` | 在 VS Code 內即時預覽本機 HTML 檔案  |
 | `JSONL Preview`           | `.jsonl` / `.ndjson` 逐筆排版預覽 (`Cmd+Shift+V` 或 editor title 按鈕在預覽與原始碼間切換)：縮排、語法上色、可摺疊單筆，格式錯誤的行標示原因並顯示原文；唯讀，檔案變更時自動更新 | 需要閱讀 log、dataset 或 agent session 的人 |
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
+| Source Control Stage All  | 內建 Source Control 的 repository 標題列按鈕，一次執行 `git add -A` | 想一鍵暫存所有變更的人               |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |
 | `CLI` 面板                | 以 `Repo` 與 Focus list 選 repository、啟動 agent CLI，並在 `Change` View 管理變更與檢視 Diff | 常在多個專案間切換跑 agent CLI 的人 |
 
@@ -331,7 +332,11 @@ URL 固定使用 `master` branch。Superset 只讀取本機 Git repository 與 G
 2. 點 `Copy GitHub URL`。
 3. URL 寫入 clipboard;GitHub `origin` remote 優先,沒有時使用第一個 GitHub remote。
 
-### 8. Git Hooks
+### 8. Source Control Stage All
+
+內建 Source Control 的 repository 標題列有一顆 `+` 按鈕 `Stage All (git add -A)`，一次暫存該 repository 的 tracked、untracked 與 merge 變更。有 merge conflict 檔案時會先跳確認，因為暫存會把它們標記為已解決。多個 repository 並存時只作用於按下的那一個。
+
+### 9. Git Hooks
 
 Git hooks 由 `platform/inf` 擁有，Superset 不再安裝。在 repo 根目錄執行 `inf hooks install`。
 
@@ -375,6 +380,12 @@ parent 是 repository 就誤收一般子資料夾。第一層 category 本身不
 只在底下至少有一個第二層 repository 時保留為容器；其餘非 repository 不顯示。
 需要一般資料夾作為 cwd 時，請透過 `superset.cliLauncher.entries` 的 literal path 或
 Regex 明確加入。
+
+標題列的 `Scope` 按鈕在 `All`（完整清單，預設）與 `Focused`（只看 Focus list）間切換。
+
+面板預設只顯示`未同步`的 repository：領先或落後 upstream，或有未提交的改動。標題列的
+`Sync Filter` 按鈕在 `Unsynced` 與 `All` 間切換；已同步的 repository 與非 repository 路徑
+要切到 `All` 才會出現。
 
 #### Change View
 
@@ -482,7 +493,7 @@ terminals。每列 description 顯示
 11. 右鍵 → `Remove from Panel` 把不想看到的列從面板拿掉;多選時會一次移除整份選取
    (見下一節)。
 12. 標題列按鈕:`Filter Paths`(開啟 VS Code native Find Control;CLI 面板取得焦點時
-   可按 `Cmd+F`)、`Show Focused Paths Only` / `Show All Paths`(切換 Focus-only mode)、
+   可按 `Cmd+F`)、`Scope`(切換 `All` / `Focused`)、
    `Pin Path`(釘一個 root 以外的路徑到最上面)、`Copy All Paths`(把目前 Focus
    projection 的所有路徑逐行複製到剪貼簿)、`Refresh`(重新掃描)。
 
@@ -503,8 +514,7 @@ terminals。每列 description 顯示
 #### Focus list
 
 每個 Pinned Path、Dynamic Entry 與 Scanned Folder 都可由右鍵選單加入或移出 Focus
-list。標題列的 `Show Focused Paths Only` 會隱藏未 Focus 的 paths；切換後同一位置顯示
-`Show All Paths`，可立即恢復完整清單。
+list。標題列的 `Scope` 按鈕切到 `Focused` 會隱藏未 Focus 的 paths，再按一次回到 `All`。
 
 Focus list 採 exact path 語意，不使用 Regex，也不改變 Git-only discovery。若 Focused
 Path 位於第二層，第一層 ancestor category 會保留為導覽入口；只 Focus 第一層本身不會
@@ -589,7 +599,7 @@ terminal 的字串。
 | VSCode  | `^1.93.0`(需要 Shell Integration API 與 TabInputTerminal 穩定後的版本) |
 | Node.js | `>=20.0.0`(開發環境)                                                   |
 | pnpm    | 版本見 `package.json#packageManager`(`corepack enable`)                |
-| Git     | GitHub URL 功能                                                        |
+| Git     | GitHub URL 與 Source Control Stage All 功能                            |
 
 ---
 
@@ -643,6 +653,7 @@ code --install-extension superset-*.vsix
 | `Superset: Show Diagnostics`                    | —                   | 顯示 active plugins 與各 subsystem 的 live count                              |
 | `Superset: Show Diagnostic Logs`                | —                   | 開啟 Output Channel 看診斷 log                                                |
 | `Superset: Copy Problems`                       | —                   | 複製 Problems panel 的 error / warning / info 清單,每筆含路徑、行列與來源     |
+| `Stage All (git add -A)`                        | —                   | 內建 Source Control 的 repository 標題列按鈕，暫存該 repository 的所有變更    |
 | `Copy GitHub URL`                               | —                   | Explorer 檔案右鍵複製固定 `master` GitHub URL                                 |
 | `CLI: Open with Claude` / `Agy`                 | `Ctrl+4/3`(CLI 面板且已選 path) | 在選取路徑開 terminal 並執行對應 agent CLI                          |
 | `CLI: Git Pull` / `Git Push`                    | `Ctrl+1/2`(CLI 面板且已選 path) | 在選取 repository 背景執行 `git pull` / `git push` 並刷新面板狀態             |
@@ -651,7 +662,7 @@ code --install-extension superset-*.vsix
 | `CLI: Create Subfolder`                         | —                   | 在每個選取路徑建立同名 direct subfolder                                       |
 | `CLI: Pin Path` / `Unpin Path`                  | —                   | 釘選/取消釘選 root 以外的路徑                                                 |
 | `CLI: Add to Focus List` / `Remove from Focus List` | —               | 管理所選 exact paths 的 Focus 狀態                                            |
-| `CLI: Show Focused Paths Only` / `Show All Paths` | —                 | 在 Focus projection 與完整 catalog 間切換                                    |
+| `CLI: Scope: All Paths` / `Scope: Focused Paths` | —                  | 在 Focus projection 與完整 catalog 間切換                                    |
 | `CLI: Copy All Paths`                           | —                   | 逐行複製目前 Focus projection 的完整 catalog 到剪貼簿                        |
 | `CLI: Filter Paths`                             | `Cmd+F`(CLI 面板)   | 開啟 VS Code native Find Control；預設 `Filter` + `Fuzzy Match`               |
 

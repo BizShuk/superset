@@ -391,6 +391,7 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `Explorer Context Command`   | 從 Explorer file context menu 接收 resource URI 的 command。                                                     |
 | `Copy GitHub URL`            | 依本機 repository、remote 與 relative file path 產生 fixed-`master` GitHub URL；不呼叫 GitHub API。              |
+| `Source Control Stage All`   | 內建 Source Control repository 標題列的 `git add -A`；與 `Change` View 的 `Stage All Changes` 是不同入口。       |
 | `GitHub Remote`              | 可解析為 GitHub owner/repository 的 fetch 或 push URL。                                                          |
 | `Origin Preference`          | 有 GitHub `origin` 時優先使用；否則選第一個可解析的 GitHub remote。                                              |
 | `Repository-relative Path`   | resource file 相對 repository root 的 path；root 本身或 root 外 path 不產生 URL。                                |

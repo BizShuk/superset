@@ -78,6 +78,22 @@ describe("Removed SCM Graph reset", () => {
     });
 });
 
+describe("Source Control Stage All", () => {
+    it("shows the button only on Git repository titles", () => {
+        expect(manifest.contributes.menus["scm/title"]).toEqual([
+            {
+                command: "superset.gitStageAll",
+                when: "scmProvider == git",
+                group: "navigation",
+            },
+        ]);
+        expect(manifest.contributes.menus.commandPalette).toContainEqual({
+            command: "superset.gitStageAll",
+            when: "false",
+        });
+    });
+});
+
 describe("Removed Overall panel", () => {
     it("declares neither the Overall view container nor its views", () => {
         expect(manifest.contributes.views["superset-overall"]).toBeUndefined();
@@ -262,24 +278,20 @@ describe("CLI Launcher manifest contributions", () => {
         expect(titles.get("superset.cliLauncherRemovePathFromFocus")).toBe(
             "Remove from Focus List"
         );
-        expect(titles.get("superset.cliLauncherScopeCurrent")).toBe(
-            "Scope: Current Path (Switch to Focused)"
-        );
+        expect(titles.has("superset.cliLauncherScopeCurrent")).toBe(false);
         expect(titles.get("superset.cliLauncherScopeFocused")).toBe(
             "Scope: Focused Paths (Switch to All)"
         );
         expect(titles.get("superset.cliLauncherScopeAll")).toBe(
-            "Scope: All Paths (Switch to Current Path)"
+            "Scope: All Paths (Switch to Focused)"
         );
         expect(titles.get("superset.cliLauncherUnfoldAll")).toBe("Unfold All");
         expect(titles.get("superset.cliLauncherFoldAll")).toBe("Fold All");
         expect(titles.has("superset.cliLauncherExpandAll")).toBe(false);
         expect(titles.get("superset.cliLauncherSyncFilterAll")).toBe(
-            "Sync Filter: All (Switch to Synced)"
+            "Sync Filter: All (Switch to Unsynced)"
         );
-        expect(titles.get("superset.cliLauncherSyncFilterSynced")).toBe(
-            "Sync Filter: Synced (Switch to Unsynced)"
-        );
+        expect(titles.has("superset.cliLauncherSyncFilterSynced")).toBe(false);
         expect(titles.get("superset.cliLauncherSyncFilterUnsynced")).toBe(
             "Sync Filter: Unsynced (Switch to All)"
         );
@@ -326,13 +338,8 @@ describe("CLI Launcher manifest contributions", () => {
         ).toBeUndefined();
     });
 
-    it("offers a three-state Scope toggle in the CLI title bar", () => {
+    it("offers a two-state Scope toggle in the CLI title bar", () => {
         const titleMenu = manifest.contributes.menus["view/title"];
-        expect(titleMenu).toContainEqual({
-            command: "superset.cliLauncherScopeCurrent",
-            when: `view == ${VIEW_ID} && superset.cliLauncher.scope == 'current'`,
-            group: "navigation@2",
-        });
         expect(titleMenu).toContainEqual({
             command: "superset.cliLauncherScopeFocused",
             when: `view == ${VIEW_ID} && superset.cliLauncher.scope == 'focused'`,
@@ -340,7 +347,7 @@ describe("CLI Launcher manifest contributions", () => {
         });
         expect(titleMenu).toContainEqual({
             command: "superset.cliLauncherScopeAll",
-            when: `view == ${VIEW_ID} && superset.cliLauncher.scope != 'current' && superset.cliLauncher.scope != 'focused'`,
+            when: `view == ${VIEW_ID} && superset.cliLauncher.scope != 'focused'`,
             group: "navigation@2",
         });
     });
@@ -373,7 +380,7 @@ describe("CLI Launcher manifest contributions", () => {
         });
     });
 
-    it("offers a three-state sync filter toggle in the CLI title bar", () => {
+    it("offers a two-state sync filter toggle in the CLI title bar", () => {
         const titleMenu = manifest.contributes.menus["view/title"];
         expect(titleMenu).toContainEqual({
             command: "superset.cliLauncherSyncFilterAll",
@@ -381,13 +388,8 @@ describe("CLI Launcher manifest contributions", () => {
             group: "navigation@3",
         });
         expect(titleMenu).toContainEqual({
-            command: "superset.cliLauncherSyncFilterSynced",
-            when: `view == ${VIEW_ID} && superset.cliLauncher.syncFilter == 'synced'`,
-            group: "navigation@3",
-        });
-        expect(titleMenu).toContainEqual({
             command: "superset.cliLauncherSyncFilterUnsynced",
-            when: `view == ${VIEW_ID} && superset.cliLauncher.syncFilter != 'all' && superset.cliLauncher.syncFilter != 'synced'`,
+            when: `view == ${VIEW_ID} && superset.cliLauncher.syncFilter != 'all'`,
             group: "navigation@3",
         });
     });

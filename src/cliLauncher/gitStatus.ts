@@ -46,18 +46,11 @@ export interface GitFolderStatus {
 }
 
 /** `Repo` 面板的同步狀態篩選模式。 */
-export type SyncFilterMode = "all" | "synced" | "unsynced";
+export type SyncFilterMode = "all" | "unsynced";
 
-/** 依序循環切換同步篩選模式:`all` -> `synced` -> `unsynced` -> `all`。 */
+/** 切換同步篩選模式:`all` <-> `unsynced`。 */
 export function nextSyncFilterMode(current: SyncFilterMode): SyncFilterMode {
-    switch (current) {
-        case "all":
-            return "synced";
-        case "synced":
-            return "unsynced";
-        case "unsynced":
-            return "all";
-    }
+    return current === "all" ? "unsynced" : "all";
 }
 
 /**
@@ -86,14 +79,7 @@ export function matchesSyncFilter(
     status: GitFolderStatus | undefined,
     mode: SyncFilterMode
 ): boolean {
-    if (mode === "all") {
-        return true;
-    }
-    if (!status || status.branch === "") {
-        return false;
-    }
-    const unsynced = isGitFolderUnsynced(status);
-    return mode === "unsynced" ? unsynced : !unsynced;
+    return mode === "all" || isGitFolderUnsynced(status);
 }
 
 /** 同時處理的資料夾數上限;一次掃描可能有數十列,不能全部一起 spawn。 */
