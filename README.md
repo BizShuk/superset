@@ -19,7 +19,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | Markdown `tree` 預覽      | ` ```tree ` fenced block 渲染為 📁/📄 icon 結構             | 撰寫文件時想插入目錄樹狀圖           |
 | `README.todo` 預覽        | 摺疊/展開/過濾互動式檢視                                    | 想在 Markdown 預覽裡直接編輯 todo    |
 | `HTML Preview`            | `.html` 即時預覽 (`Cmd+Shift+V` 或 editor title 按鈕在預覽與原始碼間切換)、捲動同步、CSP 安全層級切換；Secondary Side Bar 的 `HTML` > `Checklist` View（只在 HTML Preview 為當前 editor 時出現）列出 checkbox，勾選寫回原始檔的 `checked`、點文字捲動到該 checkbox，標題列 `Done` 按鈕在檔案寫入 `<meta name="superset-done">` 標記已讀，預覽右上角固定顯示 `✅ Done` | 在 VS Code 內即時預覽本機 HTML 檔案  |
-| `JSONL Preview`           | `.jsonl` / `.ndjson` 逐筆排版預覽 (`Cmd+Shift+V` 或 editor title 按鈕在預覽與原始碼間切換)：依 `editor.tabSize` 縮排、語法上色、可摺疊單筆與其中每一層 object / array，格式錯誤的行標示原因並顯示原文；唯讀，檔案變更時自動更新 | 需要閱讀 log、dataset 或 agent session 的人 |
+| `JSONL Preview`           | `.jsonl` / `.ndjson` 逐筆排版預覽 (`Cmd+Shift+V` 或 editor title 按鈕在預覽與原始碼間切換)：依 `editor.tabSize` 縮排、語法上色、可摺疊單筆與其中每一層 object / array（editor title 同一顆按鈕切換全部收合／展開），格式錯誤的行標示原因並顯示原文；唯讀，檔案變更時自動更新 | 需要閱讀 log、dataset 或 agent session 的人 |
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
 | Source Control Stage All  | 內建 Source Control 的 repository 標題列按鈕，一次執行 `git add -A` | 想一鍵暫存所有變更的人               |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |

@@ -4,6 +4,8 @@ import { JsonlPreviewProvider } from "./editorProvider";
 
 export const JSONL_PREVIEW_PLUGIN_ID = "jsonlPreview";
 export const JSONL_TOGGLE_PREVIEW_COMMAND_ID = "superset.jsonlTogglePreview";
+export const JSONL_FOLD_ALL_COMMAND_ID = "superset.jsonlFoldAll";
+export const JSONL_UNFOLD_ALL_COMMAND_ID = "superset.jsonlUnfoldAll";
 
 /**
  * Switches the active tab between the preview and the text editor. Menus pass
@@ -43,10 +45,11 @@ export const jsonlPreviewPlugin: ExtensionPlugin = {
     id: JSONL_PREVIEW_PLUGIN_ID,
     name: "JSONL Preview",
     activate(ctx: PluginContext): void {
+        const provider = new JsonlPreviewProvider(ctx.extensionUri);
         ctx.registerDisposable(
             vscode.window.registerCustomEditorProvider(
                 JsonlPreviewProvider.viewType,
-                new JsonlPreviewProvider(ctx.extensionUri),
+                provider,
                 { webviewOptions: { enableFindWidget: true } }
             )
         );
@@ -54,6 +57,16 @@ export const jsonlPreviewPlugin: ExtensionPlugin = {
             vscode.commands.registerCommand(
                 JSONL_TOGGLE_PREVIEW_COMMAND_ID,
                 toggleJsonlPreview
+            )
+        );
+        ctx.registerDisposable(
+            vscode.commands.registerCommand(JSONL_FOLD_ALL_COMMAND_ID, () =>
+                provider.setFoldAll(true)
+            )
+        );
+        ctx.registerDisposable(
+            vscode.commands.registerCommand(JSONL_UNFOLD_ALL_COMMAND_ID, () =>
+                provider.setFoldAll(false)
             )
         );
         ctx.log("jsonlPreview: registered JSONL preview command and custom editor");

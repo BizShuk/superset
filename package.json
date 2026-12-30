@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.119.0",
+    "version": "0.120.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -770,6 +770,18 @@
                 "icon": "$(open-preview)"
             },
             {
+                "command": "superset.jsonlFoldAll",
+                "title": "Superset: JSONL Preview Collapse All",
+                "shortTitle": "Collapse All",
+                "icon": "$(collapse-all)"
+            },
+            {
+                "command": "superset.jsonlUnfoldAll",
+                "title": "Superset: JSONL Preview Unfold All",
+                "shortTitle": "Unfold All",
+                "icon": "$(expand-all)"
+            },
+            {
                 "command": "superset.mediaPreviewRotateRight",
                 "title": "Superset: Rotate Image Right 90°",
                 "icon": "$(refresh)"
@@ -1364,6 +1376,16 @@
                     "group": "navigation"
                 },
                 {
+                    "command": "superset.jsonlFoldAll",
+                    "when": "activeCustomEditorId == superset.jsonlPreview && !superset.jsonlPreview.foldAll",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "superset.jsonlUnfoldAll",
+                    "when": "activeCustomEditorId == superset.jsonlPreview && superset.jsonlPreview.foldAll",
+                    "group": "navigation@2"
+                },
+                {
                     "command": "superset.mediaPreviewRotateRight",
                     "when": "activeCustomEditorId == superset.imagePreview",
                     "group": "navigation@1"
@@ -1436,6 +1458,14 @@
                 {
                     "command": "superset.jsonlTogglePreview",
                     "when": "editorLangId == jsonl || activeCustomEditorId == superset.jsonlPreview"
+                },
+                {
+                    "command": "superset.jsonlFoldAll",
+                    "when": "activeCustomEditorId == superset.jsonlPreview && !superset.jsonlPreview.foldAll"
+                },
+                {
+                    "command": "superset.jsonlUnfoldAll",
+                    "when": "activeCustomEditorId == superset.jsonlPreview && superset.jsonlPreview.foldAll"
                 }
             ]
         },

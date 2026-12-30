@@ -15,6 +15,11 @@ vi.mock("vscode", () => {
     return {
         TabInputText,
         TabInputCustom,
+        Uri: { joinPath: () => ({ toString: () => "file:///resource" }) },
+        workspace: {
+            onDidChangeTextDocument: () => ({ dispose: () => undefined }),
+            onDidChangeConfiguration: () => ({ dispose: () => undefined }),
+        },
         window: { tabGroups: { activeTabGroup: { activeTab: undefined } } },
         commands: { executeCommand: vi.fn(async () => undefined) },
     };
@@ -23,6 +28,7 @@ vi.mock("vscode", () => {
 const vscode = await import("vscode");
 const { JSONL_PREVIEW_PLUGIN_ID, jsonlPreviewPlugin, toggleJsonlPreview } =
     await import("../src/jsonlPreview/plugin");
+const { JsonlPreviewProvider } = await import("../src/jsonlPreview/editorProvider");
 const { MAX_STRING_LENGTH, prettifyJson, renderRecords } = await import(
     "../src/jsonlPreview/render"
 );
@@ -157,6 +163,61 @@ describe("toggleJsonlPreview", () => {
     });
 });
 
+describe("fold all", () => {
+    const execute = vi.mocked(vscode.commands.executeCommand);
+    const KEY = "superset.jsonlPreview.foldAll";
+
+    function openPanel(provider: InstanceType<typeof JsonlPreviewProvider>) {
+        let receive: (message: unknown) => void = () => undefined;
+        let viewState: () => void = () => undefined;
+        const disposable = { dispose: () => undefined };
+        const panel = {
+            active: true,
+            webview: {
+                cspSource: "",
+                asWebviewUri: (uri: unknown) => uri,
+                postMessage: vi.fn(async () => true),
+                onDidReceiveMessage: (listener: typeof receive) => {
+                    receive = listener;
+                    return disposable;
+                },
+            },
+            onDidChangeViewState: (listener: typeof viewState) => {
+                viewState = listener;
+                return disposable;
+            },
+            onDidDispose: () => disposable,
+        };
+        provider.resolveCustomTextEditor({} as never, panel as never);
+        return {
+            post: panel.webview.postMessage,
+            receive: (message: unknown) => receive(message),
+            setActive: (active: boolean) => {
+                panel.active = active;
+                viewState();
+            },
+        };
+    }
+
+    it("targets the active preview and restores its icon on focus", () => {
+        const provider = new JsonlPreviewProvider({} as never);
+        const first = openPanel(provider);
+        first.receive({ type: "foldAll", value: true });
+        expect(execute).toHaveBeenLastCalledWith("setContext", KEY, true);
+
+        const second = openPanel(provider);
+        first.setActive(false);
+        expect(execute).toHaveBeenLastCalledWith("setContext", KEY, false);
+        provider.setFoldAll(true);
+        expect(second.post).toHaveBeenCalledWith({ type: "setFoldAll", value: true });
+        expect(first.post).not.toHaveBeenCalled();
+
+        second.setActive(false);
+        first.setActive(true);
+        expect(execute).toHaveBeenLastCalledWith("setContext", KEY, true);
+    });
+});
+
 describe("jsonlPreview contributions", () => {
     const manifest = JSON.parse(readFileSync("package.json", "utf8"));
 
@@ -176,6 +237,25 @@ describe("jsonlPreview contributions", () => {
             mac: "shift+cmd+v",
             when: `editorLangId == jsonl || activeCustomEditorId == ${VIEW_TYPE}`,
         });
+    });
+
+    it("shows one collapse/unfold button on the preview title bar", () => {
+        const entries = manifest.contributes.menus["editor/title"].filter(
+            (item: { command: string }) => /jsonl(Unf|F)oldAll/.test(item.command)
+        );
+        const when = `activeCustomEditorId == ${VIEW_TYPE}`;
+        expect(entries).toEqual([
+            {
+                command: "superset.jsonlFoldAll",
+                when: `${when} && !superset.jsonlPreview.foldAll`,
+                group: "navigation@2",
+            },
+            {
+                command: "superset.jsonlUnfoldAll",
+                when: `${when} && superset.jsonlPreview.foldAll`,
+                group: "navigation@2",
+            },
+        ]);
     });
 
     it("stays an optional editor so JSONL files still open as text", () => {

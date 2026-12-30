@@ -9,15 +9,33 @@
     let loaded = 0;
     let scrollY = saved.scrollY || 0;
     let restoring = true;
-    /** `<line>` for a whole record, `<line>:<node>` for a nested object or array. */
-    const collapsed = new Set(saved.collapsed || []);
+    /** Whether records and nested values are folded unless toggled one by one. */
+    let foldAll = saved.foldAll || false;
+    /**
+     * Items whose state differs from `foldAll`: `<line>` for a whole record,
+     * `<line>:<node>` for a nested object or array.
+     */
+    const toggled = new Set(saved.toggled || []);
 
     function load(start, end) {
         vscode.postMessage({ type: "load", start, end });
     }
 
     function saveState() {
-        vscode.setState({ loaded, scrollY, collapsed: [...collapsed] });
+        vscode.setState({ loaded, scrollY, foldAll, toggled: [...toggled] });
+    }
+
+    function isFolded(key) {
+        return toggled.has(key) !== foldAll;
+    }
+
+    function rememberFold(key, folded) {
+        if (folded === foldAll) {
+            toggled.delete(key);
+        } else {
+            toggled.add(key);
+        }
+        saveState();
     }
 
     function nodeKey(node) {
@@ -27,6 +45,15 @@
     function setNodeCollapsed(node, isCollapsed) {
         node.classList.toggle("collapsed", isCollapsed);
         node.querySelector(".fold").setAttribute("aria-expanded", String(!isCollapsed));
+    }
+
+    function applyFolds(root) {
+        for (const record of root.querySelectorAll(".record")) {
+            record.open = !isFolded(record.dataset.line);
+        }
+        for (const node of root.querySelectorAll(".node")) {
+            setNodeCollapsed(node, isFolded(nodeKey(node)));
+        }
     }
 
     const observer = new IntersectionObserver(
@@ -44,6 +71,14 @@
             load(0, Math.max(loaded, PAGE_LINES));
             return;
         }
+        if (data.type === "setFoldAll") {
+            foldAll = data.value;
+            toggled.clear();
+            applyFolds(records);
+            saveState();
+            vscode.postMessage({ type: "foldAll", value: foldAll });
+            return;
+        }
         if (data.type !== "records") {
             return;
         }
@@ -53,14 +88,7 @@
         }
         const page = document.createElement("template");
         page.innerHTML = data.html;
-        for (const record of page.content.querySelectorAll("details")) {
-            record.open = !collapsed.has(record.dataset.line);
-        }
-        for (const node of page.content.querySelectorAll(".node")) {
-            if (collapsed.has(nodeKey(node))) {
-                setNodeCollapsed(node, true);
-            }
-        }
+        applyFolds(page.content);
         if (data.start === 0) {
             records.replaceChildren(page.content);
             window.scrollTo(0, scrollY);
@@ -84,12 +112,7 @@
     records.addEventListener(
         "toggle",
         ({ target }) => {
-            if (target.open) {
-                collapsed.delete(target.dataset.line);
-            } else {
-                collapsed.add(target.dataset.line);
-            }
-            saveState();
+            rememberFold(target.dataset.line, !target.open);
         },
         true
     );
@@ -101,12 +124,7 @@
         const node = target.parentElement;
         const isCollapsed = !node.classList.contains("collapsed");
         setNodeCollapsed(node, isCollapsed);
-        if (isCollapsed) {
-            collapsed.add(nodeKey(node));
-        } else {
-            collapsed.delete(nodeKey(node));
-        }
-        saveState();
+        rememberFold(nodeKey(node), isCollapsed);
     });
 
     window.addEventListener("scroll", () => {
@@ -116,5 +134,6 @@
         }
     });
 
+    vscode.postMessage({ type: "foldAll", value: foldAll });
     load(0, saved.loaded || PAGE_LINES);
 })();
