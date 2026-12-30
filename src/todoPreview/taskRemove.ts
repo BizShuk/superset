@@ -3,6 +3,7 @@
 // code examples never shift task indices.
 
 import { createFenceTracker } from "./codeFence";
+import { findTaskBlockEnd } from "./taskBlock";
 
 const TASK_CHECKBOX_LINE_RE =
     /^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]((?:\s|$).*)$/;
@@ -11,16 +12,6 @@ export interface RemoveTaskResult {
     readonly updated: string;
     readonly removedLineCount: number;
     readonly removedText: string;
-}
-
-function indentWidth(line: string): number {
-    let width = 0;
-    for (const ch of line) {
-        if (ch === " ") width += 1;
-        else if (ch === "\t") width += 4;
-        else break;
-    }
-    return width;
 }
 
 /**
@@ -71,14 +62,7 @@ export function removeTaskBlockInMarkdown(
         return undefined;
     }
 
-    const baseIndent = indentWidth(lines[startIdx]!);
-    let endIdx = startIdx + 1;
-    while (endIdx < lines.length) {
-        const nextLine = lines[endIdx]!;
-        if (nextLine.trim() === "") break;
-        if (indentWidth(nextLine) <= baseIndent) break;
-        endIdx++;
-    }
+    const endIdx = findTaskBlockEnd(lines, startIdx);
 
     const removedLines = lines.slice(startIdx, endIdx);
     let removeEnd = endIdx;

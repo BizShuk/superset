@@ -5,19 +5,10 @@
 
 import { extractLink, formatLinkCopyText } from "../todoEngine/linkUtils";
 import { createFenceTracker } from "./codeFence";
+import { findTaskBlockEnd, indentWidth } from "./taskBlock";
 
 const TASK_CHECKBOX_LINE_RE =
     /^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]((?:\s|$).*)$/;
-
-function indentWidth(line: string): number {
-    let width = 0;
-    for (const ch of line) {
-        if (ch === " ") width += 1;
-        else if (ch === "\t") width += 4;
-        else break;
-    }
-    return width;
-}
 
 function stripLeadingIndent(line: string, width: number): string {
     let removed = 0;
@@ -90,13 +81,9 @@ export function extractTaskCopyTextFromMarkdown(
             : taskText;
 
     const baseIndent = indentWidth(lines[startIdx]!);
-    const detailLines: string[] = [];
-    for (let i = startIdx + 1; i < lines.length; i++) {
-        const nextLine = lines[i]!;
-        if (nextLine.trim() === "") break;
-        if (indentWidth(nextLine) <= baseIndent) break;
-        detailLines.push(stripLeadingIndent(nextLine, baseIndent));
-    }
+    const detailLines = lines
+        .slice(startIdx + 1, findTaskBlockEnd(lines, startIdx))
+        .map((line) => stripLeadingIndent(line, baseIndent));
 
     if (detailLines.length === 0) {
         return header;

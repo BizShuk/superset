@@ -4,13 +4,13 @@
 // Kept free of `vscode` and `fs` I/O (caller injects `readPlan`).
 
 import * as path from "node:path";
+import { createFenceTracker } from "./codeFence";
 
 export interface PlanSummary {
     readonly title: string;
     readonly brief: string;
 }
 
-const FENCE_RE = /^```|^~~~/;
 const H1_RE = /^#\s+(.+?)\s*#*\s*$/;
 const ANY_HEADING_RE = /^#{1,6}\s+/;
 export const PLAN_PATH_RE = /(?:^|\/)plans\/.+\.(?:md|markdown)$/i;
@@ -31,17 +31,13 @@ function decodeCleanHref(href: string): string {
  */
 export function extractPlanSummary(markdown: string): PlanSummary | undefined {
     const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-    let inFence = false;
+    let isFenced = createFenceTracker();
     let h1Index = -1;
     let title = "";
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            continue;
-        }
-        if (inFence) continue;
+        if (isFenced(line)) continue;
         const match = line.match(H1_RE);
         if (match?.[1]) {
             h1Index = i;
@@ -54,15 +50,10 @@ export function extractPlanSummary(markdown: string): PlanSummary | undefined {
     }
 
     const briefLines: string[] = [];
-    inFence = false;
+    isFenced = createFenceTracker();
     for (let i = h1Index + 1; i < lines.length; i++) {
         const line = lines[i]!;
-        if (FENCE_RE.test(line.trim())) {
-            inFence = !inFence;
-            briefLines.push(line);
-            continue;
-        }
-        if (!inFence && ANY_HEADING_RE.test(line)) {
+        if (!isFenced(line) && ANY_HEADING_RE.test(line)) {
             break;
         }
         briefLines.push(line);

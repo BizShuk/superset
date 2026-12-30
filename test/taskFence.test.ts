@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { archiveDoneTasksInMarkdown } from "../src/todoPreview/archiveDone";
 import { listH2Sections, moveTaskBlockToH2 } from "../src/todoPreview/moveTask";
+import { extractPlanSummary } from "../src/todoPreview/planBrief";
 import { cycleTaskPriorityInMarkdown } from "../src/todoPreview/priorityCycle";
 import { extractTaskCopyTextFromMarkdown } from "../src/todoPreview/taskCopy";
 import { toggleTaskDoneInMarkdown } from "../src/todoPreview/taskDone";
@@ -9,6 +11,7 @@ import {
 } from "../src/todoPreview/taskEdit";
 import { removeTaskBlockInMarkdown } from "../src/todoPreview/taskRemove";
 import { cycleTaskTypeInMarkdown } from "../src/todoPreview/typeCycle";
+import { countUnfinishedTasks } from "../src/todoPreview/unfinishedCount";
 
 // Every action shares the preview's task index, so all of them must skip the
 // same code samples: here a nested fence and an unclosed-looking info string.
@@ -62,5 +65,50 @@ describe("task actions around nested code fences", () => {
     it("copy and edit read the real task", () => {
         expect(extractTaskCopyTextFromMarkdown(MD, 0)).toBe("[P1] [bug] real");
         expect(extractTaskEditTextFromMarkdown(MD, 0)?.text).toBe("[P1] [bug] real");
+    });
+});
+
+describe("whole-file helpers around nested code fences", () => {
+    const DONE_HEAD = HEAD.map((l) => l.replace("- [ ]", "- [x]"));
+
+    it("Archive Done leaves checked samples in place", () => {
+        const samples = [...DONE_HEAD, "- [ ] open", ""].join("\n");
+        expect(archiveDoneTasksInMarkdown(samples)).toBeUndefined();
+
+        const result = archiveDoneTasksInMarkdown(
+            [...DONE_HEAD, "- [x] real", "", "## Archive", ""].join("\n")
+        );
+        expect(result?.archivedCount).toBe(1);
+        expect(result?.updated.startsWith(DONE_HEAD.join("\n"))).toBe(true);
+        expect(result?.updated.split("## Archive")[1]).toContain("- [x] real");
+    });
+
+    it("Archive Done tracks a fence that starts inside an open task's details", () => {
+        const md = [
+            "- [ ] open",
+            "    ```md",
+            "    intro",
+            "",
+            "    - [x] sample",
+            "    ```",
+            "- [x] real",
+            "",
+        ].join("\n");
+        const result = archiveDoneTasksInMarkdown(md);
+        expect(result?.archivedCount).toBe(1);
+        expect(result?.updated.split("## Archive")[1]).not.toContain("sample");
+    });
+
+    it("the badge counts only the real task", () => {
+        expect(countUnfinishedTasks(MD)).toBe(1);
+    });
+
+    it("the plan summary ignores headings inside samples", () => {
+        const fence = ["````md", "```bash", "# Fake", "```", "# Fake", "````"];
+        const md = [...fence, "# Real", "intro", ...fence, "end", "## Next"];
+        expect(extractPlanSummary(md.join("\n"))).toEqual({
+            title: "Real",
+            brief: ["intro", ...fence, "end"].join("\n"),
+        });
     });
 });

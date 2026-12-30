@@ -3,6 +3,7 @@
 // section. Keeps fenced code blocks untouched and preserves line endings.
 
 import { createFenceTracker } from "./codeFence";
+import { findTaskBlockEnd } from "./taskBlock";
 
 const H2_RE = /^##\s+(.+?)\s*#*\s*$/;
 const PRIORITY_TASK_LINE_RE =
@@ -33,16 +34,6 @@ export function listH2Sections(markdown: string): H2Section[] {
         }
     }
     return out;
-}
-
-function indentWidth(line: string): number {
-    let width = 0;
-    for (const ch of line) {
-        if (ch === " ") width += 1;
-        else if (ch === "\t") width += 4;
-        else break;
-    }
-    return width;
 }
 
 /**
@@ -97,14 +88,7 @@ export function moveTaskBlockToH2(
     if (currentH2Title === targetTitle) return undefined;
 
     // Capture the task line plus any strictly more-indented child lines.
-    const baseIndent = indentWidth(lines[startIdx]!);
-    let endIdx = startIdx + 1;
-    while (endIdx < lines.length) {
-        const nextLine = lines[endIdx]!;
-        if (nextLine.trim() === "") break;
-        if (indentWidth(nextLine) <= baseIndent) break;
-        endIdx++;
-    }
+    const endIdx = findTaskBlockEnd(lines, startIdx);
     const block = lines.slice(startIdx, endIdx);
 
     // Strip any unindent beyond root level so a moved nested item becomes clean top-level.
