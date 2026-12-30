@@ -393,7 +393,7 @@ for (const li of document.querySelectorAll(".todo-preview li")) {
     secIndexByHead.set(head, index);
 });
 let codeIndex = 0;
-for (const pre of [...document.querySelectorAll(".todo-preview pre:not(.tree-block)")]) {
+for (const pre of [...document.querySelectorAll(".todo-preview pre:not(.tree-block):not(.mermaid)")]) {
     if (!pre.parentNode) continue;
     const codeEl = pre.querySelector("code");
     const rawText = (codeEl ? codeEl.textContent : pre.textContent) || "";
@@ -495,8 +495,8 @@ const serializeListForCopy = (listEl, depth) => {
     }
     return lines.join("\\n");
 };
-const serializeCodeBlockForCopy = (preEl, indent) => {
-    const lang = preEl.getAttribute("data-lang") || "";
+const serializeCodeBlockForCopy = (preEl, indent, langOverride) => {
+    const lang = langOverride !== undefined ? langOverride : preEl.getAttribute("data-lang") || "";
     const codeEl = preEl.querySelector && preEl.querySelector("code");
     const raw = ((codeEl ? codeEl.textContent : preEl.textContent) || "").replace(/\\r?\\n$/, "");
     const fence = "\`\`\`" + lang;
@@ -527,6 +527,10 @@ const serializeBlockForCopy = (el, depth) => {
     if (tag === "DIV" && el.classList && el.classList.contains("code-copy-wrap")) {
         const pre = el.querySelector("pre");
         return pre ? serializeCodeBlockForCopy(pre, indent) : "";
+    }
+    if (tag === "DIV" && el.classList && el.classList.contains("mermaid-block")) {
+        const pre = el.querySelector("pre.mermaid");
+        return pre ? serializeCodeBlockForCopy(pre, indent, "mermaid") : "";
     }
     if (tag === "BLOCKQUOTE") {
         const inner = [];
@@ -568,7 +572,7 @@ const serializeLiForCopy = (liEl, depth = 0, marker = "", indent = "") => {
             tag === "PRE" ||
             tag === "TABLE" ||
             tag === "BLOCKQUOTE" ||
-            (tag === "DIV" && child.classList && child.classList.contains("code-copy-wrap"))
+            (tag === "DIV" && child.classList && (child.classList.contains("code-copy-wrap") || child.classList.contains("mermaid-block")))
         ) {
             const block = serializeBlockForCopy(child, depth + 1);
             if (block) nestedBlocks.push(block);
@@ -678,7 +682,7 @@ findBar.append(findInput, findCount, findPrevBtn, findNextBtn, findCloseBtn);
 document.body.prepend(findBar);
 
 const FIND_EXCLUDE_SELECTOR =
-    "script, style, input, textarea, button, .todo-find-bar, .filter-bar, .fold-ctl, .task-copy-btn, .plan-copy-btn, .sec-copy-btn, .img-copy-btn, .code-copy-head, .code-copy-btn, .task-edit-orig, .todo-sec-dep, mark.todo-find-hit";
+    "script, style, input, textarea, button, .todo-find-bar, .filter-bar, .fold-ctl, .task-copy-btn, .plan-copy-btn, .sec-copy-btn, .img-copy-btn, .code-copy-head, .code-copy-btn, .task-edit-orig, .todo-sec-dep, .mermaid-diagram, .mermaid-error, mark.todo-find-hit";
 
 const unwrapMarksIn = (root) => {
     if (!root) return;

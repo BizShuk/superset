@@ -1,0 +1,47 @@
+/*
+ * Mermaid diagram fenced block (` ```mermaid `) styling.
+ * Shared by VS Code's built-in Markdown preview and Superset's `todoPreview`
+ * Webviews. Adapts cleanly across dark, light, and high-contrast themes.
+ */
+
+.mermaid-block {
+    margin: 1.35em 0 1.6em;
+}
+
+.mermaid-block > .mermaid-diagram {
+    padding: 1em 1.2em;
+    border: 1px solid var(--md-rule, color-mix(in srgb, currentColor 13%, transparent));
+    border-radius: var(--md-radius-md, 8px);
+    background: var(--vscode-textCodeBlock-background, color-mix(in srgb, currentColor 3%, transparent));
+    overflow-x: auto;
+    text-align: center;
+}
+
+.mermaid-block > .mermaid-diagram > svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+}
+
+.mermaid-block.is-rendered > pre.mermaid {
+    display: none;
+}
+
+.mermaid-block > .mermaid-error {
+    margin-bottom: 0.6em;
+    padding: 0.55em 0.85em;
+    border-left: 3px solid var(--md-alert-caution, #f85149);
+    border-radius: 0 var(--md-radius-sm, 4px) var(--md-radius-sm, 4px) 0;
+    background: color-mix(in srgb, var(--md-alert-caution, #f85149) 10%, transparent);
+    color: var(--md-alert-caution, #f85149);
+    font-family: var(--md-font-mono, var(--vscode-editor-font-family, monospace));
+    font-size: 0.82em;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.mermaid-block.is-error > pre.mermaid {
+    margin-top: 0;
+}

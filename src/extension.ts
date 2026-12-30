@@ -5,6 +5,7 @@ import {
     type MarkdownIt,
 } from "./plugin";
 import { treePreviewPlugin } from "./treePreview/plugin";
+import { mermaidPreviewPlugin } from "./mermaid/plugin";
 import { codeLangLabelPlugin } from "./codeLangLabel/plugin";
 import { tableWrapPlugin } from "./tableWrap/plugin";
 import { githubAlertsPlugin } from "./githubAlerts/plugin";
@@ -89,6 +90,7 @@ export async function activate(
     // already-registered feature state.
     const plugins: ExtensionPlugin[] = [
         treePreviewPlugin,
+        mermaidPreviewPlugin,
         codeLangLabelPlugin,
         tableWrapPlugin,
         githubAlertsPlugin,

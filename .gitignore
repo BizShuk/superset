@@ -430,3 +430,6 @@ plans/draft.md
 
 .md-tree-highlight/
 superset-0.22.10.vsix
+
+# Copied from node_modules/mermaid/dist during build
+pkg/resources/media/mermaid.min.js

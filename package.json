@@ -2,13 +2,13 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.120.7",
+    "version": "0.121.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
         "test:watch": "vitest",
         "build": "pnpm run clean && pnpm install --frozen-lockfile --ignore-scripts && tsc --noEmit && pnpm run bundle && pnpm run build:vsix && bash scripts/verify-vsix.sh",
-        "bundle": "esbuild src/extension.ts --bundle --outfile=out/extension.js --platform=node --format=cjs --target=node20 --external:vscode",
+        "bundle": "esbuild src/extension.ts --bundle --outfile=out/extension.js --platform=node --format=cjs --target=node20 --external:vscode && node -e \"require('node:fs').copyFileSync('node_modules/mermaid/dist/mermaid.min.js','pkg/resources/media/mermaid.min.js')\"",
         "build:vsix": "vsce package --no-dependencies",
         "deploy": "pnpm run deploy:ovsx",
         "deploy:ovsx": "pnpm run build && ovsx publish ./superset-*.vsix -p \"$OVSX_API_TOKEN\"",
@@ -16,7 +16,7 @@
         "install:dependencies": "./scripts/install-dependencies.sh",
         "install:code": "pnpm run build && code --install-extension ./superset-*.vsix --force",
         "install": "pnpm run build && code --install-extension ./superset-*.vsix --force",
-        "clean": "rm -rf out && rm -f *.vsix",
+        "clean": "rm -rf out && rm -f *.vsix pkg/resources/media/mermaid.min.js",
         "run:setup": "./scripts/run.sh",
         "run:mermaid-sample": "./scripts/mermaid-sample.sh"
     },
@@ -300,11 +300,14 @@
         "markdown.previewStyles": [
             "./pkg/resources/styles/markdown-preview.css",
             "./pkg/resources/styles/tree.css",
+            "./pkg/resources/styles/mermaid.css",
             "./pkg/resources/styles/todo-preview.css",
             "./pkg/resources/styles/md-nav.css",
             "./pkg/resources/styles/md-find.css"
         ],
         "markdown.previewScripts": [
+            "./pkg/resources/media/mermaid.min.js",
+            "./pkg/resources/media/md-mermaid.js",
             "./pkg/resources/media/md-nav.js",
             "./pkg/resources/media/md-find.js",
             "./pkg/resources/media/md-scale.js",
@@ -1658,6 +1661,7 @@
         "@vscode/vsce": "3.9.2",
         "dns-packet": "^5.6.1",
         "esbuild": "^0.28.2",
+        "mermaid": "12.4.1",
         "ovsx": "1.4.0",
         "typescript": "^5.4.0",
         "vitest": "^4.1.9"

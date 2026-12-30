@@ -33,11 +33,14 @@ export const EMPTY_TODO_BODY =
 export const TODO_STYLE_FILES = [
     "markdown-preview.css",
     "tree.css",
+    "mermaid.css",
     "todo-preview.css",
     "md-nav.css",
     "todo-panel.css",
 ] as const;
 export const TODO_SCRIPT_FILES = [
+    "mermaid.min.js",
+    "md-mermaid.js",
     "md-nav.js",
     "md-scale.js",
     "md-frontmatter.js",

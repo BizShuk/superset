@@ -115,6 +115,9 @@ fi
 # 4. Runtime icons must be packaged from pkg/resources.
 required_resources=(
     "extension/pkg/resources/icon.png"
+    "extension/pkg/resources/styles/mermaid.css"
+    "extension/pkg/resources/media/mermaid.min.js"
+    "extension/pkg/resources/media/md-mermaid.js"
 )
 
 for required in "${required_resources[@]}"; do
