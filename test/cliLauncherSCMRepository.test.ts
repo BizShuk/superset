@@ -70,6 +70,39 @@ describe("gitSCMRepository", () => {
         );
     });
 
+    it("lists changes when a submodule has an unusable git config", async () => {
+        const source = join(sandbox, "source");
+        await git(sandbox, ["clone", repository, source]);
+        await git(repository, [
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            source,
+            "module",
+        ]);
+        await git(repository, ["commit", "-m", "add submodule"]);
+        const module = join(repository, "module");
+        await git(module, [
+            "-c",
+            "user.name=Superset Test",
+            "-c",
+            "user.email=superset-test@example.invalid",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "advance pin",
+        ]);
+        await git(module, ["config", "core.bare", "true"]);
+        await mkdir(join(repository, ".hidden"));
+        await writeFile(join(repository, ".hidden", "added.txt"), "new\n");
+
+        const changes = await gitSCMRepository.readChanges(repository);
+        expect(
+            changes.map(({ group, path }) => `${group}:${path}`).sort()
+        ).toEqual(["unstaged:module", "untracked:.hidden/added.txt"]);
+    });
+
     it("returns separate staged and unstaged entries for one mixed path", async () => {
         await writeFile(join(repository, "modified.txt"), "staged\n");
         await gitSCMRepository.stage(repository, ["modified.txt"]);

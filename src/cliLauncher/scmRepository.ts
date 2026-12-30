@@ -134,6 +134,9 @@ export const gitSCMRepository: GitSCMRepository = {
                 "--porcelain=v1",
                 "-z",
                 "--untracked-files=all",
+                // 只比對 submodule pin，不進入 submodule 執行 status：
+                // 一個損壞的 submodule 會讓整份清單讀取失敗。
+                "--ignore-submodules=dirty",
             ],
             READ_TIMEOUT_MS
         );
