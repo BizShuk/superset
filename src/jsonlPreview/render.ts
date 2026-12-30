@@ -1,7 +1,6 @@
 /** Longest string value shown in full; longer ones are cut with a marker. */
 export const MAX_STRING_LENGTH = 10_000;
 const MAX_SUMMARY_LENGTH = 200;
-const INDENT = "  ";
 
 const TOKEN_REGEX = /"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]|[^\s{}[\],:"]+/g;
 
@@ -42,14 +41,19 @@ function renderString(token: string, kind: "key" | "string"): string {
  * tokens instead of the parsed value, so big integers, number notation, key
  * order and duplicate keys are shown exactly as written.
  *
+ * Every non-empty object or array below the root is a foldable `.node`; the
+ * root itself is folded with its record. `data-node` numbers them in source
+ * order so the webview can remember which ones are collapsed.
+ *
  * @throws SyntaxError when `source` is not valid JSON.
  */
-export function prettifyJson(source: string): string {
+export function prettifyJson(source: string, tabSize: number): string {
     JSON.parse(source);
     const tokens = source.match(TOKEN_REGEX) ?? [];
     const out: string[] = [];
     let depth = 0;
-    const newline = () => out.push("\n", INDENT.repeat(depth));
+    let nodes = 0;
+    const newline = () => out.push("\n", " ".repeat(tabSize * depth));
 
     for (let i = 0; i < tokens.length; i++) {
         const token = tokens[i];
@@ -61,7 +65,16 @@ export function prettifyJson(source: string): string {
                     out.push(token, close);
                     i++;
                 } else {
-                    out.push(token);
+                    if (depth > 0) {
+                        out.push(
+                            `<span class="node" data-node="${nodes++}">`,
+                            '<button class="fold" aria-label="Toggle fold" aria-expanded="true"></button>',
+                            token,
+                            '<span class="ellipsis"></span><span class="children">'
+                        );
+                    } else {
+                        out.push(token);
+                    }
                     depth++;
                     newline();
                 }
@@ -71,7 +84,7 @@ export function prettifyJson(source: string): string {
             case "]":
                 depth--;
                 newline();
-                out.push(token);
+                out.push(depth > 0 ? `</span>${token}</span>` : token);
                 break;
             case ",":
                 out.push(token);
@@ -93,11 +106,11 @@ export function prettifyJson(source: string): string {
     return out.join("");
 }
 
-function renderRecord(source: string, lineNumber: number): string {
+function renderRecord(source: string, lineNumber: number, tabSize: number): string {
     let body: string;
     let invalid = "";
     try {
-        body = prettifyJson(source);
+        body = prettifyJson(source, tabSize);
     } catch (err) {
         invalid = " invalid";
         const message = err instanceof Error ? err.message : String(err);
@@ -121,13 +134,14 @@ function renderRecord(source: string, lineNumber: number): string {
 export function renderRecords(
     source: LineSource,
     start: number,
-    end: number
+    end: number,
+    tabSize: number
 ): string {
     const out: string[] = [];
     for (let i = start; i < Math.min(end, source.lineCount); i++) {
         const text = source.lineAt(i).text.trim();
         if (text) {
-            out.push(renderRecord(text, i + 1));
+            out.push(renderRecord(text, i + 1, tabSize));
         }
     }
     return out.join("\n");

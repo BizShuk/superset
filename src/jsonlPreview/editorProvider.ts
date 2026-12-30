@@ -47,7 +47,14 @@ export class JsonlPreviewProvider implements vscode.CustomTextEditorProvider {
                     start: message.start,
                     end: message.end,
                     lineCount: document.lineCount,
-                    html: renderRecords(document, message.start, message.end),
+                    html: renderRecords(
+                        document,
+                        message.start,
+                        message.end,
+                        vscode.workspace
+                            .getConfiguration("editor", document)
+                            .get<number>("tabSize", 4)
+                    ),
                 });
             }),
             vscode.workspace.onDidChangeTextDocument((event) => {
@@ -61,6 +68,11 @@ export class JsonlPreviewProvider implements vscode.CustomTextEditorProvider {
                 timer = setTimeout(() => {
                     void webview.postMessage({ type: "changed" });
                 }, REFRESH_DELAY_MS);
+            }),
+            vscode.workspace.onDidChangeConfiguration((event) => {
+                if (event.affectsConfiguration("editor.tabSize", document)) {
+                    void webview.postMessage({ type: "changed" });
+                }
             }),
         ];
         panel.onDidDispose(() => {

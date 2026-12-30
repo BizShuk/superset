@@ -15,6 +15,7 @@ body {
 summary {
     position: sticky;
     top: 0;
+    z-index: 1;
     padding: 2px 12px;
     overflow: hidden;
     color: var(--vscode-descriptionForeground);
@@ -38,11 +39,46 @@ summary:hover {
 }
 
 pre {
+    position: relative;
     margin: 0;
     padding: 0 12px 10px 28px;
     font: inherit;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* Sits in the left gutter, on the line of the bracket it folds. */
+.fold {
+    position: absolute;
+    left: 8px;
+    width: 16px;
+    padding: 0;
+    border: 0;
+    color: var(--vscode-editorGutter-foldingControlForeground, var(--vscode-descriptionForeground));
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.fold::before {
+    content: "▾";
+}
+
+.collapsed > .fold::before {
+    content: "▸";
+}
+
+.collapsed > .children {
+    display: none;
+}
+
+.collapsed > .ellipsis {
+    color: var(--vscode-descriptionForeground);
+    cursor: pointer;
+}
+
+.collapsed > .ellipsis::before {
+    content: "…";
 }
 
 .key {

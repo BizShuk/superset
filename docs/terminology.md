@@ -382,7 +382,7 @@ manifest View。文件應稱為 `inactive Projects module`，不得描述成目�
 | `Filter Bar`           | Markdown Preview 頂端的 sticky CSS controls。                                                        |
 | `Hide Done`            | Markdown Preview 隱藏 completed/archive content 的 CSS-only control。                                |
 | `Fold All`             | Markdown Preview 統一收合或展開 sections 的 CSS-only control。                                       |
-| `JSONL Preview`        | JSON Lines 檔案的唯讀 Custom Editor，每一行 record 各自縮排、上色並可摺疊。                          |
+| `JSONL Preview`        | JSON Lines 檔案的唯讀 Custom Editor，每一行 record 各自縮排、上色，record 與巢狀 object / array 皆可摺疊。 |
 | `Markdown-it Chain`    | PluginManager 依 activation order 組合所有 Markdown Contributors 的 renderer chain。                 |
 
 ## Git 術語

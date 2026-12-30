@@ -9,6 +9,7 @@
     let loaded = 0;
     let scrollY = saved.scrollY || 0;
     let restoring = true;
+    /** `<line>` for a whole record, `<line>:<node>` for a nested object or array. */
     const collapsed = new Set(saved.collapsed || []);
 
     function load(start, end) {
@@ -17,6 +18,15 @@
 
     function saveState() {
         vscode.setState({ loaded, scrollY, collapsed: [...collapsed] });
+    }
+
+    function nodeKey(node) {
+        return `${node.closest(".record").dataset.line}:${node.dataset.node}`;
+    }
+
+    function setNodeCollapsed(node, isCollapsed) {
+        node.classList.toggle("collapsed", isCollapsed);
+        node.querySelector(".fold").setAttribute("aria-expanded", String(!isCollapsed));
     }
 
     const observer = new IntersectionObserver(
@@ -45,6 +55,11 @@
         page.innerHTML = data.html;
         for (const record of page.content.querySelectorAll("details")) {
             record.open = !collapsed.has(record.dataset.line);
+        }
+        for (const node of page.content.querySelectorAll(".node")) {
+            if (collapsed.has(nodeKey(node))) {
+                setNodeCollapsed(node, true);
+            }
         }
         if (data.start === 0) {
             records.replaceChildren(page.content);
@@ -78,6 +93,21 @@
         },
         true
     );
+
+    records.addEventListener("click", ({ target }) => {
+        if (!target.matches(".fold, .ellipsis")) {
+            return;
+        }
+        const node = target.parentElement;
+        const isCollapsed = !node.classList.contains("collapsed");
+        setNodeCollapsed(node, isCollapsed);
+        if (isCollapsed) {
+            collapsed.add(nodeKey(node));
+        } else {
+            collapsed.delete(nodeKey(node));
+        }
+        saveState();
+    });
 
     window.addEventListener("scroll", () => {
         if (!restoring) {

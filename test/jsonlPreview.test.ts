@@ -56,25 +56,43 @@ describe("prettifyJson", () => {
             none: [],
             ok: true,
         };
-        expect(textOf(prettifyJson(JSON.stringify(value)))).toBe(
+        expect(textOf(prettifyJson(JSON.stringify(value), 2))).toBe(
             JSON.stringify(value, null, 2)
         );
-        expect(textOf(prettifyJson(" 42 "))).toBe("42");
+        expect(textOf(prettifyJson(" 42 ", 2))).toBe("42");
     });
 
     it("keeps numbers and duplicate keys as written", () => {
         expect(
-            textOf(prettifyJson('{"id":12345678901234567890,"n":1.0,"n":1e3}'))
+            textOf(prettifyJson('{"id":12345678901234567890,"n":1.0,"n":1e3}', 2))
         ).toBe('{\n  "id": 12345678901234567890,\n  "n": 1.0,\n  "n": 1e3\n}');
     });
 
     it("decodes unicode escapes and escapes HTML", () => {
-        expect(textOf(prettifyJson('"\\u4e2d\\u6587"'))).toBe('"中文"');
-        expect(prettifyJson('{"<b>":"<script>"}')).not.toMatch(/<b>|<script>/);
+        expect(textOf(prettifyJson('"\\u4e2d\\u6587"', 2))).toBe('"中文"');
+        expect(prettifyJson('{"<b>":"<script>"}', 2)).not.toMatch(/<b>|<script>/);
+    });
+
+    it("indents by the given tab size", () => {
+        const value = { a: { b: [1] } };
+        expect(textOf(prettifyJson(JSON.stringify(value), 4))).toBe(
+            JSON.stringify(value, null, 4)
+        );
+    });
+
+    it("makes every nested non-empty object and array foldable", () => {
+        const html = prettifyJson('{"a":{"b":[1]},"c":{},"d":[2]}', 2);
+        expect([...html.matchAll(/data-node="(\d+)"/g)].map((m) => m[1])).toEqual([
+            "0",
+            "1",
+            "2",
+        ]);
+        expect(html.match(/<span/g)?.length).toBe(html.match(/<\/span>/g)?.length);
+        expect(prettifyJson('{"a":1}', 2)).not.toContain("data-node");
     });
 
     it("cuts very long strings with a marker", () => {
-        const html = prettifyJson(JSON.stringify("a".repeat(5_000_000)));
+        const html = prettifyJson(JSON.stringify("a".repeat(5_000_000)), 2);
         expect(html.length).toBeLessThan(MAX_STRING_LENGTH + 200);
         expect(html).toContain("characters)");
     });
@@ -84,7 +102,7 @@ describe("renderRecords", () => {
     const source = linesOf('{"a":1}\n\n{"a":<\n{"a":2}\n');
 
     it("labels records with source line numbers and skips blank lines", () => {
-        const html = renderRecords(source, 0, 200);
+        const html = renderRecords(source, 0, 200, 2);
         expect([...html.matchAll(/data-line="(\d+)"/g)].map((m) => m[1])).toEqual([
             "1",
             "3",
@@ -93,13 +111,13 @@ describe("renderRecords", () => {
     });
 
     it("shows an invalid line raw without dropping the others", () => {
-        const html = renderRecords(source, 2, 3);
+        const html = renderRecords(source, 2, 3, 2);
         expect(html).toContain("Invalid JSON");
         expect(html).toContain("{&quot;a&quot;:&lt;");
     });
 
     it("renders only the requested lines", () => {
-        expect(renderRecords(source, 3, 200)).not.toContain('data-line="1"');
+        expect(renderRecords(source, 3, 200, 2)).not.toContain('data-line="1"');
     });
 });
 
