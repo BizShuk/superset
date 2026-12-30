@@ -585,6 +585,8 @@ describe("CLILauncherTreeProvider", () => {
         const items = await provider.getChildren();
         const children = await provider.getChildren(items[1]);
 
+        // 資料夾預設展開:兩層狀態必須一次批次讀完。
+        expect(gitReads).toBe(1);
         expect(children.map((item) => item.description)).toEqual([
             "w-cli-git↑0↓0(+4,-0)",
             "",
@@ -610,7 +612,7 @@ describe("CLILauncherTreeProvider", () => {
 
         const [pathItem] = await provider.getChildren();
         expect(pathItem.description).toBe("🟡 2 · release↑0↓0(+2,-1)");
-        expect(pathItem.collapsibleState).toBe(1); // Collapsed
+        expect(pathItem.collapsibleState).toBe(2); // Expanded
         // icon 固定色,不跟 count 來源聯動。
         expect(pathItem.iconPath).toEqual({
             id: "folder",
@@ -740,7 +742,7 @@ describe("CLILauncherTreeProvider", () => {
         provider.dispose();
     });
 
-    it("filters unsynced while keeping parents with matching unexpanded children visible", async () => {
+    it("filters unsynced while keeping parents with matching children visible", async () => {
         const clean = {
             branch: "master",
             added: 0,
@@ -781,7 +783,7 @@ describe("CLILauncherTreeProvider", () => {
         // ai shows because ai itself is ahead; synced Ops CLI is hidden.
         const unsyncedItems = await provider.getChildren();
         expect(unsyncedItems.map((i) => i.label)).toEqual(["platform", "ai"]);
-        expect(unsyncedItems[0].collapsibleState).toBe(1); // Collapsed by default
+        expect(unsyncedItems[0].collapsibleState).toBe(2); // Expanded by default
         expect(
             (await provider.getChildren(unsyncedItems[0])).map((i) => i.label)
         ).toEqual(["superset"]);

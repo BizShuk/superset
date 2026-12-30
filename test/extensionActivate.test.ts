@@ -672,7 +672,7 @@ describe("extension activation via PluginManager", () => {
         expect(testApi.__executedCommands).toContainEqual([
             "setContext",
             "superset.cliLauncher.allExpanded",
-            false,
+            true,
         ]);
 
         const cliView = createTreeView.mock.results[cliIndex]?.value as {
@@ -707,7 +707,7 @@ describe("extension activation via PluginManager", () => {
         expect(unfoldAll).toBeDefined();
         expect(foldAll).toBeDefined();
 
-        // Empty / non-collapsible tree keeps allExpanded false.
+        // Empty / non-collapsible tree does not touch allExpanded.
         testApi.__executedCommands.length = 0;
         await unfoldAll?.();
         expect(cliView.reveal).not.toHaveBeenCalled();

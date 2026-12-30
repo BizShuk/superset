@@ -116,7 +116,7 @@ export function register(ctx: PluginContext): void {
             void setPathSelectionContext(false);
             void setSyncFilterContext(DEFAULT_SYNC_FILTER);
             void setScopeContext(DEFAULT_SCOPE_MODE);
-            void setAllExpandedContext(false);
+            void setAllExpandedContext(true);
             setCLILauncherLog(undefined);
         },
     });
@@ -157,7 +157,7 @@ export function register(ctx: PluginContext): void {
     void setPathSelectionContext(false);
     void setSyncFilterContext(DEFAULT_SYNC_FILTER);
     void setScopeContext(DEFAULT_SCOPE_MODE);
-    void setAllExpandedContext(false);
+    void setAllExpandedContext(true);
 
     // 面板可見時才每 5 分鐘重掃一次,並在顯示時補刷期間發生的變更。
     const visibilitySub = registerViewVisibility(view, (visible) =>

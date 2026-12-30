@@ -118,7 +118,6 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
     /** 分支、領先／落後與行數增減;不是 repository 時是空字串。 */
     private gitSummary: string;
     private terminalCounts: TerminalCounts;
-    private readonly defaultExpanded: boolean;
 
     constructor(
         readonly entry: CLIEntry,
@@ -132,8 +131,6 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
             terminalCount?: number;
             /** 含子孫路徑的總數;省略時等於自己的數量。 */
             totalTerminalCount?: number;
-            /** 是否預設展開;未同步篩選模式下預設展開。 */
-            expanded?: boolean;
             /** 是否正在執行 git pull / push;為 true 時顯示旋轉圖示。 */
             syncing?: boolean;
         }
@@ -141,19 +138,15 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
         const children = options.children ?? [];
         const terminalCount = options.terminalCount ?? 0;
         const hasChildren = children.length > 0 || terminalCount > 0;
-        const defaultExpanded = options.expanded ?? false;
         super(
             entry.label,
-            !hasChildren
-                ? vscode.TreeItemCollapsibleState.None
-                : defaultExpanded
-                  ? vscode.TreeItemCollapsibleState.Expanded
-                  : vscode.TreeItemCollapsibleState.Collapsed
+            hasChildren
+                ? vscode.TreeItemCollapsibleState.Expanded
+                : vscode.TreeItemCollapsibleState.None
         );
 
         this.children = children;
         this.gitSummary = formatGitFolderStatus(options.git);
-        this.defaultExpanded = defaultExpanded;
         this.id = options.id;
         this.terminalCounts = {
             own: terminalCount,
@@ -182,11 +175,9 @@ export class CLIEntryTreeItem extends vscode.TreeItem {
     updateTerminalCount(counts: TerminalCounts): void {
         this.terminalCounts = counts;
         const hasChildren = this.children.length > 0 || counts.own > 0;
-        this.collapsibleState = !hasChildren
-            ? vscode.TreeItemCollapsibleState.None
-            : this.defaultExpanded
-              ? vscode.TreeItemCollapsibleState.Expanded
-              : vscode.TreeItemCollapsibleState.Collapsed;
+        this.collapsibleState = hasChildren
+            ? vscode.TreeItemCollapsibleState.Expanded
+            : vscode.TreeItemCollapsibleState.None;
         this.renderDescriptionAndTooltip();
     }
 
@@ -271,6 +262,8 @@ export class CLILauncherTreeProvider
     /** 最近一次交給 VS Code 的 top level 列。 */
     private rootItems: readonly CLIEntryTreeItem[] = [];
     private focusedPaths = new Set<string>();
+    /** 最近一次批次讀到的兩層 git 狀態;第二層列直接取用,不再各自查詢。 */
+    private gitStatus: Map<string, GitFolderStatus> = new Map();
 
     readonly onDidChangeTreeData = this.changed.event;
 
@@ -410,6 +403,11 @@ export class CLILauncherTreeProvider
                 continue;
             }
             const gitStatus = status.get(targetPath);
+            if (gitStatus) {
+                this.gitStatus.set(targetPath, gitStatus);
+            } else {
+                this.gitStatus.delete(targetPath);
+            }
             for (const item of items) {
                 item.updateGitStatus(gitStatus);
                 updated.push(item);
@@ -579,7 +577,7 @@ export class CLILauncherTreeProvider
         this.changed.dispose();
     }
 
-    /** 第二層 git 狀態只在第一次展開時讀；terminal event 重用同一份結果。 */
+    /** 第二層列只建立一次；terminal event 重用同一份結果。 */
     private getFolderChildren(
         parent: CLIEntryTreeItem
     ): Promise<CLIEntryTreeItem[]> {
@@ -595,9 +593,6 @@ export class CLILauncherTreeProvider
     private async loadFolderChildren(
         parent: CLIEntryTreeItem
     ): Promise<CLIEntryTreeItem[]> {
-        const status = await readGitFolderStatusMap(
-            parent.children.map((child) => child.path)
-        );
         return parent.children.map((child) => {
             const counts = this.terminalCounts(child.path);
             return this.registerPathItem(
@@ -607,7 +602,7 @@ export class CLILauncherTreeProvider
                         FOLDER_CONTEXT_VALUE,
                         this.focusedPaths.has(child.path)
                     ),
-                    git: status.get(child.path),
+                    git: this.gitStatus.get(child.path),
                     terminalCount: counts.own,
                     totalTerminalCount: counts.total,
                     syncing: this.syncingPaths.has(child.path),
@@ -640,18 +635,17 @@ export class CLILauncherTreeProvider
         const { entries, folders } = projection;
 
         // 一次把這一層要顯示的路徑全部問完,再分配給各列;逐列 await 會把數十次
-        // git 呼叫串成序列,面板要等最後一個才畫得出來。開啟同步篩選時,一併查詢
-        // 第二層子路徑,才能判斷 category container 底下有沒有符合條件的 repo。
+        // git 呼叫串成序列,面板要等最後一個才畫得出來。資料夾預設展開,所以一併查詢
+        // 第二層子路徑,避免每個資料夾展開時各自再 spawn 一批 git。
         const pathsToQuery = [
             ...entries.map(({ entry }) => entry.path),
             ...folders.map((folder) => folder.entry.path),
-            ...(this.syncFilter === "all"
-                ? []
-                : folders.flatMap((folder) =>
-                      folder.children.map((child) => child.path)
-                  )),
+            ...folders.flatMap((folder) =>
+                folder.children.map((child) => child.path)
+            ),
         ];
         const status = await readGitFolderStatusMap(pathsToQuery);
+        this.gitStatus = status;
 
         const visibleEntries =
             this.syncFilter === "all"
@@ -709,7 +703,6 @@ export class CLILauncherTreeProvider
                         git: status.get(folder.entry.path),
                         terminalCount: counts.own,
                         totalTerminalCount: counts.total,
-                        expanded: false,
                         syncing: this.syncingPaths.has(folder.entry.path),
                     })
                 )

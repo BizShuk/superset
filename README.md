@@ -382,6 +382,7 @@ parent 是 repository 就誤收一般子資料夾。第一層 category 本身不
 Regex 明確加入。
 
 標題列的 `Scope` 按鈕在 `All`（完整清單，預設）與 `Focused`（只看 Focus list）間切換。
+資料夾預設展開，可用標題列的 `Fold All` / `Unfold All` 切換。
 
 面板預設只顯示`未同步`的 repository：領先或落後 upstream，或有未提交的改動。標題列的
 `Sync Filter` 按鈕在 `Unsynced` 與 `All` 間切換；已同步的 repository 與非 repository 路徑
@@ -436,8 +437,8 @@ agent 新增、刪除的檔案也會自動更新到 list（`node_modules` 內的
   所以 `~/projects/platform` 不會顯示 `~/projects` 的狀態。
 - `(+<新增>,-<刪除>)` 只在`有改動`時出現;乾淨的 repo 只剩分支與 `↑0↓0`,一整排
   `(+0,-0)` 會把真正在動的那幾列淹掉。detached HEAD 時分支位置顯示短 commit hash。
-- Hover tooltip 只有兩行:同一份 git 狀態與 `CLI terminals: <數量>`。第二層的狀態
-  在展開時才讀取。
+- Hover tooltip 只有兩行:同一份 git 狀態與 `CLI terminals: <數量>`。兩層的狀態
+  一次讀完。
 - 面板`可見`時每 5 分鐘自動重刷一次,外部 commit / checkout / stash 的結果不必手動
   `Refresh` 也會跟上;面板隱藏時停止,不在背景重掃。自動刷新`不` fetch。
 - `Refresh` 會做三件事:重掃路徑清單、重讀本地 git 狀態、對目前畫面上的
