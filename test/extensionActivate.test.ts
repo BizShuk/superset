@@ -91,6 +91,9 @@ vi.mock("vscode", () => {
                     get selection() {
                         return selection;
                     },
+                    __setSelection(next: readonly unknown[]) {
+                        selection = next;
+                    },
                     __fireSelection(next: readonly unknown[]) {
                         selection = next;
                         selectionEmitter.fire({ selection: next });
@@ -510,6 +513,52 @@ describe("extension activation via PluginManager", () => {
         }).__commands;
         await commands.get("superset.cliLauncherRefresh")?.();
         expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("recovers a Repo selection made while the rows were reloading", async () => {
+        const createTreeView = vi.mocked(vscode.window.createTreeView);
+        createTreeView.mockClear();
+        await activate(fakeExtCtx());
+
+        const calls = createTreeView.mock.calls as unknown as Array<
+            [string, { treeDataProvider: unknown }]
+        >;
+        const cliIndex = calls.findIndex(
+            ([viewID]) => viewID === "superset.cliLauncher.paths"
+        );
+        const cliView = createTreeView.mock.results[cliIndex]
+            ?.value as unknown as {
+            __fireSelection(selection: readonly unknown[]): void;
+            __setSelection(selection: readonly unknown[]): void;
+        };
+        const cliProvider = calls[cliIndex][1].treeDataProvider as {
+            getChildren(item: unknown): Promise<unknown[]>;
+        };
+        const changeProvider = calls.find(
+            ([viewID]) => viewID === "superset.cliLauncher.changes"
+        )![1].treeDataProvider as {
+            setSelection(entries: readonly unknown[]): Promise<void>;
+        };
+        const selection = vi.spyOn(changeProvider, "setSelection");
+        const row = {
+            entry: { id: "/projects/one", label: "one", path: "/projects/one" },
+            children: [],
+        };
+        const loadRows = async () => {
+            await cliProvider.getChildren(row);
+            await new Promise((resolve) => setTimeout(resolve, 5));
+        };
+
+        // VS Code 清掉舊列時，點選事件只帶空的 selection。
+        cliView.__fireSelection([]);
+        cliView.__setSelection([row]);
+        await loadRows();
+        expect(selection).toHaveBeenLastCalledWith([row.entry]);
+        expect(selection).toHaveBeenCalledTimes(2);
+
+        // 已套用的 selection 不因後續重掃而重新載入 Change。
+        await loadRows();
+        expect(selection).toHaveBeenCalledTimes(2);
     });
 
     it("opens every selected CLI path in a new VS Code window", async () => {

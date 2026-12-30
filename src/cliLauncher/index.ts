@@ -157,6 +157,13 @@ export function register(ctx: PluginContext): void {
     void setScopeContext(DEFAULT_SCOPE_MODE);
     void setAllExpandedContext(true);
 
+    let appliedSelectionCount = 0;
+    const applySelection = (entries: readonly CLIEntry[]) => {
+        appliedSelectionCount = entries.length;
+        void setPathSelectionContext(entries.length > 0);
+        void changesProvider.setSelection(entries);
+    };
+
     // 面板可見時才每 5 分鐘重掃一次,並在顯示時補刷期間發生的變更。
     const visibilitySub = registerViewVisibility(view, (visible) =>
         provider.setVisible(visible)
@@ -207,11 +214,15 @@ export function register(ctx: PluginContext): void {
             changesView.message = message;
         }),
         view.onDidChangeSelection(({ selection }) => {
-            const selectedEntries = dedupe([...selection]);
-            void setPathSelectionContext(
-                selectedEntries.length > 0
-            );
-            void changesProvider.setSelection(selectedEntries);
+            applySelection(dedupe(selection));
+        }),
+        // 重掃期間 VS Code 已清掉舊列，此時點選只會收到空的 selection，列載入後
+        // 也不會補發事件。列就緒後重讀一次，只在解析出更多列時補上。
+        provider.onDidLoadRows(() => {
+            const entries = dedupe(view.selection);
+            if (entries.length > appliedSelectionCount) {
+                applySelection(entries);
+            }
         }),
         // settings 是唯一的資料來源,外部改設定 (或我們自己寫入) 都靠這個事件刷新。
         vscode.workspace.onDidChangeConfiguration((event) => {

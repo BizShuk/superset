@@ -267,6 +267,11 @@ export class CLILauncherTreeProvider
 
     readonly onDidChangeTreeData = this.changed.event;
 
+    private readonly rowsLoaded = new vscode.EventEmitter<void>();
+    /** 一批列已交給 VS Code 並完成登記；此時 `TreeView.selection` 才解析得到它們。 */
+    readonly onDidLoadRows = this.rowsLoaded.event;
+    private rowsLoadedTimer?: ReturnType<typeof setTimeout>;
+
     /** View 目前可見與否;自動重刷是 UI-only work,只在可見時進行。 */
     private visible = false;
     private dirty = false;
@@ -530,6 +535,7 @@ export class CLILauncherTreeProvider
         if (!item) {
             const items = await this.topLevelItems();
             this.rootItems = items;
+            this.scheduleRowsLoaded();
             return items;
         }
         if (item instanceof CLITerminalTreeItem) {
@@ -544,7 +550,14 @@ export class CLILauncherTreeProvider
         for (const child of children) {
             this.parents.set(child, item);
         }
+        this.scheduleRowsLoaded();
         return children;
+    }
+
+    /** VS Code 在 `getChildren()` resolve 之後才登記各列，因此延到下一個 macrotask。 */
+    private scheduleRowsLoaded(): void {
+        clearTimeout(this.rowsLoadedTimer);
+        this.rowsLoadedTimer = setTimeout(() => this.rowsLoaded.fire(), 0);
     }
 
     /** `TreeView.reveal()` 的必要條件;缺少時 VS Code 直接拋錯。 */
@@ -574,6 +587,8 @@ export class CLILauncherTreeProvider
         this.pathItems.clear();
         this.terminalItems.clear();
         this.syncingPaths.clear();
+        clearTimeout(this.rowsLoadedTimer);
+        this.rowsLoaded.dispose();
         this.changed.dispose();
     }
 
