@@ -323,8 +323,6 @@ describe("extension activation via PluginManager", () => {
             "superset.cliLauncherOpenNewWindow",
             "superset.cliLauncherCreateSubfolder",
             "superset.cliLauncherAddPath",
-            "superset.cliLauncherAddPathToFocus",
-            "superset.cliLauncherRemovePathFromFocus",
             "superset.cliLauncherScopeFocused",
             "superset.cliLauncherScopeAll",
             "superset.cliLauncherUnfoldAll",
@@ -347,6 +345,8 @@ describe("extension activation via PluginManager", () => {
             );
         }
         expect(cmds.has("superset.cliLauncherRunCodex")).toBe(false);
+        expect(cmds.has("superset.cliLauncherAddPathToFocus")).toBe(false);
+        expect(cmds.has("superset.cliLauncherRemovePathFromFocus")).toBe(false);
         expect(cmds.has("superset.cliLauncherRunGrok")).toBe(false);
         expect(cmds.has("superset.cliLauncherCommitStaged")).toBe(false);
         expect(cmds.has("superset.cliLauncherGenerateCommitMessage")).toBe(

@@ -59,9 +59,8 @@ let selectors: EntrySelector[] = [];
 let scanned: ScannedFolder[] = [];
 /** `superset.cliLauncher.hidden` 的 normalized literal / Regex rules。 */
 let hidden: HiddenRule[] = [];
-/** `superset.cliLauncher.focused` 的 normalized exact paths。 */
-let focused: string[] = [];
-/** 預設 workspace folders mock。 */
+/** Focused scope 回傳的目前 repo 與 submodule。 */
+let currentRepo: ScannedFolder[] = [];
 /** 預設 discovery 中具備自身 `.git` marker 的路徑。 */
 let repositoryPaths = new Set<string>();
 /** 路徑 → git 分支與行數增減;沒有列出的路徑代表不是 repository。 */
@@ -153,7 +152,10 @@ vi.mock("../src/cliLauncher/config", () => ({
     loadEntrySelectors: () => selectors,
     loadRoots: () => [`${HOME}/projects`],
     loadHiddenRules: () => hidden,
-    loadFocusedPaths: () => focused,
+}));
+
+vi.mock("../src/cliLauncher/currentRepo", () => ({
+    readCurrentRepoFolders: async () => currentRepo,
 }));
 
 vi.mock("../src/cliLauncher/scan", () => ({
@@ -229,14 +231,14 @@ beforeEach(() => {
     gitReads = 0;
     pulled = [];
     hidden = [];
-    focused = [];
+    currentRepo = [];
 });
 
 describe("CLILauncherTreeProvider", () => {
-    it("defaults to every path and the unsynced filter", () => {
+    it("defaults to the current repo and the all sync filter", () => {
         const provider = new CLILauncherTreeProvider();
-        expect(provider.getScope()).toBe("all");
-        expect(provider.getSyncFilter()).toBe("unsynced");
+        expect(provider.getScope()).toBe("focused");
+        expect(provider.getSyncFilter()).toBe("all");
         provider.dispose();
     });
 
@@ -272,8 +274,17 @@ describe("CLILauncherTreeProvider", () => {
         provider.dispose();
     });
 
-    it("shows only Focused paths while retaining an unfocused ancestor category", async () => {
-        focused = [`${HOME}/projects/platform/superset`];
+    it("shows the current repo and its submodules while Scope is focused", async () => {
+        const platform = `${HOME}/projects/platform`;
+        currentRepo = [
+            {
+                entry: entry(platform),
+                children: [
+                    entry(`${platform}/gateway`),
+                    entry(`${platform}/superset`),
+                ],
+            },
+        ];
         const provider = new CLILauncherTreeProvider(
             undefined,
             undefined,
@@ -283,22 +294,26 @@ describe("CLILauncherTreeProvider", () => {
 
         const items = await provider.getChildren();
         expect(items.map((item) => item.label)).toEqual(["platform"]);
-        expect(items[0].contextValue).toBe(
-            "superset.cliLauncher.folder"
-        );
+        expect(items[0].contextValue).toBe("superset.cliLauncher.folder");
 
         const children = await provider.getChildren(items[0]);
-        expect(children.map((item) => item.label)).toEqual(["superset"]);
-        expect(children[0].contextValue).toBe(
-            "superset.cliLauncher.folder.focused"
-        );
+        expect(children.map((item) => item.label)).toEqual([
+            "gateway",
+            "superset",
+        ]);
+        expect(children.map((item) => item.contextValue)).toEqual([
+            "superset.cliLauncher.folder",
+            "superset.cliLauncher.folder",
+        ]);
         provider.dispose();
     });
 
-    it("marks exact Focused rows without filtering while Focus-only mode is off", async () => {
-        focused = [
-            "/opt/tools/cli",
-            `${HOME}/projects/platform/superset`,
+    it("keeps the full catalog while Scope is all", async () => {
+        currentRepo = [
+            {
+                entry: entry(`${HOME}/projects/platform`),
+                children: [entry(`${HOME}/projects/platform/superset`)],
+            },
         ];
         const provider = allModeProvider();
 
@@ -308,12 +323,10 @@ describe("CLILauncherTreeProvider", () => {
             "platform",
             "ai",
         ]);
-        expect(items[0].contextValue).toBe(
-            "superset.cliLauncher.entry.focused"
-        );
+        expect(items[0].contextValue).toBe("superset.cliLauncher.entry");
         const platformChildren = await provider.getChildren(items[1]);
         expect(platformChildren.map((item) => item.contextValue)).toEqual([
-            "superset.cliLauncher.folder.focused",
+            "superset.cliLauncher.folder",
             "superset.cliLauncher.folder",
         ]);
         provider.dispose();
@@ -796,11 +809,23 @@ describe("CLILauncherTreeProvider", () => {
             `${HOME}/projects/platform/superset`,
             `${HOME}/projects/ai`,
         ]);
-        focused = [`${HOME}/projects/platform/superset`];
+        currentRepo = [
+            {
+                entry: entry(`${HOME}/projects/platform`),
+                children: [
+                    entry(`${HOME}/projects/platform/superset`),
+                    entry(`${HOME}/projects/platform/gateway`),
+                ],
+            },
+        ];
         provider.setScope("focused");
         expect(await copied()).toEqual([`${HOME}/projects/platform/superset`]);
         provider.setSyncFilter("all");
-        expect(await copied()).toEqual([`${HOME}/projects/platform/superset`]);
+        expect(await copied()).toEqual([
+            `${HOME}/projects/platform`,
+            `${HOME}/projects/platform/superset`,
+            `${HOME}/projects/platform/gateway`,
+        ]);
         provider.setScope("all");
         expect(await copied()).toHaveLength(6);
 

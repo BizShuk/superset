@@ -23,7 +23,7 @@ VSCode 擴充功能 (extension):在主側欄 (Primary Side Bar) 整合多個觀�
 | Explorer GitHub URL       | 檔案右鍵複製固定 `master` branch 的 GitHub URL              | 分享 repository 檔案連結的人         |
 | Source Control Stage All  | 內建 Source Control 的 repository 標題列按鈕，一次執行 `git add -A` | 想一鍵暫存所有變更的人               |
 | `Disk Usage` Status Bar   | 顯示第一個 workspace 所在 volume 的已使用比例與容量 tooltip | 想隨時掌握工作磁碟空間的人           |
-| `CLI` 面板                | 以 `Repo` 與 Focus list 選 repository、啟動 agent CLI，並在 `Change` View 管理變更與檢視 Diff | 常在多個專案間切換跑 agent CLI 的人 |
+| `CLI` 面板                | 以 `Repo` 選 repository、`Current Repo` 只看目前 workspace 與其 submodule、啟動 agent CLI，並在 `Change` View 管理變更與檢視 Diff | 常在多個專案間切換跑 agent CLI 的人 |
 
 ---
 
@@ -381,12 +381,10 @@ parent 是 repository 就誤收一般子資料夾。第一層 category 本身不
 需要一般資料夾作為 cwd 時，請透過 `superset.cliLauncher.entries` 的 literal path 或
 Regex 明確加入。
 
-標題列的 `Scope` 按鈕在 `All`（完整清單，預設）與 `Focused`（只看 Focus list）間切換。
+標題列的 `Scope` 按鈕在 `Current Repo`（目前 workspace 的 git repository 與其 submodule，預設）與 `All`（完整清單）間切換。
 資料夾預設展開，可用標題列的 `Fold All` / `Unfold All` 切換。
 
-面板預設只顯示`未同步`的 repository：領先或落後 upstream，或有未提交的改動。標題列的
-`Sync Filter` 按鈕在 `Unsynced` 與 `All` 間切換；已同步的 repository 與非 repository 路徑
-要切到 `All` 才會出現。
+面板預設顯示全部 repository。標題列的 `Sync Filter` 可切到 `Unsynced`，只留領先、落後 upstream，或有未提交改動的列。
 
 #### Change View
 
@@ -489,14 +487,12 @@ terminals。每列 description 顯示
    各開一個 window。
 9. 右鍵 → `Create Subfolder` 在所選 path 下建立一層子資料夾;多選時會在每個 path
    建立同名子資料夾。
-10. 右鍵 → `Add to Focus List` / `Remove from Focus List` 管理 Focused paths;多選時會
-   套用到整份選取。
-11. 右鍵 → `Remove from Panel` 把不想看到的列從面板拿掉;多選時會一次移除整份選取
+10. 右鍵 → `Remove from Panel` 把不想看到的列從面板拿掉;多選時會一次移除整份選取
    (見下一節)。
-12. 標題列按鈕:`Filter Paths`(開啟 VS Code native Find Control;CLI 面板取得焦點時
-   可按 `Cmd+F`)、`Scope`(切換 `All` / `Focused`)、
-   `Pin Path`(釘一個 root 以外的路徑到最上面)、`Copy All Paths`(把符合
-   目前 `Scope` 與 `Sync Filter` 的路徑逐行複製到剪貼簿)、`Refresh`(重新掃描)。
+11. 標題列按鈕:`Filter Paths`(開啟 VS Code native Find Control;CLI 面板取得焦點時
+   可按 `Cmd+F`)、`Scope`(切換 `All` / `Current Repo`)、
+   `Copy All Paths`(把符合目前 `Scope` 與 `Sync Filter` 的路徑逐行複製到剪貼簿)、
+   `Refresh`(重新掃描)。`Pin Path` 仍可從 Command Palette 呼叫,不在標題列。
 
 點擊 path row`不會`啟動 terminal —— 只做選取、展開並更新 `Change` View；點擊展開
 後的 terminal row 則會聚焦既有 terminal，不會另外 launch。
@@ -512,15 +508,15 @@ terminals。每列 description 顯示
 固定兩層 scan depth 與目前 native Find query 影響。這個動作不會修改
 `superset.cliLauncher.*` settings、不會自動 pin，也不會建立 terminal。
 
-#### Focus list
+#### Current Repo
 
-每個 Pinned Path、Dynamic Entry 與 Scanned Folder 都可由右鍵選單加入或移出 Focus
-list。標題列的 `Scope` 按鈕切到 `Focused` 會隱藏未 Focus 的 paths，再按一次回到 `All`。
+標題列的 `Scope` 切到 `Current Repo` 時，`Repo` 只列出目前 workspace folder 所屬的
+git toplevel，以及 `git submodule status --recursive` 回報的 submodule。開在
+submodule 裡時停在該 submodule，不會改列 superproject。同一個 toplevel 只出現一次。
+子列依名稱排序。`All` 仍是原本的兩層掃描。這個範圍跟著目前視窗，不寫入設定。
 
-Focus list 採 exact path 語意，不使用 Regex，也不改變 Git-only discovery。若 Focused
-Path 位於第二層，第一層 ancestor category 會保留為導覽入口；只 Focus 第一層本身不會
-自動包含其 children。Focus-only mode 會一致套用到 Tree、Command Palette 的 Quick Pick
-與 `Copy All Paths`，toggle 狀態與 Focus list 都跨 workspace 保留。
+`Copy All Paths` 在 `Current Repo` 下複製這棵樹裡符合 `Sync Filter` 的路徑。
+`Remove from Panel` 寫入的 hidden rule 同樣會讓 toplevel 或 submodule 從這個範圍消失。
 
 #### 從面板移除路徑
 
@@ -559,12 +555,11 @@ Superset 不另存 query，也不修改全域 `workbench.list.*` settings。
 | --- | --- | --- |
 | `superset.cliLauncher.roots` | `["~/projects"]` | 要掃描的根目錄；兩層內預設只顯示 Git repositories，設成 `[]` 即關閉掃描 |
 | `superset.cliLauncher.entries` | `[]` | 明確加入的 literal Pinned Paths 與從兩層 scan candidates 動態選取的 Regex rules，可包含 non-repository，排在預設結果之前 |
-| `superset.cliLauncher.focused` | `[]` | Focus list 的 exact paths；由 path context menu 加入或移除，不接受 Regex |
-| `superset.cliLauncher.focusedOnly` | `false` | 只投影 Focused paths 與必要的 ancestor category |
 | `superset.cliLauncher.hidden` | `[]` | literal paths 或 Regex rules;符合的掃描路徑連同其子路徑隱藏 |
 | `superset.cliLauncher.agentCommands` | `{}` | 覆寫兩顆 agent 按鈕 (`claude` / `agy`) 的命令,可含旗標 |
 
-六個設定都是 `application` scope,寫入 User settings,不隨 workspace 切換而變。
+四個設定都是 `application` scope,寫入 User settings,不隨 workspace 切換而變。
+`Current Repo` 不另存 path list。
 按鈕沒反應時,`Superset: Show Diagnostic Logs` 會列出解析到的項目與實際送進
 terminal 的字串。
 
@@ -662,9 +657,8 @@ code --install-extension superset-*.vsix
 | `CLI: Open Terminal at Path`                    | —                   | 只在選取路徑開 terminal,不執行命令                                      |
 | `CLI: Open in New Window`                       | `Cmd+N`(CLI 面板且已選 path) | 以獨立 VS Code window 開啟選取路徑                                      |
 | `CLI: Create Subfolder`                         | —                   | 在每個選取路徑建立同名 direct subfolder                                       |
-| `CLI: Pin Path` / `Unpin Path`                  | —                   | 釘選/取消釘選 root 以外的路徑                                                 |
-| `CLI: Add to Focus List` / `Remove from Focus List` | —               | 管理所選 exact paths 的 Focus 狀態                                            |
-| `CLI: Scope: All Paths` / `Scope: Focused Paths` | —                  | 在 Focus projection 與完整 catalog 間切換                                    |
+| `CLI: Pin Path` / `Unpin Path`                  | —                   | Command Palette 釘選/取消釘選 root 以外的路徑;Repo 標題列沒有這顆按鈕       |
+| `CLI: Scope: All Paths` / `Scope: Current Repo` | —                  | 在完整 catalog 與目前 workspace repo（含子 module）間切換                    |
 | `CLI: Copy All Paths`                           | —                   | 逐行複製符合目前 `Scope` 與 `Sync Filter` 的路徑到剪貼簿                     |
 | `CLI: Filter Paths`                             | `Cmd+F`(CLI 面板)   | 開啟 VS Code native Find Control；預設 `Filter` + `Fuzzy Match`               |
 

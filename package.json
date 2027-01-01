@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.121.0",
+    "version": "0.124.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -170,15 +170,6 @@
                             ]
                         },
                         "markdownDescription": "排在預設 Git repository 結果之前的 explicit paths,也可明確加入 non-repository。literal 字串簡寫等同 `{ \"path\": \"...\" }`;`{ \"regex\": \"...\", \"flags\": \"i\" }` 會從 `#superset.cliLauncher.roots#` 的兩層 scan candidates 動態選取。Regex 比對 absolute 與 `~/...` path,`hidden` 可排除 Dynamic Entry;格式錯誤的項目直接忽略。"
-                    },
-                    "superset.cliLauncher.focused": {
-                        "type": "array",
-                        "scope": "application",
-                        "default": [],
-                        "items": {
-                            "type": "string"
-                        },
-                        "markdownDescription": "Focus list 的 exact paths。可由 `Repo` context menu 加入或移除;不支援 Regex,也不改變 Git-only discovery。"
                     },
                     "superset.cliLauncher.hidden": {
                         "type": "array",
@@ -586,26 +577,14 @@
                 "icon": "$(add)"
             },
             {
-                "command": "superset.cliLauncherAddPathToFocus",
-                "title": "Add to Focus List",
-                "category": "CLI",
-                "icon": "$(star-empty)"
-            },
-            {
-                "command": "superset.cliLauncherRemovePathFromFocus",
-                "title": "Remove from Focus List",
-                "category": "CLI",
-                "icon": "$(star-full)"
-            },
-            {
                 "command": "superset.cliLauncherScopeFocused",
-                "title": "Scope: Focused Paths (Switch to All)",
+                "title": "Scope: Current Repo (Switch to All)",
                 "category": "CLI",
-                "icon": "$(star-full)"
+                "icon": "$(repo)"
             },
             {
                 "command": "superset.cliLauncherScopeAll",
-                "title": "Scope: All Paths (Switch to Focused)",
+                "title": "Scope: All Paths (Switch to Current Repo)",
                 "category": "CLI",
                 "icon": "$(list-tree)"
             },
@@ -912,7 +891,7 @@
             {
                 "view": "superset.cliLauncher.paths",
                 "when": "superset.cliLauncher.syncFilter == 'all'",
-                "contents": "找不到可列出的 Git repository。可用上方 Scope 按鈕切換 `All` 與 `Focused`。非 repository 請用 `superset.cliLauncher.entries` 明確加入。\n[釘選路徑](command:superset.cliLauncherAddPath)"
+                "contents": "找不到可列出的 Git repository。可用上方 Scope 按鈕切換 `All` 與 `Current Repo`。非 repository 請用 `superset.cliLauncher.entries` 明確加入。"
             },
             {
                 "view": "superset.npmScripts",
@@ -1025,11 +1004,6 @@
                     "command": "superset.cliLauncherSyncFilterUnsynced",
                     "when": "view == superset.cliLauncher.paths && superset.cliLauncher.syncFilter != 'all'",
                     "group": "navigation@3"
-                },
-                {
-                    "command": "superset.cliLauncherAddPath",
-                    "when": "view == superset.cliLauncher.paths",
-                    "group": "navigation@4"
                 },
                 {
                     "command": "superset.cliLauncherCopyAllPaths",
@@ -1210,47 +1184,37 @@
                 },
                 {
                     "command": "superset.cliLauncherOpenNewWindow",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
+                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder)",
                     "group": "inline@1"
                 },
                 {
                     "command": "superset.cliLauncherRunAgy",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
+                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder)",
                     "group": "inline@2"
                 },
                 {
                     "command": "superset.cliLauncherGitSync",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
+                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder)",
                     "group": "inline@3"
                 },
                 {
                     "command": "superset.cliLauncherOpen",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
+                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder)",
                     "group": "1_run@1"
                 },
                 {
                     "command": "superset.cliLauncherOpenNewWindow",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
+                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder)",
                     "group": "1_run@2"
                 },
                 {
                     "command": "superset.cliLauncherCreateSubfolder",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
+                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder)",
                     "group": "2_modify@1"
                 },
                 {
-                    "command": "superset.cliLauncherAddPathToFocus",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder)",
-                    "group": "2_modify@2"
-                },
-                {
-                    "command": "superset.cliLauncherRemovePathFromFocus",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
-                    "group": "2_modify@2"
-                },
-                {
                     "command": "superset.cliLauncherRemovePath",
-                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder || viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused)",
+                    "when": "view == superset.cliLauncher.paths && (viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder)",
                     "group": "2_modify@3"
                 },
                 {

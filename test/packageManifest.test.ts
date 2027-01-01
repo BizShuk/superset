@@ -272,18 +272,16 @@ describe("CLI Launcher manifest contributions", () => {
             "Create Subfolder"
         );
         expect(titles.get("superset.cliLauncherAddPath")).toBe("Pin Path");
-        expect(titles.get("superset.cliLauncherAddPathToFocus")).toBe(
-            "Add to Focus List"
-        );
-        expect(titles.get("superset.cliLauncherRemovePathFromFocus")).toBe(
-            "Remove from Focus List"
+        expect(titles.has("superset.cliLauncherAddPathToFocus")).toBe(false);
+        expect(titles.has("superset.cliLauncherRemovePathFromFocus")).toBe(
+            false
         );
         expect(titles.has("superset.cliLauncherScopeCurrent")).toBe(false);
         expect(titles.get("superset.cliLauncherScopeFocused")).toBe(
-            "Scope: Focused Paths (Switch to All)"
+            "Scope: Current Repo (Switch to All)"
         );
         expect(titles.get("superset.cliLauncherScopeAll")).toBe(
-            "Scope: All Paths (Switch to Focused)"
+            "Scope: All Paths (Switch to Current Repo)"
         );
         expect(titles.get("superset.cliLauncherUnfoldAll")).toBe("Unfold All");
         expect(titles.get("superset.cliLauncherFoldAll")).toBe("Fold All");
@@ -330,6 +328,9 @@ describe("CLI Launcher manifest contributions", () => {
         );
         expect(
             titleMenu.find((m) => m.command === "superset.cliLauncherFilter")
+        ).toBeUndefined();
+        expect(
+            titleMenu.find((m) => m.command === "superset.cliLauncherAddPath")
         ).toBeUndefined();
         expect(
             titleMenu.find(
@@ -529,11 +530,8 @@ describe("CLI Launcher manifest contributions", () => {
     });
 
     it("shows the agent and git sync buttons inline on every row kind", () => {
-        const unfocusedRowKinds =
+        const rowKinds =
             "viewItem == superset.cliLauncher.entry || viewItem == superset.cliLauncher.folder";
-        const focusedRowKinds =
-            "viewItem == superset.cliLauncher.entry.focused || viewItem == superset.cliLauncher.folder.focused";
-        const rowKinds = `${unfocusedRowKinds} || ${focusedRowKinds}`;
         const inline = manifest.contributes.menus["view/item/context"].filter(
             (m) =>
                 m.group?.startsWith("inline@") &&
@@ -569,29 +567,13 @@ describe("CLI Launcher manifest contributions", () => {
             group: "2_modify@1",
         });
 
-        const addFocus = manifest.contributes.menus[
-            "view/item/context"
-        ].find(
-            (item) =>
-                item.command === "superset.cliLauncherAddPathToFocus"
-        );
-        expect(addFocus).toEqual({
-            command: "superset.cliLauncherAddPathToFocus",
-            when: `view == ${VIEW_ID} && (${unfocusedRowKinds})`,
-            group: "2_modify@2",
-        });
-
-        const removeFocus = manifest.contributes.menus[
-            "view/item/context"
-        ].find(
-            (item) =>
-                item.command === "superset.cliLauncherRemovePathFromFocus"
-        );
-        expect(removeFocus).toEqual({
-            command: "superset.cliLauncherRemovePathFromFocus",
-            when: `view == ${VIEW_ID} && (${focusedRowKinds})`,
-            group: "2_modify@2",
-        });
+        expect(
+            manifest.contributes.menus["view/item/context"].some(
+                (item) =>
+                    item.command === "superset.cliLauncherAddPathToFocus" ||
+                    item.command === "superset.cliLauncherRemovePathFromFocus"
+            )
+        ).toBe(false);
 
         const openNewWindow = manifest.contributes.menus[
             "view/item/context"
@@ -614,7 +596,7 @@ describe("CLI Launcher manifest contributions", () => {
         expect(restore?.when).toBe(`view == ${VIEW_ID}`);
     });
 
-    it("declares the five application-scoped settings", () => {
+    it("declares the four application-scoped settings", () => {
         const configuration = manifest.contributes
             .configuration as ManifestConfigBlock[];
         const block = configuration.find(
@@ -624,7 +606,6 @@ describe("CLI Launcher manifest contributions", () => {
         expect(Object.keys(block!.properties).sort()).toEqual([
             "superset.cliLauncher.agentCommands",
             "superset.cliLauncher.entries",
-            "superset.cliLauncher.focused",
             "superset.cliLauncher.hidden",
             "superset.cliLauncher.roots",
         ]);
@@ -647,12 +628,6 @@ describe("CLI Launcher manifest contributions", () => {
             items?: { oneOf?: Array<{ required?: string[] }> };
             markdownDescription?: string;
         };
-        const focused = block!.properties["superset.cliLauncher.focused"] as {
-            type?: string;
-            default?: unknown;
-            items?: { type?: string };
-            markdownDescription?: string;
-        };
         expect(entries.items?.oneOf).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ required: ["path"] }),
@@ -668,15 +643,7 @@ describe("CLI Launcher manifest contributions", () => {
         expect(entries.markdownDescription).toContain("non-repository");
         expect(roots.markdownDescription).toContain("Git repositories");
         expect(hidden.markdownDescription).toContain("Regex");
-        expect(focused).toEqual(
-            expect.objectContaining({
-                type: "array",
-                scope: "application",
-                default: [],
-                items: { type: "string" },
-            })
-        );
-        expect(focused.markdownDescription).toContain("exact paths");
+        expect(block!.properties["superset.cliLauncher.focused"]).toBeUndefined();
     });
 });
 

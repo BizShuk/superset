@@ -28,14 +28,13 @@
 import * as os from "node:os";
 import * as vscode from "vscode";
 import { buildCLILauncherCatalog } from "./catalog";
+import { readCurrentRepoFolders } from "./currentRepo";
 import {
     loadEntrySelectors,
-    loadFocusedPaths,
     loadHiddenRules,
     loadRoots,
 } from "./config";
 import { isDescendantPath, type CLIEntry } from "./entries";
-import { projectFocusedPaths } from "./focus";
 import {
     pullGitFolders,
     formatGitFolderStatus,
@@ -55,13 +54,6 @@ export const ENTRY_CONTEXT_VALUE = "superset.cliLauncher.entry";
 
 /** Scan-derived 資料夾；包含 Git repository 與必要的 category container。 */
 export const FOLDER_CONTEXT_VALUE = "superset.cliLauncher.folder";
-
-/** exact Focused row 的 context suffix，供 Add/Remove Focus menu 互斥顯示。 */
-export const FOCUSED_CONTEXT_SUFFIX = ".focused";
-
-function pathContextValue(base: string, focused: boolean): string {
-    return focused ? `${base}${FOCUSED_CONTEXT_SUFFIX}` : base;
-}
 
 /** CLI Launcher 建立的 terminal child row，不提供 path 的 inline agent buttons。 */
 export const TERMINAL_CONTEXT_VALUE = "superset.cliLauncher.terminal";
@@ -231,14 +223,20 @@ export const AUTO_REFRESH_INTERVAL_MS = 300_000;
 /** 檔案存檔或 git 狀態變更時的 debounce 視窗,避免連續事件打爆 git。 */
 export const REFRESH_DEBOUNCE_MS = 250;
 
-/** 預設只顯示未同步的 repository,一打開就看到需要處理的項目。 */
-export const DEFAULT_SYNC_FILTER: SyncFilterMode = "unsynced";
+/** 預設顯示全部 repository,含已同步的列。 */
+export const DEFAULT_SYNC_FILTER: SyncFilterMode = "all";
 
-/** 路徑範圍模式:`all` (完整 catalog) / `focused` (只看 Focus list)。 */
+/** 路徑範圍模式:`all` (完整 catalog) / `focused` (目前 workspace repo 與 submodule)。 */
 export type ScopeMode = "all" | "focused";
 
+function workspaceFolderPaths(): string[] {
+    return (vscode.workspace.workspaceFolders ?? []).map(
+        (folder) => folder.uri.fsPath
+    );
+}
+
 /** 預設顯示完整 catalog。 */
-export const DEFAULT_SCOPE_MODE: ScopeMode = "all";
+export const DEFAULT_SCOPE_MODE: ScopeMode = "focused";
 
 export class CLILauncherTreeProvider
     implements vscode.TreeDataProvider<CLILauncherTreeItem>, vscode.Disposable
@@ -261,7 +259,6 @@ export class CLILauncherTreeProvider
     >();
     /** 最近一次交給 VS Code 的 top level 列。 */
     private rootItems: readonly CLIEntryTreeItem[] = [];
-    private focusedPaths = new Set<string>();
     /** 最近一次批次讀到的兩層 git 狀態;第二層列直接取用,不再各自查詢。 */
     private gitStatus: Map<string, GitFolderStatus> = new Map();
 
@@ -281,7 +278,7 @@ export class CLILauncherTreeProvider
     private readonly pendingGitPaths = new Set<string>();
     /** 是否已有一輪 pull 在跑;連按 `Refresh` 不該疊出併發連線。 */
     private pulling = false;
-    /** 同步狀態篩選模式;預設只顯示未同步。 */
+    /** 同步狀態篩選模式;預設 `all`。 */
     private syncFilter: SyncFilterMode;
     /** 路徑範圍篩選模式;預設顯示完整 catalog。 */
     private scope: ScopeMode;
@@ -613,10 +610,7 @@ export class CLILauncherTreeProvider
             return this.registerPathItem(
                 new CLIEntryTreeItem(child, {
                     id: `${parent.id}/${child.path}`,
-                    contextValue: pathContextValue(
-                        FOLDER_CONTEXT_VALUE,
-                        this.focusedPaths.has(child.path)
-                    ),
+                    contextValue: FOLDER_CONTEXT_VALUE,
                     git: this.gitStatus.get(child.path),
                     terminalCount: counts.own,
                     totalTerminalCount: counts.total,
@@ -631,39 +625,33 @@ export class CLILauncherTreeProvider
      * 只為了導覽而保留的第一層 (自己不符合、底下有符合的) 不算在內。
      */
     async listFilteredEntries(): Promise<CLIEntry[]> {
-        const { entries, folders, focusedPaths, status } =
-            await this.loadProjection();
-        const focused = new Set(focusedPaths);
+        const { entries, folders, status } = await this.loadProjection();
         return [
             ...entries.map(({ entry }) => entry),
             ...folders.flatMap((folder) => [folder.entry, ...folder.children]),
-        ].filter(
-            ({ path }) =>
-                (this.scope === "all" || focused.has(path)) &&
-                matchesSyncFilter(status.get(path), this.syncFilter)
+        ].filter(({ path }) =>
+            matchesSyncFilter(status.get(path), this.syncFilter)
         );
     }
 
-    /** 掃描、套用 Scope 並讀取 git 狀態;Tree View 與複製共用同一份 projection。 */
+    /**
+     * `all` 走兩層 catalog。`focused` 改列目前 workspace 的 git toplevel 與
+     * submodule,不套用 Focus list。Tree View 與複製共用這份 projection。
+     */
     private async loadProjection() {
-        const focusedPaths = loadFocusedPaths();
         const home = os.homedir();
-        const catalog = buildCLILauncherCatalog(
-            loadEntrySelectors(),
-            await scanRoots(loadRoots(), home),
-            loadHiddenRules(),
-            home
-        );
-        const defaultFolders = await filterRepositoryFolders(
-            catalog.folders
-        );
-        const projection = projectFocusedPaths(
-            catalog.entries,
-            defaultFolders,
-            focusedPaths,
+        const catalog =
             this.scope === "focused"
-        );
-        const { entries, folders } = projection;
+                ? {
+                      entries: [],
+                      folders: await readCurrentRepoFolders(
+                          workspaceFolderPaths(),
+                          loadHiddenRules(),
+                          home
+                      ),
+                  }
+                : await this.loadCatalog(home);
+        const { entries, folders } = catalog;
 
         // 一次把這一層要顯示的路徑全部問完,再分配給各列;逐列 await 會把數十次
         // git 呼叫串成序列,面板要等最後一個才畫得出來。資料夾預設展開,所以一併查詢
@@ -676,14 +664,25 @@ export class CLILauncherTreeProvider
             ),
         ];
         const status = await readGitFolderStatusMap(pathsToQuery);
-        return { entries, folders, focusedPaths, status };
+        return { entries, folders, status };
+    }
+
+    private async loadCatalog(home: string) {
+        const catalog = buildCLILauncherCatalog(
+            loadEntrySelectors(),
+            await scanRoots(loadRoots(), home),
+            loadHiddenRules(),
+            home
+        );
+        return {
+            entries: catalog.entries,
+            folders: await filterRepositoryFolders(catalog.folders),
+        };
     }
 
     private async topLevelItems(): Promise<CLIEntryTreeItem[]> {
         this.pathItems.clear();
-        const { entries, folders, focusedPaths, status } =
-            await this.loadProjection();
-        this.focusedPaths = new Set(focusedPaths);
+        const { entries, folders, status } = await this.loadProjection();
         this.gitStatus = status;
 
         const visibleEntries =
@@ -702,10 +701,7 @@ export class CLILauncherTreeProvider
             return this.registerPathItem(
                 new CLIEntryTreeItem(entry, {
                     id: `${source}:${entry.path}`,
-                    contextValue: pathContextValue(
-                        baseContextValue,
-                        this.focusedPaths.has(entry.path)
-                    ),
+                    contextValue: baseContextValue,
                     git: status.get(entry.path),
                     terminalCount: counts.own,
                     totalTerminalCount: counts.total,
@@ -734,10 +730,7 @@ export class CLILauncherTreeProvider
                 this.registerPathItem(
                     new CLIEntryTreeItem(folder.entry, {
                         id: `scan:${folder.entry.path}`,
-                        contextValue: pathContextValue(
-                            FOLDER_CONTEXT_VALUE,
-                            this.focusedPaths.has(folder.entry.path)
-                        ),
+                        contextValue: FOLDER_CONTEXT_VALUE,
                         children,
                         git: status.get(folder.entry.path),
                         terminalCount: counts.own,

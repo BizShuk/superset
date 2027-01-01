@@ -10,7 +10,6 @@ import type { PluginContext } from "../plugin";
 import { registerViewVisibility } from "../plugin/viewVisibility";
 import { AGENT_IDS, type AgentId } from "./command";
 import {
-    addFocusedPath,
     addEntry,
     CONFIG_SECTION,
     hidePath,
@@ -19,7 +18,6 @@ import {
     loadEntries,
     loadHiddenRules,
     loadRoots,
-    removeFocusedPath,
     removeEntry,
     unhideRule,
 } from "./config";
@@ -293,30 +291,6 @@ export function register(ctx: PluginContext): void {
                 await addPathInteractively();
             }
         ),
-        vscode.commands.registerCommand(
-            "superset.cliLauncherAddPathToFocus",
-            async (target: unknown, targets?: unknown[]) => {
-                await runCommand(
-                    "superset.cliLauncherAddPathToFocus",
-                    { target, targets, view },
-                    async (entries) => {
-                        await updateFocusList(entries, true);
-                    }
-                );
-            }
-        ),
-        vscode.commands.registerCommand(
-            "superset.cliLauncherRemovePathFromFocus",
-            async (target: unknown, targets?: unknown[]) => {
-                await runCommand(
-                    "superset.cliLauncherRemovePathFromFocus",
-                    { target, targets, view },
-                    async (entries) => {
-                        await updateFocusList(entries, false);
-                    }
-                );
-            }
-        ),
         ...(["all", "focused"] as const).map((mode) => {
             const { id, next } = SCOPE_COMMANDS[mode];
             return vscode.commands.registerCommand(id, async () => {
@@ -474,8 +448,6 @@ export function register(ctx: PluginContext): void {
             "superset.cliLauncherDiscardChanges",
             "superset.cliLauncherCopyAllPaths",
             "superset.cliLauncherAddPath",
-            "superset.cliLauncherAddPathToFocus",
-            "superset.cliLauncherRemovePathFromFocus",
             ...Object.values(SCOPE_COMMANDS).map(({ id }) => id),
             "superset.cliLauncherUnfoldAll",
             "superset.cliLauncherFoldAll",
@@ -649,34 +621,6 @@ async function listAllEntries(): Promise<CLIEntry[]> {
     }
 
     return entries;
-}
-
-async function updateFocusList(
-    entries: readonly CLIEntry[],
-    focused: boolean
-): Promise<void> {
-    let changed = 0;
-    for (const entry of entries) {
-        const updated = focused
-            ? await addFocusedPath(entry.path)
-            : await removeFocusedPath(entry.path);
-        changed += updated ? 1 : 0;
-        log(
-            `${
-                focused
-                    ? "superset.cliLauncherAddPathToFocus"
-                    : "superset.cliLauncherRemovePathFromFocus"
-            }: ${entry.path} — ${updated ? "ok" : "no change"}`
-        );
-    }
-
-    if (changed === 0) {
-        await vscode.window.showInformationMessage(
-            focused
-                ? "CLI: 所選路徑已在 Focus list。"
-                : "CLI: 所選路徑已不在 Focus list。"
-        );
-    }
 }
 
 async function copyAllPathsToClipboard(
