@@ -11,6 +11,8 @@ export interface TodoPanelHtmlOptions {
     readonly scriptUris?: readonly string[];
     /** Identifies the shown file so fold/scroll state never leaks across files. */
     readonly file: string;
+    /** Optional relative/human-readable path shown in a dim header inside the panel. */
+    readonly displayPath?: string;
     /** Filter state, owned by the host because its buttons are in the View Title. */
     readonly filters: TodoPanelFilters;
     /** Return keyboard focus to the webview body on load (e.g. after Quick Pick). */
@@ -1151,6 +1153,18 @@ document.addEventListener("keydown", (event) => {
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", " ", "j", "k", "h", "l", "p", "P", "s", "S", "d", "D", "t", "T", "r", "R", "c", "C"].includes(key)) {
         return;
     }
+    if (event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        if (key === "ArrowLeft" || key === "ArrowRight") {
+            const bodyFile = document.body.dataset.file || "";
+            if (!/(?:^|[\\/])README\.todo$/.test(bodyFile)) return;
+            event.preventDefault();
+            api.postMessage({
+                type: "navigateTodoFile",
+                delta: key === "ArrowLeft" ? -1 : 1,
+            });
+            return;
+        }
+    }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const list = navItems();
     if (list.length === 0) return;
@@ -1605,9 +1619,13 @@ export function buildTodoPanelHtml(options: TodoPanelHtmlOptions): string {
         styleUris,
         scriptUris = [],
         file,
+        displayPath,
         filters,
         refocus,
     } = options;
+    const pathBar = displayPath
+        ? `<div class="todo-file-path" title="${escapeAttribute(displayPath)}">${escapeAttribute(displayPath)}</div>\n`
+        : "";
     const styles = styleUris
         .map((uri) => `<link rel="stylesheet" href="${escapeAttribute(uri)}">`)
         .join("\n");
@@ -1622,7 +1640,7 @@ export function buildTodoPanelHtml(options: TodoPanelHtmlOptions): string {
 ${styles}
 </head>
 <body class="todo-panel" tabindex="-1" data-file="${escapeAttribute(file)}" data-filters="${escapeAttribute(JSON.stringify(filters))}"${refocus ? ' data-refocus="true"' : ""}>
-${body}
+${pathBar}${body}
 ${scripts}
 <script nonce="${nonce}">${PANEL_SCRIPT}</script>
 </body>

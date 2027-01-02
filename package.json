@@ -2,7 +2,7 @@
     "name": "superset",
     "displayName": "Superset",
     "description": "即時儀表板:偵測 VSCode 終端機事件(開關、切換、命令執行、輸出),彙整成結構化檢視;並提供 Markdown `tree` 區塊語法高亮與預覽渲染。",
-    "version": "0.124.1",
+    "version": "0.125.0",
     "scripts": {
         "dev": "tsc --watch",
         "test": "vitest run",
@@ -509,6 +509,18 @@
                 "icon": "$(list-selection)"
             },
             {
+                "command": "superset.todoPreviewPrev",
+                "title": "Superset: Previous README.todo",
+                "shortTitle": "Previous",
+                "icon": "$(chevron-left)"
+            },
+            {
+                "command": "superset.todoPreviewNext",
+                "title": "Superset: Next README.todo",
+                "shortTitle": "Next",
+                "icon": "$(chevron-right)"
+            },
+            {
                 "command": "superset.todoPreviewFind",
                 "title": "Superset: Find in Markdown Preview",
                 "shortTitle": "Find",
@@ -981,9 +993,19 @@
                     "group": "navigation@5"
                 },
                 {
+                    "command": "superset.todoPreviewPrev",
+                    "when": "view == superset.todoPreview && superset.todoPreview.hasMultiple",
+                    "group": "navigation@6"
+                },
+                {
+                    "command": "superset.todoPreviewNext",
+                    "when": "view == superset.todoPreview && superset.todoPreview.hasMultiple",
+                    "group": "navigation@7"
+                },
+                {
                     "command": "superset.todoPreviewSelect",
                     "when": "view == superset.todoPreview",
-                    "group": "navigation@6"
+                    "group": "navigation@8"
                 },
                 {
                     "command": "superset.cliLauncherScopeFocused",
@@ -1511,6 +1533,18 @@
                 "key": "ctrl+f",
                 "mac": "cmd+f",
                 "when": "focusedView == superset.todoPreview || activeCustomEditorId == superset.todoPreviewEditor"
+            },
+            {
+                "command": "superset.todoPreviewPrev",
+                "key": "alt+left",
+                "mac": "alt+left",
+                "when": "focusedView == superset.todoPreview && superset.todoPreview.hasMultiple"
+            },
+            {
+                "command": "superset.todoPreviewNext",
+                "key": "alt+right",
+                "mac": "alt+right",
+                "when": "focusedView == superset.todoPreview && superset.todoPreview.hasMultiple"
             }
         ],
         "customEditors": [

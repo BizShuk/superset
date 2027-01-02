@@ -25,6 +25,8 @@ export const TODO_PREVIEW_VIEW_ID = "superset.todoPreview";
 export const TODO_PREVIEW_BADGE_VIEW_ID = "superset.todoPreviewBadge";
 export const TODO_PREVIEW_TITLE = "Markdown Preview";
 export const TODO_PREVIEW_SELECT_COMMAND = "superset.todoPreviewSelect";
+export const TODO_PREVIEW_PREV_COMMAND = "superset.todoPreviewPrev";
+export const TODO_PREVIEW_NEXT_COMMAND = "superset.todoPreviewNext";
 export const TODO_PREVIEW_TOGGLE_COMMAND = "superset.todoPreviewToggle";
 export const TODO_PREVIEW_FIND_COMMAND = "superset.todoPreviewFind";
 export const TODO_PREVIEW_ARCHIVE_DONE_COMMAND = "superset.todoPreviewArchiveDone";
@@ -80,6 +82,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
     private pendingFocusFirstH1 = false;
     private pendingOpenFind = false;
     private pendingRefocus = false;
+    private hasMultiple = false;
     private filters: TodoPanelFilters = {
         hideDone: true,
         foldAll: false,
@@ -108,6 +111,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 this.pendingRefocus = true;
             },
             selectFile: () => this.selectFile(),
+            navigateFile: (delta) => this.navigateFile(delta),
         });
     }
 
@@ -133,6 +137,12 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 void (this.view?.visible ? this.refresh() : this.refreshBadge());
             }, REFRESH_DELAY_MS);
         };
+        const scheduleListChange = () => {
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => {
+                void (this.view?.visible ? this.refresh() : this.refreshBadge());
+            }, REFRESH_DELAY_MS);
+        };
         const watcher = vscode.workspace.createFileSystemWatcher(
             new vscode.RelativePattern(
                 this.ctx.workspaceFolder,
@@ -142,8 +152,8 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         this.watchers = [
             watcher,
             watcher.onDidChange(schedule),
-            watcher.onDidCreate(schedule),
-            watcher.onDidDelete(schedule),
+            watcher.onDidCreate(scheduleListChange),
+            watcher.onDidDelete(scheduleListChange),
             vscode.workspace.onDidChangeTextDocument((event) => {
                 if (path.basename(event.document.uri.path) === TODO_FILE_NAME) {
                     schedule(event.document.uri);
@@ -182,6 +192,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
 
     public async selectFile(): Promise<void> {
         const files = await findTodoFiles(this.ctx.workspaceFolder);
+        this.setHasMultiple(files.length > 1);
         const pick = await vscode.window.showQuickPick(
             files.map((file) => ({ label: this.relative(file), file })),
             { placeHolder: "Select a README.todo to preview" }
@@ -190,6 +201,23 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             this.file = pick.file;
             await this.refresh();
         }
+    }
+
+    public async navigateFile(delta: -1 | 1): Promise<void> {
+        const files = await findTodoFiles(this.ctx.workspaceFolder);
+        this.setHasMultiple(files.length > 1);
+        if (files.length <= 1) {
+            return;
+        }
+        const currentIndex = this.file ? files.indexOf(this.file) : -1;
+        const nextIndex =
+            currentIndex < 0
+                ? delta > 0
+                    ? 0
+                    : files.length - 1
+                : (currentIndex + delta + files.length) % files.length;
+        this.file = files[nextIndex];
+        await this.refresh();
     }
 
     /** Hiding closes the Secondary Side Bar: VS Code cannot hide one view. */
@@ -318,6 +346,15 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         void this.refresh();
     }
 
+    private setHasMultiple(value: boolean): void {
+        this.hasMultiple = value;
+        void vscode.commands.executeCommand(
+            "setContext",
+            "superset.todoPreview.hasMultiple",
+            this.hasMultiple
+        );
+    }
+
     private setBadge(unfinished: number): void {
         if (!this.badgeView) {
             return;
@@ -342,7 +379,10 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         const generation = ++this.badgeGeneration;
         let file: string | undefined;
         let unfinished = 0;
+        let multiple = false;
         try {
+            const files = await findTodoFiles(this.ctx.workspaceFolder);
+            multiple = files.length > 1;
             file = await this.resolveTargetFile();
             if (file) {
                 const markdown = await readTodo(file);
@@ -356,6 +396,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
             return;
         }
         this.file = file;
+        this.setHasMultiple(multiple);
         this.setBadge(unfinished);
     }
 
@@ -364,13 +405,17 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
         this.badgeGeneration++;
         let body = EMPTY_TODO_BODY;
         let file: string | undefined;
+        let multiple = false;
         try {
+            const files = await findTodoFiles(this.ctx.workspaceFolder);
+            multiple = files.length > 1;
             file = await this.resolveTargetFile();
             if (file) {
                 const markdown = await readTodo(file);
                 const unfinished = countUnfinishedTasks(markdown);
                 if (!this.disposed && generation === this.generation) {
                     this.file = file;
+                    this.setHasMultiple(multiple);
                     this.setBadge(unfinished);
                 }
                 // Runs the contributed markdown-it plugins, so the output
@@ -381,6 +426,7 @@ export class TodoPreviewPanel implements vscode.WebviewViewProvider {
                 );
             } else if (!this.disposed && generation === this.generation) {
                 this.file = undefined;
+                this.setHasMultiple(multiple);
                 this.setBadge(0);
             }
         } catch (err) {
@@ -454,6 +500,16 @@ export function registerTodoPreviewPanel(ctx: PluginContext): void {
     ctx.registerDisposable(
         vscode.commands.registerCommand(TODO_PREVIEW_SELECT_COMMAND, () =>
             panel.selectFile()
+        )
+    );
+    ctx.registerDisposable(
+        vscode.commands.registerCommand(TODO_PREVIEW_PREV_COMMAND, () =>
+            panel.navigateFile(-1)
+        )
+    );
+    ctx.registerDisposable(
+        vscode.commands.registerCommand(TODO_PREVIEW_NEXT_COMMAND, () =>
+            panel.navigateFile(1)
         )
     );
     ctx.registerDisposable(

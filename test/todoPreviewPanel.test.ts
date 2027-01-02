@@ -1792,7 +1792,7 @@ describe("TODO Preview manifest", () => {
         ]);
     });
 
-    it("puts filter and fold toggles in the view title", () => {
+    it("puts filter, fold, and prev/next navigation toggles in the view title", () => {
         const items = contributes.menus["view/title"].filter(
             (m: { when: string }) =>
                 m.when.startsWith("view == superset.todoPreview ")
@@ -1806,6 +1806,8 @@ describe("TODO Preview manifest", () => {
             "superset.todoPreviewThemeDefault",
             "superset.todoPreviewNoWrap",
             "superset.todoPreviewWrap",
+            "superset.todoPreviewPrev",
+            "superset.todoPreviewNext",
         ]);
     });
 
@@ -1869,5 +1871,111 @@ describe("TODO Preview manifest", () => {
                 mac: "ctrl+shift+t",
             },
         ]);
+    });
+
+    it("binds Alt+Left and Alt+Right to previous/next README.todo when multiple exist", () => {
+        expect(contributes.keybindings).toContainEqual({
+            command: "superset.todoPreviewPrev",
+            key: "alt+left",
+            mac: "alt+left",
+            when: "focusedView == superset.todoPreview && superset.todoPreview.hasMultiple",
+        });
+        expect(contributes.keybindings).toContainEqual({
+            command: "superset.todoPreviewNext",
+            key: "alt+right",
+            mac: "alt+right",
+            when: "focusedView == superset.todoPreview && superset.todoPreview.hasMultiple",
+        });
+    });
+
+    it("handles Alt+ArrowLeft / Alt+ArrowRight navigation inside the webview only for README.todo", () => {
+        const source = readFileSync(
+            path.join(process.cwd(), "src/todoPreview/panelHtml.ts"),
+            "utf8"
+        );
+        expect(source).toContain('if (!/(?:^|[\\\\/])README\\.todo$/.test(bodyFile)) return;');
+        expect(source).toContain('type: "navigateTodoFile"');
+        expect(source).toContain('delta: key === "ArrowLeft" ? -1 : 1');
+    });
+});
+
+describe("TodoPreviewPanel file navigation", () => {
+    let root: string;
+    let view: ReturnType<typeof fakeView>;
+    let panel: InstanceType<typeof TodoPreviewPanel>;
+
+    beforeEach(async () => {
+        vi.clearAllMocks();
+        textDocuments.length = 0;
+        root = await mkdtemp(path.join(tmpdir(), "todo-panel-nav-"));
+        await mkdir(path.join(root, "a"));
+        await mkdir(path.join(root, "b"));
+        await writeFile(path.join(root, "README.todo"), "ROOT");
+        await writeFile(path.join(root, "a", "README.todo"), "ALPHA");
+        await writeFile(path.join(root, "b", "README.todo"), "BETA");
+        view = fakeView();
+        panel = new TodoPreviewPanel({
+            workspaceFolder: root,
+            extensionUri: fileUri("/ext"),
+            log: () => {},
+        } as never);
+    });
+
+    afterEach(async () => {
+        panel.dispose();
+        await rm(root, { recursive: true, force: true });
+    });
+
+    it("sets hasMultiple context to true when multiple README.todo files exist and wraps on next/prev", async () => {
+        panel.resolveWebviewView(view as never);
+        await vi.waitFor(() => expect(view.description).toBe("README.todo"));
+        expect(executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.todoPreview.hasMultiple",
+            true
+        );
+
+        await panel.navigateFile(1);
+        expect(view.description).toBe(path.join("a", "README.todo"));
+        const expectedDisplayPath = `${path.basename(root)}/${path.join("a", "README.todo")}`;
+        expect(view.webview.html).toContain(
+            `<div class="todo-file-path" title="${expectedDisplayPath}">${expectedDisplayPath}</div>`
+        );
+
+        await panel.navigateFile(1);
+        expect(view.description).toBe(path.join("b", "README.todo"));
+
+        await panel.navigateFile(1);
+        expect(view.description).toBe("README.todo");
+
+        await panel.navigateFile(-1);
+        expect(view.description).toBe(path.join("b", "README.todo"));
+    });
+
+    it("navigates on navigateTodoFile webview message", async () => {
+        panel.resolveWebviewView(view as never);
+        await vi.waitFor(() => expect(view.description).toBe("README.todo"));
+
+        await view.send({ type: "navigateTodoFile", delta: 1 });
+        expect(view.description).toBe(path.join("a", "README.todo"));
+
+        await view.send({ type: "navigateTodoFile", delta: -1 });
+        expect(view.description).toBe("README.todo");
+    });
+
+    it("sets hasMultiple context to false and ignores navigateFile when only one README.todo exists", async () => {
+        await rm(path.join(root, "a"), { recursive: true, force: true });
+        await rm(path.join(root, "b"), { recursive: true, force: true });
+
+        panel.resolveWebviewView(view as never);
+        await vi.waitFor(() => expect(view.description).toBe("README.todo"));
+        expect(executeCommand).toHaveBeenCalledWith(
+            "setContext",
+            "superset.todoPreview.hasMultiple",
+            false
+        );
+
+        await panel.navigateFile(1);
+        expect(view.description).toBe("README.todo");
     });
 });

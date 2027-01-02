@@ -18,6 +18,18 @@ body.todo-panel {
 
 /* Filter bar is hidden globally in todo-preview.css; checkboxes stay as CSS state. */
 
+.todo-panel .todo-file-path {
+    margin: 0 0 8px;
+    color: var(--md-fg-muted, var(--vscode-descriptionForeground, var(--vscode-foreground)));
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 11px;
+    line-height: 1.4;
+    opacity: 0.72;
+    text-align: right;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
 .todo-panel .todo-preview .sec + .sec {
     margin-top: 1.15em;
     padding-top: 0.85em;

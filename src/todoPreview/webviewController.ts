@@ -177,6 +177,15 @@ export async function renderTodoWebviewHtml({
               }
           )
         : withImages;
+    const displayPath = file
+        ? (() => {
+              const rel = path.relative(ctx.workspaceFolder, file);
+              if (!rel || rel.startsWith("..")) {
+                  return file;
+              }
+              return `${path.basename(ctx.workspaceFolder)}/${rel}`;
+          })()
+        : undefined;
     return buildTodoPanelHtml({
         body: renderedBody,
         cspSource: webview.cspSource,
@@ -208,6 +217,7 @@ export async function renderTodoWebviewHtml({
                 .toString()
         ),
         file: file ?? "",
+        displayPath,
         filters,
         refocus,
     });
@@ -222,6 +232,7 @@ export interface TodoWebviewHost {
     requestRefresh(): Promise<void>;
     markPendingRefocus(): void;
     selectFile?(): Promise<void>;
+    navigateFile?(delta: -1 | 1): Promise<void>;
 }
 
 /** Handles all interactive webview messages for a single README.todo surface. */
@@ -306,6 +317,13 @@ export class TodoWebviewController {
         }
         if (type === "selectTodoFile") {
             await this.host.selectFile?.();
+            return;
+        }
+        if (type === "navigateTodoFile") {
+            const { delta } = (message ?? {}) as { delta?: unknown };
+            if (delta === -1 || delta === 1) {
+                await this.host.navigateFile?.(delta);
+            }
             return;
         }
         await this.openLink(message);
