@@ -43,24 +43,30 @@ export function annotateCodeLines(html: string): string {
         .join("\n");
 }
 
+const LOCALHOST_SOURCES =
+    "http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:*";
+
 export function buildCspMeta(
     level: HTMLPreviewSecurityLevel,
     cspSource: string,
-    nonce: string
+    _nonce: string
 ): string {
+    const localScriptSrc = `'unsafe-inline' ${cspSource} ${LOCALHOST_SOURCES}`;
+    const localConnectSrc = `${cspSource} ${LOCALHOST_SOURCES}`;
+
     switch (level) {
         case HTMLPreviewSecurityLevel.AllowInsecureContent:
-            return `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} http: https: data:; media-src ${cspSource} http: https: data:; script-src 'nonce-${nonce}' https: ${cspSource}; style-src ${cspSource} 'unsafe-inline' http: https: data:; font-src ${cspSource} http: https: data:;">`;
+            return `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} http: https: data:; media-src ${cspSource} http: https: data:; script-src ${localScriptSrc}; connect-src ${localConnectSrc}; style-src ${cspSource} 'unsafe-inline' http: https: data:; font-src ${cspSource} http: https: data:;">`;
 
         case HTMLPreviewSecurityLevel.AllowInsecureLocalContent:
-            return `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} https: data: http://localhost:* http://127.0.0.1:*; media-src ${cspSource} https: data: http://localhost:* http://127.0.0.1:*; script-src 'nonce-${nonce}' https: ${cspSource}; style-src ${cspSource} 'unsafe-inline' https: data: http://localhost:* http://127.0.0.1:*; font-src ${cspSource} https: data: http://localhost:* http://127.0.0.1:*;">`;
+            return `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} https: data: http://localhost:* http://127.0.0.1:*; media-src ${cspSource} https: data: http://localhost:* http://127.0.0.1:*; script-src ${localScriptSrc}; connect-src ${localConnectSrc}; style-src ${cspSource} 'unsafe-inline' https: data: http://localhost:* http://127.0.0.1:*; font-src ${cspSource} https: data: http://localhost:* http://127.0.0.1:*;">`;
 
         case HTMLPreviewSecurityLevel.AllowScriptsAndAllContent:
             return "";
 
         case HTMLPreviewSecurityLevel.Strict:
         default:
-            return `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} https: data:; media-src ${cspSource} https: data:; script-src 'nonce-${nonce}' https: ${cspSource}; style-src ${cspSource} 'unsafe-inline' https: data:; font-src ${cspSource} https: data:;">`;
+            return `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} https: data:; media-src ${cspSource} https: data:; script-src ${localScriptSrc}; connect-src ${localConnectSrc}; style-src ${cspSource} 'unsafe-inline' https: data:; font-src ${cspSource} https: data:;">`;
     }
 }
 

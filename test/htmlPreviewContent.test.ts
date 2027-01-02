@@ -87,26 +87,35 @@ describe("htmlPreview content helpers", () => {
     });
 
     it("builds CSP meta tags according to security level", () => {
+        const expectedScriptSrc =
+            "script-src 'unsafe-inline' https://example.vscode-cdn.net http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:*;";
+        const expectedConnectSrc =
+            "connect-src https://example.vscode-cdn.net http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:*;";
+
         const strict = buildCspMeta(
             HTMLPreviewSecurityLevel.Strict,
             "https://example.vscode-cdn.net",
             "123"
         );
-        expect(strict).toContain("script-src 'nonce-123' https: https://example.vscode-cdn.net");
-        expect(strict).not.toContain("http:");
+        expect(strict).toContain(expectedScriptSrc);
+        expect(strict).toContain(expectedConnectSrc);
+        expect(strict).not.toContain("'nonce-123'");
 
         const local = buildCspMeta(
             HTMLPreviewSecurityLevel.AllowInsecureLocalContent,
             "https://example.vscode-cdn.net",
             "123"
         );
-        expect(local).toContain("http://localhost:*");
+        expect(local).toContain(expectedScriptSrc);
+        expect(local).toContain(expectedConnectSrc);
+        expect(local).toContain("img-src https://example.vscode-cdn.net https: data: http://localhost:* http://127.0.0.1:*");
 
         const insecure = buildCspMeta(
             HTMLPreviewSecurityLevel.AllowInsecureContent,
             "https://example.vscode-cdn.net",
             "123"
         );
+        expect(insecure).toContain(expectedScriptSrc);
         expect(insecure).toContain("img-src https://example.vscode-cdn.net http: https: data:");
 
         const disabled = buildCspMeta(
